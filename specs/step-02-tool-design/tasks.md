@@ -456,7 +456,7 @@ review.
   - Grade Correctness, Security, and Clarity out of 10 with evidence. Improve toward 9.5 in at
     most 3 rounds. A failed test outweighs any grade.
   - Step 02 is not a milestone, so no second-AI review or defence video is needed.
-- [ ] T047 Hand-off to the learner (Claude never commits). In `step-02-tool-design/`, the learner:
+- [X] T047 Hand-off to the learner (Claude never commits). In `step-02-tool-design/`, the learner:
   - syncs the fork
   - reads the diff in GitHub Desktop. It also holds step 01's leftovers:
     `history/prompts/step-01-hello-world/017` to `019`, and `specs/step-01-hello-world/tasks.md`
