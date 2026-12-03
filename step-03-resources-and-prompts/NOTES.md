@@ -448,7 +448,8 @@ The README's submission checklist:
   `chatgpt.png` and three more screenshots, cropped; the live URL on the first line.
 - **Done at hand-off:** the Reflection, from the learner's own choices. Then the fork sync, the
   commit, the `step-03-done` tag and the push, which the learner asked Claude to run.
-- **Left for the learner:** update the submission form.
+- **Later:** the submission form is filled in once, after the last step and before 13 Dec, as
+  decided at steps 01 and 02.
 
 ## Known limits
 

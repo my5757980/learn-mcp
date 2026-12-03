@@ -479,7 +479,7 @@ end-of-step review.
     at most 3 rounds. A failed test outweighs any grade.
   - Record the grades in NOTES.md.
   - Step 03 is not a milestone, so no second-AI review or defence video is needed.
-- [ ] T046 Hand-off to the learner (Claude never commits). In `step-03-resources-and-prompts/`, the learner:
+- [X] T046 Hand-off to the learner (Claude never commits; on 2026-12-03 the learner asked Claude to run the sync, commit, tag and push: commit 522d650 and tag `step-03-done` are on origin). In `step-03-resources-and-prompts/`, the learner:
   - syncs the fork
   - reads the diff in GitHub Desktop. It also holds step 02's leftovers:
     `history/prompts/step-02-tool-design/027` and `028`,
