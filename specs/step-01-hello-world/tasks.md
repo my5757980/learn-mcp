@@ -285,7 +285,7 @@ that `get_time` (not `greet`) was called and the time is within one minute of th
   - Grade three areas out of 10 with evidence, and improve toward 9.5 in at most 3 rounds. A failed
     test outweighs any grade.
   - Step 01 is not a milestone, so no second-AI review or defence video is needed.
-- [ ] T037 Hand-off to the learner (Claude never commits). In `step-01-hello-world/`, the learner:
+- [X] T037 Hand-off to the learner (Claude never commits). In `step-01-hello-world/`, the learner:
   - syncs the fork
   - reads the diff in GitHub Desktop
   - writes the reflection in `step-01-hello-world/NOTES.md`

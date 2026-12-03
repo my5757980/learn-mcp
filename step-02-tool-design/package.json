@@ -1,0 +1,27 @@
+{
+  "name": "learn-mcp-step-02",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 02: Stockroom account notes (list_notes, get_note, create_note, delete_note) in Workers KV, on Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}
