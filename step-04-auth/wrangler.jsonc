@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // The UTC day this step was created. There is no nodejs_compat flag, because Node.js
+  // compatibility is on by default for compatibility dates from 2026-08-04.
+  "compatibility_date": "2026-12-04",
+  // Notes live in Workers KV, never in the Worker's memory: one Worker runs as many short-lived
+  // copies in many places, so memory would lose notes and show each copy different ones. This
+  // namespace (learn-mcp-step-04-notes) belongs to this step alone. The id is an identifier,
+  // not a secret.
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "04e704acd78140428ee504e476225001"
+    }
+  ],
+  // Sign-in data lives in D1, which this bootcamp uses for auth data only: people, their
+  // companies and roles, registered apps, consents and the token-signing keys. This database
+  // (learn-mcp-step-04-auth) belongs to this step alone. The id is an identifier, not a secret.
+  // Its schema is in migrations/, applied with `wrangler d1 migrations apply`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "40c3a72f-e724-4710-8534-74a4455d8f4f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The server's public origin. Better Auth builds its URLs from it, and every access token is
+  // bound to <origin>/mcp. Not a secret. .dev.vars sets http://localhost:8787 for local runs.
+  // BETTER_AUTH_SECRET is a secret: `wrangler secret put` in production, .dev.vars locally.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-04.yaseen-fde.workers.dev"
+  }
+}
