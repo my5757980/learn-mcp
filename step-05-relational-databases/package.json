@@ -1,0 +1,40 @@
+{
+  "name": "learn-mcp-step-05",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 05: Stockroom sales data on Neon Postgres in third normal form, behind step 04 sign-in, with read-only schema and business-question tools, on Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "db:migrate": "node --env-file=.env scripts/migrate.ts",
+    "db:migrate:live": "node --env-file=.env.live scripts/migrate.ts",
+    "db:reader": "node --env-file=.env scripts/reader-password.ts --dev-vars",
+    "db:reader:live": "node --env-file=.env.live scripts/reader-password.ts --secret",
+    "db:seed": "node --env-file=.env scripts/seed.ts",
+    "db:seed:live": "node --env-file=.env.live scripts/seed.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.29",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}
