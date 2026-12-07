@@ -1,0 +1,57 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import type { TenantContext } from "./tenant";
+import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerCompareDesigns } from "./tools/compare-designs";
+import { registerCreateOrder } from "./tools/create-order";
+import { registerDescribeSchema } from "./tools/describe-schema";
+import { registerGetCompanySettings } from "./tools/get-company-settings";
+import { registerGetSalesSummary } from "./tools/get-sales-summary";
+import { registerInviteMember } from "./tools/invite-member";
+import { registerListCompanyMembers } from "./tools/list-company-members";
+import { registerListMyCompanies } from "./tools/list-my-companies";
+import { registerListOrders } from "./tools/list-orders";
+import { registerRemoveMember } from "./tools/remove-member";
+import { registerUpdateCompanySettings } from "./tools/update-company-settings";
+
+/**
+ * Builds a brand-new MCP server with this step's tools, for one caller.
+ *
+ * createMcpHandler calls this once for every request, so each request gets its own server.
+ * Nothing about one request (its arguments, its results or its caller) can leak into another,
+ * because there is nothing shared between them. The sales data lives in Neon Postgres, not here.
+ *
+ * `ctx` is the tenant context the /mcp guard built for this request (src/auth/mcp-guard.ts): the
+ * company, the person, their role, the company's tier and the request ID. Every sales tool reads or
+ * writes only that company's rows, in that company's database, through the router
+ * (src/tenancy/router.ts), and no tool takes a company, a user, a price or query text as input.
+ * list_company_members reads that company's member list, for admins only. get_company_settings
+ * shows the company's settings to any member, and update_company_settings lets an admin change them.
+ * list_my_companies shows any member their companies; invite_member and remove_member let an admin
+ * add and remove people, in that company only (src/tenancy/members.ts).
+ */
+export function createServer(ctx: TenantContext): McpServer {
+  const server = new McpServer(
+    { name: "learn-mcp-step-07", version: "1.0.0" },
+    {
+      // Declare only what this server delivers. Step 07 has tools only, as steps 05 and 06 had: the notes,
+      // their resources and their prompt went with step 04. The tool list is fixed when the server
+      // starts, so it never announces changes.
+      capabilities: {
+        tools: { listChanged: false },
+      },
+    },
+  );
+  registerListCompanyMembers(server, ctx);
+  registerAnswerBusinessQuestion(server, ctx);
+  registerDescribeSchema(server, ctx);
+  registerCompareDesigns(server, ctx);
+  registerListOrders(server, ctx);
+  registerGetSalesSummary(server, ctx);
+  registerCreateOrder(server, ctx);
+  registerGetCompanySettings(server, ctx);
+  registerUpdateCompanySettings(server, ctx);
+  registerListMyCompanies(server, ctx);
+  registerInviteMember(server, ctx);
+  registerRemoveMember(server, ctx);
+  return server;
+}

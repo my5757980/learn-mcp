@@ -1,0 +1,23 @@
+// Valid arguments for every tool on the server, for the tests that add one more field to each call
+// and expect the input check to refuse it (test/strict-inputs.test.ts and the cross-tenant suite,
+// test/tenancy/cross-tenant.test.ts). Each new tool adds a line here; both tests check that the
+// list matches the server's tools.
+//
+// The order is valid in both fixture companies (test/fixtures/sales.ts): customer 1 and product P-2
+// exist in fixture A and fixture B alike, so only the extra field can explain a refusal.
+
+/** Valid arguments for every tool on the server. */
+export const VALID_ARGUMENTS: Record<string, Record<string, unknown>> = {
+  list_company_members: {},
+  describe_schema: {},
+  answer_business_question: { question: "top_products" },
+  compare_designs: { question: "top_products" },
+  list_orders: {},
+  get_sales_summary: { group_by: "month" },
+  create_order: { customer_id: 1, lines: [{ product_code: "P-2", quantity: 1 }] },
+  get_company_settings: {},
+  update_company_settings: { fiscal_year_start: 7 },
+  list_my_companies: {},
+  invite_member: { email: "strict.invite@example.com" },
+  remove_member: { email: "nobody.here@example.com" },
+};
