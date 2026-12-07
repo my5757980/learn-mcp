@@ -686,7 +686,7 @@ secrets first.
 | Item | Status |
 | --- | --- |
 | The fork is synced with the bootcamp repo | Done: checked read-only at hand-off on 2026-12-07; the fork has the bootcamp's latest main (`62e9a64`). |
-| All code is in `step-07-multi-tenancy/` and pushed | Ready. The learner commits, tags and pushes in GitHub Desktop, their choice. The spec and prompt records live in `specs/` and `history/` and go in the same commit. |
+| All code is in `step-07-multi-tenancy/` and pushed | Done. The spec and prompt records live in `specs/` and `history/`, and went in the same commit. At the learner's request ("ya commit push bhii tum hii kar doo"), Claude committed it and pushed it to the fork's `origin` on 2026-12-07 (`8651a88`). |
 | No secrets are committed | Done (see "The secret scan"). |
 | Deployed to the learner's own Cloudflare account, and `/mcp` works | Done, and deployed again with both reviews' fixes. |
 | `TENANCY.md` has the comparison, the decision and the test results | Done. |
@@ -696,7 +696,7 @@ secrets first.
 | Screenshots of two users in different companies, each seeing only their own data, and a cross-company request refused, in Claude and ChatGPT | Done: `claude.png` and `chatgpt.png` are Shared Admin's chats, where Saffron's order 1201 can't be found; `claude-saffron.png` is Saffron's admin and `chatgpt-saffron.png` Saffron's member, each seeing Saffron's own orders with 1201 first, in AED, and the member's settings change refused. Cropped to the chats. |
 | `NOTES.md` starts with the live `/mcp` URL | Done. |
 | The Reflection | Done: the learner chose each of the three lines, and Claude wrote them out. |
-| Tagged `step-07-done` and pushed | The learner, in GitHub Desktop. |
+| Tagged `step-07-done` and pushed | Done, in the same request: Claude tagged `8651a88` and pushed the tag to the fork's `origin`. This note came in the commit after it. |
 | Submitted through the form | Later: once, after the last step, before 13 Dec. |
 
 ## How to run and test
@@ -749,8 +749,8 @@ From `step-07-multi-tenancy/`:
   configurations and the KV namespace, set the secret and deployed the Worker, each after the
   learner's yes.
 - **The code, the tests and these notes**: written by Claude in Claude Code, from the spec, plan and
-  tasks in `specs/step-07-multi-tenancy/`, which the learner approved. The learner commits, tags and
-  pushes.
+  tasks in `specs/step-07-multi-tenancy/`, which the learner approved. At the learner's request,
+  Claude committed, tagged and pushed it to the fork.
 - **The reviews**: round 1 by a second Claude agent, round 2 by Codex CLI (OpenAI), both read-only.
 - **The sample data**: step 05's made-up demo data. Every name in it is made up, and so are the test
   accounts.
