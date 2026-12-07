@@ -1,0 +1,43 @@
+# Step 08's tests and its retrieval question set, on every change to the step (FR-021;
+# specs/step-08-semantic-search-pgvector/contracts/scripts-and-ci.md).
+#
+# The suite runs with the deterministic test embedder (the binding EMBEDDINGS is "test" in
+# vitest.config.ts), so it needs no network, no Cloudflare login and no secret.
+# test/retrieval-eval.test.ts fails the run when found-in-the-top-three or correct abstentions drop
+# below evals/baseline.json. The tests start their own PostgreSQL with initdb and pg_ctl from PG_BIN,
+# as on the learner's computer, so the runner only needs PostgreSQL 16 and pgvector installed.
+name: Step 08 retrieval
+
+on:
+  push:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+  pull_request:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+      - name: PostgreSQL 16 with pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-16-pgvector
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+      - run: npm ci
+      # wrangler types reads .dev.vars for the secret's name; the example's placeholder is enough.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test

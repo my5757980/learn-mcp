@@ -1,0 +1,47 @@
+{
+  "name": "learn-mcp-step-08",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Step 07: Stockroom as a multi-tenant server: one tenant context per call, a router that sends an enterprise company to its own Neon database, per-company settings, member management and a cross-tenant test suite, on top of step 06's Hyperdrive, row-level security and sign-in.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "db:migrate": "node --env-file=.env scripts/migrate.ts",
+    "db:migrate:live": "node --env-file=.env.live scripts/migrate.ts",
+    "db:migrate:all": "node --env-file=.env scripts/migrate.ts --all",
+    "db:migrate:all:live": "node --env-file=.env.live scripts/migrate.ts --all",
+    "db:connector": "node --env-file=.env scripts/connector-password.ts --local-env",
+    "db:connector:live": "node --env-file=.env.live scripts/connector-password.ts --hyperdrive",
+    "db:seed": "node --env-file=.env scripts/seed.ts",
+    "db:seed:live": "node --env-file=.env.live scripts/seed.ts",
+    "db:tenant:saffron": "node --env-file=.env scripts/dedicated-tenant.ts --local",
+    "db:tenant:saffron:live": "node --env-file=.env.live scripts/dedicated-tenant.ts --remote",
+    "embed": "node --env-file=.env scripts/embed.ts",
+    "embed:live": "node --env-file=.env.live scripts/embed.ts",
+    "eval:retrieval": "node --env-file=.env scripts/eval-retrieval.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "auth": "1.7.29",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
+  }
+}
