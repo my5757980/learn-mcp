@@ -326,7 +326,7 @@ bug:
 
 | Finding | The fix | The proof |
 | --- | --- | --- |
-| 1. CI's PostgreSQL couldn't start: Ubuntu's build puts its socket in `/var/run/postgresql`, where the runner can't write | Away from Windows, the test setup gives PostgreSQL `-k <cluster folder>` | The first GitHub Actions run after the push; it can't run on this Windows computer |
+| 1. CI's PostgreSQL couldn't start: Ubuntu's build puts its socket in `/var/run/postgresql`, where the runner can't write | Away from Windows, the test setup gives PostgreSQL `-k <cluster folder>` | Passed: the first GitHub Actions runs after the push, on 2026-12-07 (Ubuntu, PostgreSQL 16 with pgvector, `npm test` in 89 s) |
 | 2. `describe_schema` said 0 rows for both policy tables | They are in its row counts | Its test now loads one document with two rules: failed first (0, not 1), passes now |
 | 3. Two replaces of one document at the same moment, such as a retry: the second failed with a duplicate key | The document row is written first, which makes the second wait for the first and then replace it whole | New `test/store.test.ts`: failed first ("duplicate key value violates unique constraint"), passes now |
 | 4. The splitter dropped wrapped lines, an indented paragraph after a blank line, and the title behind a byte order mark | Wrapped and indented lines join their rule; headings and other text end it; the mark is ignored | Two new tests in `test/split.test.ts`: failed first, pass now. The six policy files split as before |
@@ -407,7 +407,7 @@ connection string but a test's made-up one, no account ID, token or private addr
 | All code is in `step-08-semantic-search-pgvector/` and pushed | Done on 2026-12-07, by Claude at the learner's request: the step, its spec, the prompt records and the CI workflow in one commit, tagged and pushed to the fork; step 07's two restored contracts in their own commit just before. |
 | No secrets are committed | Clean before the review (T052), and again at hand-off: no secret, private detail or zero byte in any file committed. |
 | Deployed to the learner's own Cloudflare account, and `/mcp` works | Done, and deployed again with both reviews' fixes. |
-| `evals/retrieval.json` runs in CI, and NOTES.md has found-in-the-top-three, abstentions and the threshold | Ready: `.github/workflows/step-08-retrieval.yml` runs it with the test embedder on every push that changes the step, and its first run comes with the push. The `bge-m3` numbers and the 0.55 threshold are in README prompt 7. |
+| `evals/retrieval.json` runs in CI, and NOTES.md has found-in-the-top-three, abstentions and the threshold | Done: `.github/workflows/step-08-retrieval.yml` runs it with the test embedder on every push that changes the step (and on a pushed tag). Its first runs, on 2026-12-07 for the commit tagged `step-08-done`, passed: the type check, then `npm test` in 89 s. The `bge-m3` numbers and the 0.55 threshold are in README prompt 7. |
 | Tenant isolation: forced row-level security on passages and embeddings, and a test that one company's search never returns another's passage | Done: `test/policy-tables.test.ts` (forced rules on both tables) and test 10 of `test/tenancy/cross-tenant.test.ts` (search by meaning, both tiers), 26 of 26 passing. |
 | It works in claude.ai or Claude Desktop | Done, in claude.ai. |
 | It works in ChatGPT | Done. |
