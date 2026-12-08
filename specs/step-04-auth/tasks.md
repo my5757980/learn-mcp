@@ -824,7 +824,11 @@ only a live check (Phase 7), so it needs no local phase.
     - Deferred the same day at the learner's request: the defence video, the Reflection (T063)
       and the tag (T064) wait until the end of the hackathon, before 13 Dec. The code shown in
       the video must match the code at the tag.
-- [ ] T063 Reflection: offer the learner short options for each of the three lines, as in steps 01 to 03. The learner picks, and Claude polishes them into the last section of `step-04-auth/NOTES.md`.
+- [X] T063 Reflection: offer the learner short options for each of the three lines, as in steps 01 to 03. The learner picks, and Claude polishes them into the last section of `step-04-auth/NOTES.md`.
+  - Done 2026-12-05, after step 05 was finished. The learner picked: the company comes from the
+    token (what I learned), the computer's DNS and Cloudflare's resolver (what was hard), and
+    single sign-on with Better Auth's SSO plugin (what next). The defence video (T062) and the
+    tag (T064) still wait.
 - [ ] T064 Hand-off of `step-04-auth/`:
   - The learner reads the diff, then commits, tags `step-04-done` and pushes in GitHub Desktop. If
     the learner explicitly asks Claude again, for this step, Claude:

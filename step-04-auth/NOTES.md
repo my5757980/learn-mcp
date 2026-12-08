@@ -9,7 +9,7 @@ can list the members, that a member is refused and that no one reaches another p
 Steps 01 to 03 still answer, no secret is committed, and NOTES.md starts with the URL, explains the
 setup, links the defence and ends with the Reflection.
 
-**Answer: yes for the server. The defence link and the Reflection are the learner's to add.**
+**Answer: yes for the server. The defence link is the learner's to add.**
 - **The live 401.** On 2026-12-04 a POST to the live `/mcp` with no token got 401 and
   `WWW-Authenticate: Bearer resource_metadata="https://learn-mcp-step-04.yaseen-fde.workers.dev/.well-known/oauth-protected-resource/mcp", scope="notes"`.
 - **Own notes in claude.ai and ChatGPT, and none for a second account.** On 2026-12-04 the test
@@ -25,8 +25,8 @@ setup, links the defence and ends with the Reflection.
 - **No secret is committed.** A scan on 2026-12-04 found no secret value in the step's files, and
   `.dev.vars` is git-ignored. The only env file in the step is `.dev.vars.example`, with
   placeholders.
-- **This file** starts with the URL and explains the setup. "Project defence" and "Reflection" wait
-  for the learner.
+- **This file** starts with the URL, explains the setup and ends with the learner's Reflection.
+  "Project defence" waits for the learner's video link.
 
 Stockroom's account notes, now private to each sales rep. A person signs in through the server's
 own pages and belongs to at least one company, with the role `member` or `admin`. A personal
@@ -670,7 +670,8 @@ The README's submission checklist:
   is clean); deployed, with a working `/mcp`; works in claude.ai and Claude Desktop; works in
   ChatGPT; `claude.png` and `chatgpt.png` show Rep A's own notes in each client through the
   signed-in connector, cropped; the live URL on the first line.
-- **Waiting for the learner:** the defence video and its link, and the Reflection.
+- **Waiting for the learner:** the defence video and its link. The Reflection is done: the learner
+  chose each of the three lines on 2026-12-05, and Claude wrote them out.
 - **At hand-off:** the fork sync, the commit, the `step-04-done` tag and the push.
 - **Later:** the submission form, filled in once, after the last step and before 13 Dec.
 
@@ -737,5 +738,15 @@ decision, one change made). The link will go here.
 
 ## Reflection
 
-To be written by the learner, in their own words: what I learned, what was hard and how I got past
-it, and what I will learn next on my own.
+- What I learned: The company comes from the token, never from the model. The person picks their
+  company on the consent page when they connect, the token carries it as `org_id`, and every note
+  key starts with it. So in the live check, Rep B saw no notes and got "not found" for Rep A's
+  note, and `isolation.test.ts` proves the same on every run.
+- What was hard and how I got past it: This computer's DNS gave `*.workers.dev` addresses that
+  timed out, so the live server looked down when it wasn't. Cloudflare's resolver (1.1.1.1) gave
+  working addresses, so I set the test browser to Cloudflare's secure DNS, and gave the
+  command-line tools a small preload that looks names up through 1.1.1.1. claude.ai and ChatGPT
+  reached the server from their own servers the whole time.
+- What I will learn next on my own: Single sign-on with Better Auth's SSO plugin (OIDC and SAML),
+  so that a client company's people can sign in with the company's own accounts, such as Google
+  Workspace or Microsoft, instead of a password made just for this server.
