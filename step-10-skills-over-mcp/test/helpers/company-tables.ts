@@ -1,0 +1,134 @@
+// The tables that hold company rows, and the statements the tests of the database's own rules
+// try on them (test/row-level-security.test.ts and test/data-matrix.test.ts). The table and column
+// names are constants of this file, never input, and every value goes in as $1 or $2.
+
+/**
+ * The tables, in an order the foreign keys accept. Step 07 adds public.tenants (migration 0011) and
+ * public.company_settings (migration 0012). Step 08 adds public.policy_documents and
+ * public.policy_passages (migration 0013). Step 10 adds public.company_playbooks and
+ * public.company_playbook_entries (migration 0015).
+ */
+export const COMPANY_TABLES = [
+  "public.categories",
+  "public.products",
+  "public.customers",
+  "public.orders",
+  "public.order_items",
+  "staging.flat_sales",
+  "staging.sales_1nf",
+  "staging.resolved_conflicts",
+  "public.tenants",
+  "public.company_settings",
+  "public.policy_documents",
+  "public.policy_passages",
+  "public.company_playbooks",
+  "public.company_playbook_entries",
+] as const;
+export type CompanyTable = (typeof COMPANY_TABLES)[number];
+
+/**
+ * The tables where stockroom_app may change the column CHANGE sets: company_settings, whose setting
+ * columns update_company_settings writes; policy_documents, whose title add_policy_document
+ * replaces (step 08); and company_playbooks, whose targets update_company_playbook writes (step
+ * 10). On the others, the right itself is missing.
+ */
+export const APP_MAY_CHANGE: readonly CompanyTable[] = [
+  "public.company_settings",
+  "public.policy_documents",
+  "public.company_playbooks",
+];
+
+/**
+ * The tables where stockroom_app may remove rows: the policy tables, because add_policy_document
+ * replaces a document (step 08, migration 0013), and the playbook's entries, because
+ * update_company_playbook rewrites a list whole (step 10, migration 0015). The rules still hide
+ * every other company's rows.
+ */
+export const APP_MAY_REMOVE: readonly CompanyTable[] = [
+  "public.policy_documents",
+  "public.policy_passages",
+  "public.company_playbook_entries",
+];
+
+/**
+ * Adds one row for the company $1. The other values are fixture-b's own (category S-1, customer 1,
+ * order 201, product P-9), so a row for fixture-b would pass every foreign key, and only the rules
+ * can refuse it. Every key is one that no fixture uses (M-1, P-900, 900).
+ */
+export const NEW_ROW: Record<CompanyTable, string> = {
+  "public.categories": "INSERT INTO public.categories (org_id, category_code, name) VALUES ($1, 'M-1', 'Matrix category')",
+  "public.products": `
+    INSERT INTO public.products (org_id, product_code, name, category_code, list_price)
+    VALUES ($1, 'P-900', 'Matrix product', 'S-1', 1.00)`,
+  "public.customers": `
+    INSERT INTO public.customers (org_id, customer_id, name, email, city)
+    VALUES ($1, 900, 'Matrix customer', 'matrix@example.com', 'Matrix city')`,
+  "public.orders": `
+    INSERT INTO public.orders (org_id, order_id, order_date, customer_id, created_by)
+    VALUES ($1, 900, date '2026-05-01', 1, 'matrix_writer')`,
+  "public.order_items": `
+    INSERT INTO public.order_items (org_id, order_id, product_code, quantity, unit_price)
+    VALUES ($1, 201, 'P-9', 1, 250.00)`,
+  "staging.flat_sales": `
+    INSERT INTO staging.flat_sales (org_id, row_no, order_number, order_date, customer_name, customer_email,
+      customer_city, product_code, product_name, category_code, category_name, unit_price, quantity)
+    VALUES ($1, 900, 900, date '2026-05-01', 'Matrix customer', 'matrix@example.com',
+      'Matrix city', 'P-900', 'Matrix product', 'M-1', 'Matrix category', '1.00', '1')`,
+  "staging.sales_1nf": `
+    INSERT INTO staging.sales_1nf (org_id, order_number, order_date, customer_name, customer_email, customer_city,
+      product_code, product_name, category_code, category_name, unit_price, quantity, source_row)
+    VALUES ($1, 900, date '2026-05-01', 'Matrix customer', 'matrix@example.com', 'Matrix city',
+      'P-900', 'Matrix product', 'M-1', 'Matrix category', 1.00, 1, 900)`,
+  "staging.resolved_conflicts": `
+    INSERT INTO staging.resolved_conflicts (org_id, entity, entity_key, field, kept_value, replaced_value, rows_affected)
+    VALUES ($1, 'customer', 'matrix@example.com', 'city', 'Matrix city', 'Old city', 1)`,
+  // A company's tier record. The key is the company itself, so a row for fixture-b repeats its key,
+  // but the rules refuse it before the key is checked.
+  "public.tenants": "INSERT INTO public.tenants (org_id, tier) VALUES ($1, 'shared')",
+  // A company's settings. The key is the company too, as for tenants.
+  "public.company_settings": "INSERT INTO public.company_settings (org_id, updated_by) VALUES ($1, 'matrix_writer')",
+  // A policy document, and a rule of the fixtures' own "discounts" document (step 08).
+  "public.policy_documents": "INSERT INTO public.policy_documents (org_id, document_id, title) VALUES ($1, 'matrix-doc', 'Matrix document')",
+  "public.policy_passages": `
+    INSERT INTO public.policy_passages (org_id, document_id, line, content, embedding)
+    VALUES ($1, 'discounts', 900, '9. Matrix rule.', array_fill(0.01::real, ARRAY[1024])::vector)`,
+  // A company's playbook (step 10). The key is the company, as for settings.
+  "public.company_playbooks": "INSERT INTO public.company_playbooks (org_id, updated_by) VALUES ($1, 'matrix_writer')",
+  // A product term at position 9, which no fixture playbook uses. fixture-b has a playbook, so the
+  // entry passes the foreign key, and only the rules can refuse it.
+  "public.company_playbook_entries":
+    "INSERT INTO public.company_playbook_entries (org_id, kind, position, text) VALUES ($1, 'product_term', 9, 'Matrix term')",
+};
+
+/** A column outside the key, which CHANGE sets to the value it already has. */
+const UNKEYED: Record<CompanyTable, string> = {
+  "public.categories": "name",
+  "public.products": "list_price",
+  "public.customers": "city",
+  "public.orders": "order_date",
+  "public.order_items": "quantity",
+  "staging.flat_sales": "quantity",
+  "staging.sales_1nf": "quantity",
+  "staging.resolved_conflicts": "rows_affected",
+  "public.tenants": "created_at",
+  "public.company_settings": "currency",
+  "public.policy_documents": "title",
+  "public.policy_passages": "content",
+  "public.company_playbooks": "monthly_order_target",
+  "public.company_playbook_entries": "text",
+};
+
+/** Counts the rows of the company $1. */
+export const countOf = (table: CompanyTable) => `SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1`;
+
+/** Counts every row the account can see, with no filter at all. */
+export const countVisible = (table: CompanyTable) => `SELECT count(*)::int AS n FROM ${table}`;
+
+/** Changes every row of the company $1, without changing any value. */
+export const changeOf = (table: CompanyTable) => `UPDATE ${table} SET ${UNKEYED[table]} = ${UNKEYED[table]} WHERE org_id = $1`;
+
+/** Removes every row of the company $1. */
+export const removeOf = (table: CompanyTable) => `DELETE FROM ${table} WHERE org_id = $1`;
+
+/** Moves every row of the company $1 to the company $2. One row moved is already too many. */
+export const moveOf = (table: CompanyTable) => `UPDATE ${table} SET org_id = $2 WHERE org_id = $1`;

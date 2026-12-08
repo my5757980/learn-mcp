@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    // db/ and scripts/ also run in Node 26, which strips the types itself and needs the real .ts
+    // file names in relative imports. noEmit makes this allowed.
+    "allowImportingTsExtensions": true,
+    "types": ["./worker-configuration.d.ts", "node"]
+  },
+  "include": ["src", "test", "db", "scripts", "vitest.config.ts", "vitest.widgets.config.ts", "auth-schema.config.ts"],
+  // Step 09: the screens and their tests use the DOM and JSX, so widgets/tsconfig.json checks them.
+  "exclude": ["test/widgets"]
+}
