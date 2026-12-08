@@ -1,0 +1,69 @@
+{
+  // Step 09's own resources, made in the live setup (T039): the D1 database learn-mcp-step-09-auth,
+  // the Hyperdrive configurations learn-mcp-step-09 and learn-mcp-step-09-saffron (by
+  // npm run db:connector:live) and the KV namespace learn-mcp-step-09-cache. The IDs below are theirs
+  // (2026-12-08), never step 08's; the tests and `npm run dev` still never reach Cloudflare.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while they are graded.
+  "name": "learn-mcp-step-09",
+  "main": "src/index.ts",
+  // The UTC day this step was created. There is no nodejs_compat flag, because Node.js
+  // compatibility is on by default for compatibility dates from 2026-08-04.
+  // 2026-12-06, not the day the step was made (2026-12-07): the installed workerd supports dates up
+  // to 2026-12-06, so the tests could not start with 2026-12-07.
+  "compatibility_date": "2026-12-06",
+  // Sign-in data lives in D1, which this bootcamp uses for auth data only: people, their
+  // companies and roles, registered apps, consents and the token-signing keys. This database
+  // (learn-mcp-step-09-auth) belongs to this step alone. The id is an identifier, not a secret.
+  // Its schema is in migrations/, applied with `wrangler d1 migrations apply`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-09-auth",
+      "database_id": "4513a4ef-5410-4bc7-a4bc-667c47935e93",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The Worker reaches the sales data in Neon only through Hyperdrive, which pools the connections
+  // and holds the connector role's login, so the Worker holds no connection string. Query caching
+  // is off in the configuration. The ID is an identifier, not a secret.
+  // HYPERDRIVE is the configuration learn-mcp-step-09: neondb on the step-09 branch, made by
+  // `npm run db:connector:live` (tasks T039), never step 08's, so this step can't reach the step-08
+  // branch. Locally, the binding's connection string comes only from
+  // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE, in the git-ignored .env for
+  // `npm run dev` and in vitest.config.ts for the tests, never from this file.
+  // HYPERDRIVE_SAFFRON reaches tenant_saffron only: the database of the dedicated company,
+  // saffron-retail (TENANCY.md). It is the configuration learn-mcp-step-09-saffron, also made by
+  // `npm run db:connector:live`. Only src/tenancy/router.ts reads either binding. Locally, its
+  // connection string comes from CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_SAFFRON,
+  // like the first one.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "e8e82093b9c643e0b20a86ebf256f5bb"
+    },
+    {
+      "binding": "HYPERDRIVE_SAFFRON",
+      "id": "2ed784ff49474d16a8aa8bb8c9a4e16e"
+    }
+  ],
+  // A small cache in Workers KV: each company's tier and settings. Every key starts with the
+  // company and comes from tenantKey() in src/tenant.ts, so one company's cached copy can never be
+  // served to another. Values hold no rows and no secrets. The id is the namespace
+  // learn-mcp-step-09-cache (tasks T039); it is an identifier, not a secret.
+  // Step 08: Workers AI, for bge-m3 embeddings (src/retrieval/embed.ts). It needs no resource, and the
+  // tests never call it (remoteBindings: false in vitest.config.ts).
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "17195b9ed392484fa53d37d1a3df6099"
+    }
+  ],
+  // The server's public origin. Better Auth builds its URLs from it, and every access token is
+  // bound to <origin>/mcp. Not a secret. .dev.vars sets http://localhost:8787 for local runs.
+  // BETTER_AUTH_SECRET is a secret: `wrangler secret put` in production, .dev.vars locally.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-09.yaseen-fde.workers.dev"
+  }
+}

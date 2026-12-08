@@ -1,0 +1,2 @@
+# Step 09: made by `npm run build:widgets` (scripts/build-widgets.ts) on every build.
+src/widgets/bundles.generated.ts

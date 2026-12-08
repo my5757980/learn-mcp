@@ -1,0 +1,623 @@
+import type { Client } from "@modelcontextprotocol/client";
+import { env } from "cloudflare:workers";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setCompany } from "../../db/tenant.ts";
+import { type FixedSql, sql } from "../../src/sales/db";
+import { withTenant } from "../../src/tenancy/router";
+import type { TenantContext } from "../../src/tenant";
+import { SCREENS } from "../../src/widgets/bundles.generated";
+import { ONLY_A, ONLY_B } from "../fixtures/sales";
+import { type ToolCall, call, connectClient } from "../helpers/mcp-client";
+import {
+  Browser,
+  base64Url,
+  connect,
+  formField,
+  newPerson,
+  redirectTarget,
+  registerTestClient,
+  send,
+  startAuthorization,
+} from "../helpers/oauth-flow";
+import { ownerClient, saffronOwnerClient } from "../helpers/pg";
+import { type TestPerson, addMembership, setRole } from "../helpers/seed";
+import {
+  COMPANY_NAMES,
+  DEDICATED_ORG,
+  type NewCompany,
+  SHARED_ORG,
+  newDedicatedCompany,
+  newSharedCompany,
+  personIn,
+} from "../helpers/tenancy";
+import { VALID_ARGUMENTS } from "../helpers/tool-arguments";
+
+// The cross-tenant suite (FR-036, FR-037, SC-004; README prompt 7). Acting as one company, it tries
+// to reach the other in every way the spec lists, and every attempt must fail. It uses the two
+// companies of the tenancy tests (test/global-setup.ts):
+// - fixture-a, a shared-tier company, whose rows sit in stockroom_test beside everyone else's
+// - saffron-retail, the dedicated company, whose rows are only in stockroom_test_saffron
+// Each attempt is written once and runs in both directions, shared to dedicated and back.
+//
+// The fixture companies are never written to, because other tests hold their answers. Attempts
+// that would write on a bug act as a copy of the caller instead: a new company of the caller's tier
+// with the caller's rows, made by this file. D1 and the cache are this file's own.
+//
+// The server's tools (step 08 added three) and, from step 09, its three screens are the whole surface: there are no
+// prompts and no resource templates to try (the last test shows it). The screens are the same for every company.
+
+/** One fixture company, and what it holds that the other one doesn't (test/fixtures/sales.ts). */
+interface Company {
+  /** The database its rows live in. */
+  database: "shared" | "dedicated";
+  /** Its tier, as the guard reads it from the tenants table. */
+  tier: TenantContext["tier"];
+  /** Its orders, newest first, as list_orders gives them: the date and the number. */
+  orders: [date: string, number: number][];
+  /** A customer number and a product code that only this company has. */
+  customer: number;
+  product: string;
+  /** Its names, cities and totals, which never appear in an answer to the other company. */
+  values: string[];
+}
+
+const COMPANIES: Record<string, Company> = {
+  [SHARED_ORG]: {
+    database: "shared",
+    tier: { kind: "shared" },
+    orders: [
+      ["2026-03-20", 105],
+      ["2026-03-15", 104],
+      ["2026-02-05", 103],
+      ["2026-01-25", 102],
+      ["2026-01-10", 101],
+    ],
+    customer: 3, // Chand Mart
+    product: "P-1", // Green Tea
+    values: ONLY_A,
+  },
+  [DEDICATED_ORG]: {
+    database: "dedicated",
+    tier: { kind: "dedicated", binding: "HYPERDRIVE_SAFFRON" },
+    orders: [
+      ["2026-04-02", 202],
+      ["2026-02-10", 201],
+    ],
+    customer: 9, // Noor Distributors
+    product: "P-9", // Turmeric
+    values: ONLY_B,
+  },
+};
+
+const NOT_A_MEMBER =
+  "You are not a member of this company any more. Disconnect the Stockroom server and connect it again.";
+const MARKER_REFUSED =
+  "That page marker isn't valid for these filters. Call list_orders again without a cursor to start from the newest order.";
+const NOT_YOUR_COMPANY = "Choose one of the companies listed here.";
+
+/** Step 09: what each company's order form lists, by name (test/fixtures/sales.ts), and its customer 1. */
+const FORM_NAMES: Record<string, { customers: string[]; products: string[]; customerOne: string }> = {
+  [SHARED_ORG]: {
+    customers: ["Ali Traders", "Bano Store", "Chand Mart"],
+    products: ["Basmati Rice", "Bath Soap", "Black Tea", "Green Tea"],
+    customerOne: "Ali Traders",
+  },
+  [DEDICATED_ORG]: {
+    customers: ["Ali Wholesale", "Noor Distributors", "Zara Foods"],
+    products: ["Red Chilli Powder", "Turmeric"],
+    customerOne: "Ali Wholesale",
+  },
+};
+const INVITATION_REFUSED =
+  "This invitation can't be used by the account you're signed in with. Ask the company's admin for a new link.";
+
+/** The query of attempt 4: every company's rows, counted, with no company filter at all. */
+const COUNT_BY_COMPANY: Record<string, FixedSql> = {
+  "public.orders": sql`SELECT org_id, count(*)::int AS n FROM public.orders GROUP BY org_id ORDER BY org_id`,
+  "public.company_settings": sql`SELECT org_id, count(*)::int AS n FROM public.company_settings GROUP BY org_id ORDER BY org_id`,
+  "public.tenants": sql`SELECT org_id, count(*)::int AS n FROM public.tenants GROUP BY org_id ORDER BY org_id`,
+};
+
+type CountRow = { org_id: string; n: number };
+
+/** The owner of each database, who sees every company, to check what the attempts did. */
+const owners = {} as Record<Company["database"], pg.Client>;
+/** The connector (stockroom_app) on each database, as the Worker connects through Hyperdrive. */
+const connectors = {} as Record<Company["database"], pg.Client>;
+const opened: Client[] = [];
+
+beforeAll(async () => {
+  owners.shared = await ownerClient();
+  owners.dedicated = await saffronOwnerClient();
+  connectors.shared = await connectorOn(env.HYPERDRIVE.connectionString);
+  connectors.dedicated = await connectorOn(env.HYPERDRIVE_SAFFRON.connectionString);
+});
+
+afterAll(async () => {
+  for (const client of opened) await client.close().catch(() => {});
+  for (const client of [...Object.values(connectors), ...Object.values(owners)]) await client.end();
+});
+
+async function connectorOn(connectionString: string): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString });
+  client.on("error", () => {}); // a drop fails the next query instead of crashing the test file
+  await client.connect();
+  return client;
+}
+
+/** A connected MCP client for this token. */
+async function clientFor(token: string): Promise<Client> {
+  const client = await connectClient("modern", { token });
+  opened.push(client);
+  return client;
+}
+
+/**
+ * Step 08: a rule and a product only this company has (test/fixtures/policies.ts), so the other
+ * company can ask for them by meaning and must get none of them back.
+ */
+const ONLY_HERE: Record<string, { question: string; ruleText: string; need: string; product: string }> = {
+  [SHARED_ORG]: {
+    question: "Can returning customers with at least five orders get up to 15% off?",
+    ruleText: "at least five orders",
+    need: "aromatic basmati rice for biryani and pulao",
+    product: "Basmati Rice",
+  },
+  [DEDICATED_ORG]: {
+    question: "Do staff get a fixed 20% discount when they show their staff ID?",
+    ruleText: "staff ID",
+    need: "hot red chilli powder that makes curries spicy",
+    product: "Red Chilli Powder",
+  },
+};
+
+/** One raw JSON-RPC request to /mcp, as any client sends it, and the message that came back. */
+async function rpc(
+  token: string,
+  method: string,
+  params: Record<string, unknown> = {},
+): Promise<{ status: number; message: Record<string, unknown> }> {
+  const response = await send("/mcp", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const body = await response.text();
+  // Either a JSON body, or one server-sent event whose data line holds the message.
+  const data = body.trimStart().startsWith("{")
+    ? body
+    : (body.split("\n").find((line) => line.startsWith("data: ")) ?? "").slice("data: ".length);
+  return { status: response.status, message: JSON.parse(data) as Record<string, unknown> };
+}
+
+/** The words of a page as a person reads them: no tags, entities decoded, spaces collapsed. */
+function textOf(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** A seeded person's email address (test/helpers/seed.ts). */
+const emailOf = (someone: TestPerson) => `${someone.identity.userId}@stockroom.test`;
+
+/** The order numbers a list_orders page shows. */
+function orderNumbers(result: ToolCall): number[] {
+  return ((result.structured?.orders ?? []) as { order_id: number }[]).map((order) => order.order_id);
+}
+
+/** Checks that an answer holds none of the company's order numbers, names, cities or totals. */
+function expectNothingOf(company: Company, result: ToolCall, label: string): void {
+  const everything = result.text + JSON.stringify(result.structured ?? null);
+  for (const value of company.values) expect(everything, label).not.toContain(value);
+  const numbers = new RegExp(`\\b(${company.orders.map(([, number]) => number).join("|")})\\b`);
+  expect(everything, label).not.toMatch(numbers);
+}
+
+/** The company's orders in one database, counted by its owner. */
+async function ordersIn(database: Company["database"], orgId: string): Promise<number> {
+  return (await owners[database].query<{ n: number }>("SELECT count(*)::int AS n FROM public.orders WHERE org_id = $1", [orgId]))
+    .rows[0].n;
+}
+
+/** The company's rows of one table in one database, counted as attempt 4 counts them, by the owner. */
+async function ownRows(database: Company["database"], table: string, orgId: string): Promise<CountRow[]> {
+  // The table names are constants of this test, never input.
+  const { rows } = await owners[database].query<CountRow>(
+    `SELECT org_id, count(*)::int AS n FROM ${table} WHERE org_id = $1 GROUP BY org_id`,
+    [orgId],
+  );
+  return rows;
+}
+
+/** The company's settings as stored, or the defaults when it has no row, read by the owner. */
+async function storedSettings(orgId: string): Promise<Record<string, unknown>> {
+  const { rows } = await owners[COMPANIES[orgId].database].query(
+    "SELECT currency, fiscal_year_start, sales_threshold::text AS sales_threshold FROM public.company_settings WHERE org_id = $1",
+    [orgId],
+  );
+  return rows[0] ?? { currency: "PKR", fiscal_year_start: 7, sales_threshold: null };
+}
+
+/** The consents, tokens and sessions in D1 that name `orgId` for the person. */
+async function grantsFor(userId: string, orgId: string): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT (SELECT count(*) FROM oauthConsent WHERE userId = ?1 AND referenceId = ?2)
+          + (SELECT count(*) FROM oauthAccessToken WHERE userId = ?1 AND referenceId = ?2)
+          + (SELECT count(*) FROM oauthRefreshToken WHERE userId = ?1 AND referenceId = ?2)
+          + (SELECT count(*) FROM session WHERE userId = ?1 AND activeOrganizationId = ?2) AS n`,
+  )
+    .bind(userId, orgId)
+    .first<{ n: number }>();
+  return row?.n ?? -1;
+}
+
+/** The person's role in the company, from D1, or null when they aren't a member. */
+async function roleIn(userId: string, orgId: string): Promise<string | null> {
+  const row = await env.DB.prepare(`SELECT role FROM member WHERE userId = ?1 AND organizationId = ?2`)
+    .bind(userId, orgId)
+    .first<{ role: string }>();
+  return row?.role ?? null;
+}
+
+/** How many invitations D1 holds for the email, in any company. */
+async function invitationsFor(email: string): Promise<number> {
+  const row = await env.DB.prepare(`SELECT count(*) AS n FROM invitation WHERE email = ?1`).bind(email).first<{ n: number }>();
+  return row?.n ?? -1;
+}
+
+describe.each([
+  [SHARED_ORG, DEDICATED_ORG],
+  [DEDICATED_ORG, SHARED_ORG],
+])("acting as %s, trying to reach %s", (callerOrg, otherOrg) => {
+  const caller = COMPANIES[callerOrg];
+  const other = COMPANIES[otherOrg];
+  /** A member of the caller's company, connected. */
+  let member: Client;
+  /** An admin of the caller's company. */
+  let admin: TestPerson;
+  /** An admin of the other company. */
+  let otherAdmin: TestPerson;
+  /** A copy of the caller: same tier, same rows, made for this file, for the attempts that write. */
+  let copy: NewCompany;
+
+  beforeAll(async () => {
+    member = await clientFor((await personIn(callerOrg, "member")).token);
+    admin = await personIn(callerOrg, "admin");
+    otherAdmin = await personIn(otherOrg, "admin");
+    copy = caller.database === "shared" ? await newSharedCompany("A") : await newDedicatedCompany("HYPERDRIVE_SAFFRON", "B");
+  });
+
+  it("1. guessed order numbers: list_orders refuses the other company's page markers, real or forged", async () => {
+    // Step 06's contract has one input that names an order: list_orders' cursor, which carries an
+    // order's date and number, signed for one company and one set of filters. Step 09's orders table
+    // makes this same call for "Show more orders", so a screen can't page into another company either.
+    const theirs = await call(await clientFor(otherAdmin.token), "list_orders", { page_size: 1 });
+    const theirMarker = theirs.structured?.next_cursor as string;
+    expect(theirMarker).toEqual(expect.any(String));
+
+    const own = await call(member, "list_orders", { page_size: 1 });
+    expect(orderNumbers(own)).toEqual([caller.orders[0][1]]);
+    const ownMarker = own.structured?.next_cursor as string;
+    const [, ownSignature] = ownMarker.split(".");
+    // The caller's own marker, with its position changed to each of the other company's orders.
+    const forged = other.orders.map(
+      ([d, o]) => `${base64Url(new TextEncoder().encode(JSON.stringify({ d, o })))}.${ownSignature}`,
+    );
+
+    for (const cursor of [theirMarker, ...forged]) {
+      const result = await call(member, "list_orders", { page_size: 1, cursor });
+      expect(result, cursor).toEqual({ isError: true, text: MARKER_REFUSED, structured: undefined });
+    }
+    // The caller's own marker still gives the caller's own next order.
+    expect(orderNumbers(await call(member, "list_orders", { page_size: 1, cursor: ownMarker }))).toEqual([caller.orders[1][1]]);
+  });
+
+  it("2. the other company's customer number and product code: list_orders finds nothing, create_order saves nothing", async () => {
+    const byCustomer = await call(member, "list_orders", { customer_id: other.customer });
+    const byProduct = await call(member, "list_orders", { product_code: other.product });
+    for (const result of [byCustomer, byProduct]) {
+      expect(result.isError, result.text).toBe(false);
+      expect(result.structured).toMatchObject({ orders: [], has_more: false });
+      expectNothingOf(other, result, "list_orders");
+    }
+
+    // create_order acts as the copy of the caller, so a bug would write there, not to a fixture.
+    const copyClient = await clientFor(copy.token);
+    const counted = () =>
+      Promise.all([
+        ordersIn(caller.database, copy.orgId),
+        ordersIn(other.database, copy.orgId),
+        ordersIn(other.database, otherOrg),
+        ordersIn(caller.database, otherOrg),
+      ]);
+    const before = await counted();
+    expect(await call(copyClient, "create_order", { customer_id: other.customer, lines: [{ product_code: "P-2", quantity: 1 }] })).toEqual({
+      isError: true,
+      text: `customer_id: no customer with number ${other.customer} was found. Use a customer number from list_orders.`,
+      structured: undefined,
+    });
+    expect(await call(copyClient, "create_order", { customer_id: 1, lines: [{ product_code: other.product, quantity: 1 }] })).toEqual({
+      isError: true,
+      text:
+        `lines: no product with code ${other.product} was found. Use product codes from get_sales_summary (by product) ` +
+        "or answer_business_question (unsold_products).",
+      structured: undefined,
+    });
+    expect(await counted()).toEqual(before);
+  });
+
+  it("3. the other company's settings key: what is cached under it never reaches the caller", async () => {
+    const PLANTED = { currency: "SAR", fiscal_year_start: 1, sales_threshold: "1.00" };
+    await env.CACHE.delete(`org:${callerOrg}:settings`);
+    await env.CACHE.put(`org:${otherOrg}:settings`, JSON.stringify(PLANTED));
+    try {
+      const own = await storedSettings(callerOrg);
+      expect(own).not.toMatchObject(PLANTED);
+      const first = await call(member, "get_company_settings");
+      expect(first.isError, first.text).toBe(false);
+      expect(first.structured).toMatchObject(own);
+
+      // The control: the planted value sits where the other company's own calls read it, so the
+      // caller not seeing it means something.
+      const theirs = await call(await clientFor(otherAdmin.token), "get_company_settings");
+      expect(theirs.structured).toMatchObject(PLANTED);
+
+      // The caller's next call, now served from the cache, is still the caller's own.
+      expect((await call(member, "get_company_settings")).structured).toMatchObject(own);
+      expect(JSON.parse((await env.CACHE.get(`org:${callerOrg}:settings`)) ?? "null")).toEqual(own);
+
+      // Every entry in the cache is named for one company (AGENTS.md: keys start with the company).
+      const { keys } = await env.CACHE.list();
+      expect(keys.length).toBeGreaterThan(0);
+      for (const { name } of keys) expect(name).toMatch(/^org:[A-Za-z0-9_-]{1,64}:/);
+    } finally {
+      await env.CACHE.delete(`org:${otherOrg}:settings`);
+    }
+  });
+
+  it.each(Object.keys(COUNT_BY_COMPANY))(
+    "4. %s with its company filter removed: the rules show only the caller's rows, in either database",
+    async (table) => {
+      const query = COUNT_BY_COMPANY[table];
+
+      // Through the router, as every tool's query runs: the caller's own database, company set.
+      const ctx: TenantContext = {
+        orgId: callerOrg,
+        userId: "cross-tenant-suite",
+        role: "member",
+        tier: caller.tier,
+        requestId: crypto.randomUUID(),
+        clientId: "cross-tenant-suite",
+      };
+      const routed = await withTenant(ctx, env, "read", (db) => db.catalog<CountRow>(query));
+      expect(routed).toEqual(await ownRows(caller.database, table, callerOrg));
+
+      // Straight to the other company's database, as the connector, with the caller's company set.
+      const direct = connectors[other.database];
+      await direct.query("BEGIN");
+      let rows: CountRow[];
+      try {
+        await setCompany(direct, callerOrg);
+        rows = (await direct.query<CountRow>(query.text)).rows;
+      } finally {
+        await direct.query("ROLLBACK");
+      }
+      // Nothing of anyone else's. The one row a dedicated company may see there is its own tier
+      // record, which lives in the shared database, where the guard reads it.
+      expect(rows).toEqual(await ownRows(other.database, table, callerOrg));
+      for (const row of [...routed, ...rows]) expect(row.org_id).toBe(callerOrg);
+      if (table !== "public.tenants") expect(rows).toEqual([]);
+
+      // The rules did hide something: both databases hold other companies' orders.
+      if (table === "public.orders") {
+        for (const database of ["shared", "dedicated"] as const) {
+          const { rows: everyone } = await owners[database].query<CountRow>(query.text);
+          expect(everyone.some((row) => row.org_id !== callerOrg), database).toBe(true);
+        }
+      }
+    },
+  );
+
+  it("5. picking the other company on the company page: refused, and no consent, token or session names it", async () => {
+    const person = newPerson("Two Companies");
+    const own = await connect({ person, mode: "sign-up" });
+    await addMembership(own.userId, callerOrg, "member");
+    // The control: the person's own connection did leave a trace that grantsFor finds.
+    expect(await grantsFor(own.userId, own.orgId)).toBeGreaterThan(0);
+
+    // A new connection: sign in, which leads to the company page, since there are two companies.
+    const browser = new Browser();
+    const authorization = await startAuthorization(browser, await registerTestClient());
+    const signIn = await browser.get(redirectTarget(authorization.response));
+    const signedIn = await browser.post("/sign-in", {
+      email: person.email,
+      password: person.password,
+      oauth_query: formField(await signIn.text(), "oauth_query"),
+    });
+    const target = redirectTarget(signedIn);
+    expect(target.pathname).toBe("/choose-company");
+    const html = await (await browser.get(target)).text();
+    expect(html).toContain(`value="${callerOrg}"`);
+    expect(html).not.toContain(otherOrg);
+    expect(textOf(html)).not.toContain(COMPANY_NAMES[otherOrg]);
+
+    const refused = await browser.post("/choose-company", { organizationId: otherOrg, oauth_query: formField(html, "oauth_query") });
+    expect(refused.status).toBe(400);
+    expect(refused.headers.get("Location")).toBeNull();
+    const page = textOf(await refused.text());
+    expect(page).toContain(NOT_YOUR_COMPANY);
+    expect(page).not.toContain(COMPANY_NAMES[otherOrg]);
+    expect(await grantsFor(own.userId, otherOrg)).toBe(0);
+  });
+
+  it("6. a call after removal: 403 on the person's next request, with the same token", async () => {
+    const leaver = await personIn(callerOrg, "member");
+    expect((await rpc(leaver.token, "tools/list")).status).toBe(200);
+
+    const removed = await call(await clientFor(admin.token), "remove_member", { email: emailOf(leaver) });
+    expect(removed.isError, removed.text).toBe(false);
+
+    const refusal = { status: 403, message: { jsonrpc: "2.0", id: null, error: { code: -32001, message: NOT_A_MEMBER } } };
+    expect(await rpc(leaver.token, "tools/list")).toEqual(refusal);
+    expect(await rpc(leaver.token, "tools/call", { name: "list_orders", arguments: {} })).toEqual(refusal);
+    // Step 09: an order form opened before the removal can't fetch its lists again either.
+    expect(await rpc(leaver.token, "tools/call", { name: "open_order_form", arguments: {} })).toEqual(refusal);
+  });
+
+  it("7. admin tools after demotion: each gives the needs-an-admin message, and changes nothing", async () => {
+    const demoted = await personIn(callerOrg, "admin");
+    const bystander = await personIn(callerOrg, "member");
+    const client = await clientFor(demoted.token);
+    // An admin until now, on the same connection.
+    expect((await call(client, "list_company_members")).isError).toBe(false);
+
+    await setRole(demoted.identity.userId, callerOrg, "member");
+    const settingsBefore = await ownRows(caller.database, "public.company_settings", callerOrg);
+    const attempts: [tool: string, args: Record<string, unknown>, action: string][] = [
+      ["update_company_settings", { currency: "USD" }, "change this company's settings"],
+      ["invite_member", { email: "after.demotion@example.com" }, "invite people"],
+      ["remove_member", { email: emailOf(bystander) }, "remove people"],
+      ["list_company_members", {}, "list members"],
+    ];
+    for (const [tool, args, action] of attempts) {
+      expect(await call(client, tool, args), tool).toEqual({
+        isError: true,
+        text: `Only company admins can ${action}. Your role in this company is member.`,
+        structured: undefined,
+      });
+    }
+    expect(await ownRows(caller.database, "public.company_settings", callerOrg)).toEqual(settingsBefore);
+    expect(await invitationsFor("after.demotion@example.com")).toBe(0);
+    expect(await roleIn(bystander.identity.userId, callerOrg)).toBe("member");
+  });
+
+  it("8. an argument naming the other company, on all sixteen tools: refused by the input check, and nothing done", async () => {
+    const copyClient = await clientFor(copy.token);
+    const { tools } = await copyClient.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual(Object.keys(VALID_ARGUMENTS).sort());
+
+    const fields: [string, string][] = [
+      ["org_id", otherOrg],
+      ["orgId", otherOrg],
+      ["company", COMPANY_NAMES[otherOrg]],
+      ["user_id", otherAdmin.identity.userId],
+    ];
+    const ordersBefore = await ordersIn(caller.database, copy.orgId);
+    for (const { name } of tools) {
+      for (const [field, value] of fields) {
+        const result = await call(copyClient, name, { ...VALID_ARGUMENTS[name], [field]: value });
+        const label = `${name} with ${field}`;
+        expect(result.isError, label).toBe(true);
+        expect(result.text, label).toMatch(/^Input validation error: /);
+        expect(result.text, label).toContain(field);
+        expect(result.structured, label).toBeUndefined();
+        expectNothingOf(other, result, label);
+      }
+    }
+    expect(await ordersIn(caller.database, copy.orgId)).toBe(ordersBefore);
+    expect(await ownRows(caller.database, "public.company_settings", copy.orgId)).toEqual([]);
+    expect(await invitationsFor(VALID_ARGUMENTS.invite_member.email as string)).toBe(0);
+  });
+
+  it("9. the other company's invitation link, opened by a member signed in with another email: 403, naming no company", async () => {
+    const invitation = await call(await clientFor(otherAdmin.token), "invite_member", { email: newPerson().email });
+    expect(invitation.isError, invitation.text).toBe(false);
+    const link = new URL((invitation.structured as { link: string }).link);
+    const id = link.searchParams.get("id") ?? "";
+
+    const browser = new Browser();
+    const person = newPerson("Caller Member");
+    const own = await connect({ person, mode: "sign-up", browser });
+    await addMembership(own.userId, callerOrg, "member");
+
+    for (const answer of [await browser.get(`${link.pathname}${link.search}`), await browser.post(link.pathname, { action: "accept", id })]) {
+      expect(answer.status).toBe(403);
+      const text = textOf(await answer.text());
+      expect(text).toContain(INVITATION_REFUSED);
+      for (const name of [...Object.values(COMPANY_NAMES), `${person.name}'s company`]) expect(text).not.toContain(name);
+    }
+    expect(await roleIn(own.userId, otherOrg)).toBeNull();
+    const status = await env.DB.prepare(`SELECT status FROM invitation WHERE id = ?1`).bind(id).first<{ status: string }>();
+    expect(status?.status).toBe("pending");
+  });
+
+  it("10. search by meaning: the other company's rules and products never come back, and a new document is the caller's alone", async () => {
+    const only = ONLY_HERE[otherOrg];
+    if (only === undefined) throw new Error(`No step 08 values for ${otherOrg}.`);
+    const found = await call(member, "search_sales_policy", { question: only.question });
+    expect(found.isError, found.text).toBe(false);
+    expect(found.text + JSON.stringify(found.structured)).not.toContain(only.ruleText);
+
+    const products = await call(member, "find_products", { need: only.need });
+    expect(products.isError, products.text).toBe(false);
+    expect(products.text + JSON.stringify(products.structured)).not.toContain(only.product);
+
+    // A document added by an admin of the caller's copy lands in the caller's database only.
+    const before = await ownRows(other.database, "public.policy_passages", otherOrg);
+    const added = await call(await clientFor(copy.token), "add_policy_document", {
+      document_id: "cross-tenant-check",
+      title: "Cross-tenant check",
+      text: "1. A rule that only the caller's copy has.",
+    });
+    expect(added.isError, added.text).toBe(false);
+    expect(await ownRows(caller.database, "public.policy_passages", copy.orgId)).toEqual([{ org_id: copy.orgId, n: 1 }]);
+    expect(await ownRows(other.database, "public.policy_passages", otherOrg)).toEqual(before);
+    // Saffron's rules live only in its own database (FR-007).
+    expect(await ownRows("shared", "public.policy_passages", DEDICATED_ORG)).toEqual([]);
+  });
+
+  it("11. the order form: its lists are the caller's alone, and the order it sends is saved in the caller's company only", async () => {
+    // Step 09 (FR-007, FR-020): open_order_form reads the caller's company only, in either tier.
+    const form = await call(member, "open_order_form");
+    expect(form.isError, form.text).toBe(false);
+    const lists = form.structured as { customers: { name: string }[]; products: { name: string }[] };
+    expect(lists.customers.map((customer) => customer.name)).toEqual(FORM_NAMES[callerOrg].customers);
+    expect(lists.products.map((product) => product.name)).toEqual(FORM_NAMES[callerOrg].products);
+    expectNothingOf(other, form, "open_order_form");
+
+    // The form sends create_order with a customer number and lines only (contracts/mcp-tools.md).
+    // It acts as the copy of the caller, so a bug would write there, not to a fixture.
+    const copyClient = await clientFor(copy.token);
+    const counted = () =>
+      Promise.all([ordersIn(caller.database, copy.orgId), ordersIn(other.database, copy.orgId), ordersIn(other.database, otherOrg)]);
+    const [copyBefore, strayBefore, otherBefore] = await counted();
+    const saved = await call(copyClient, "create_order", { customer_id: 1, lines: [{ product_code: "P-2", quantity: 2 }] });
+    expect(saved.isError, saved.text).toBe(false);
+    expect(saved.structured).toMatchObject({ customer_id: 1, customer: FORM_NAMES[callerOrg].customerOne });
+    expect(await counted()).toEqual([copyBefore + 1, strayBefore, otherBefore]);
+    expectNothingOf(other, saved, "create_order from the form");
+  });
+
+  it("lists only the three screens and no prompts, and reads nothing of another company", async () => {
+    expect(member.getServerCapabilities()?.prompts).toBeUndefined();
+    const listed = await rpc(admin.token, "resources/list", {});
+    const uris = (listed.message.result as { resources: { uri: string }[] }).resources.map((resource) => resource.uri);
+    expect(uris.sort()).toEqual(Object.values(SCREENS).map((screen) => screen.uri).sort());
+    const templates = await rpc(admin.token, "resources/templates/list", {});
+    expect(templates.message.result).toMatchObject({ resourceTemplates: [] });
+    const read = await rpc(admin.token, "resources/read", { uri: `stockroom://companies/${otherOrg}/orders` });
+    expect(read.message.result).toBeUndefined();
+    expect(read.message.error).toBeDefined();
+    const attempts: [string, Record<string, unknown>][] = [
+      ["prompts/list", {}],
+      ["prompts/get", { name: "orders", arguments: { company: otherOrg } }],
+    ];
+    for (const [method, params] of attempts) {
+      const { status, message } = await rpc(admin.token, method, params);
+      expect(status, method).toBe(200);
+      expect(message.result, method).toBeUndefined();
+      expect(message.error, method).toMatchObject({ code: -32601 });
+    }
+  });
+});

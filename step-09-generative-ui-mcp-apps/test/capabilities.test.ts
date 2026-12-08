@@ -1,0 +1,77 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import { createExecutionContext } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it } from "vitest";
+import worker from "../src/index";
+import { type Send, connectClient } from "./helpers/mcp-client";
+import { defaultToken, seedPerson } from "./helpers/seed";
+
+// Step 07 declared tools only, as steps 05 and 06 did. Step 09 adds the three screens as resources
+// (contracts/mcp-tools.md). Both lists are fixed when the server starts, so neither announces changes.
+// Step 04 dropped the list-changed hint for a second reason that still holds: the SDK sends it to
+// every open listening stream, with no way to aim it at one company (step 04 research R16).
+//
+// The listener calls the Worker's fetch directly, as step 04's test did, so that its stream and
+// its requests share one request.
+const ctx = createExecutionContext();
+const direct: Send = (request) =>
+  worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), env, ctx);
+
+const opened: { close(): Promise<void> }[] = [];
+
+afterEach(async () => {
+  for (const item of opened.reverse()) await item.close().catch(() => {});
+  opened.length = 0;
+});
+
+describe("server capabilities", () => {
+  it("declare tools and the screens' resources, with no list-changed announcements", async () => {
+    const client = await connectClient("modern", { token: await defaultToken(), send: direct });
+    opened.push(client);
+    const capabilities = client.getServerCapabilities();
+    expect(capabilities?.tools?.listChanged).toBe(false);
+    expect(capabilities?.resources?.listChanged).toBe(false);
+    expect(capabilities?.resources?.subscribe).not.toBe(true);
+    expect(capabilities?.prompts).toBeUndefined();
+  });
+
+  it.each(["modern", "legacy"] as const)("list the sales tools to every member, not only admins (%s era)", async (era) => {
+    // FR-022: any member may ask the business questions, list orders, get summaries and record orders.
+    const { token } = await seedPerson({ userId: `cap_member_${era}`, orgId: "fixture-a", role: "member" });
+    const client = await connectClient(era, { token, send: direct });
+    opened.push(client);
+    const { tools } = await client.listTools();
+    // Every tool, to every member: the six sales tools, get_company_settings and list_my_companies are
+    // for everyone, and list_company_members, update_company_settings, invite_member and remove_member
+    // refuse anyone but an admin when called, as does step 08's add_policy_document (test/roles.test.ts,
+    // test/company-settings.test.ts, test/members.test.ts). Step 09's open_order_form is for everyone.
+    expect(tools.map((listed) => listed.name).sort()).toEqual([
+      "add_policy_document",
+      "answer_business_question",
+      "compare_designs",
+      "create_order",
+      "describe_schema",
+      "find_products",
+      "get_company_settings",
+      "get_sales_summary",
+      "invite_member",
+      "list_company_members",
+      "list_my_companies",
+      "list_orders",
+      "open_order_form",
+      "remove_member",
+      "search_sales_policy",
+      "update_company_settings",
+    ]);
+  });
+
+  it("honor no list-changed subscription, since none is declared", async () => {
+    const client = await connectClient("modern", { token: await defaultToken(), send: direct });
+    opened.push(client);
+    const subscription = await client.listen({ toolsListChanged: true, resourcesListChanged: true });
+    opened.push(subscription);
+    // The server honors only what it declared, and it declared nothing.
+    expect(subscription.honoredFilter.toolsListChanged).not.toBe(true);
+    expect(subscription.honoredFilter.resourcesListChanged).not.toBe(true);
+  });
+});
