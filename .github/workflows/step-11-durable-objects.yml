@@ -1,0 +1,45 @@
+# Step 11's tests on every change to the step (specs/step-11-durable-objects/spec.md, FR-024),
+# copied from step 10's workflow.
+#
+# `npm run typecheck` and `npm test` both build the shared skills first (npm run build:skills), which
+# checks each SKILL.md's frontmatter and fails on a bad one, then the three screens (npm run
+# build:widgets), so a screen over the 500 KB budget fails the run. The server's tests run in the
+# Workers runtime with the deterministic test embedder (EMBEDDINGS is "test" in vitest.config.ts) and
+# start their own PostgreSQL with initdb and pg_ctl from PG_BIN, on port 54335, as on the learner's
+# computer. The Durable Object tests (test/state/) run in the same runtime: each person's object is
+# local to the test run, so nothing needs the network, a Cloudflare login or a secret.
+name: Step 11 durable objects
+
+on:
+  push:
+    paths:
+      - "step-11-durable-objects/**"
+      - ".github/workflows/step-11-durable-objects.yml"
+  pull_request:
+    paths:
+      - "step-11-durable-objects/**"
+      - ".github/workflows/step-11-durable-objects.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: step-11-durable-objects
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-11-durable-objects/package-lock.json
+      - name: PostgreSQL 16 with pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-16-pgvector
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+      - run: npm ci
+      # wrangler types reads .dev.vars for the secret's name; the example's placeholder is enough.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test
