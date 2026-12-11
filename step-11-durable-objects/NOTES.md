@@ -287,7 +287,7 @@ From `step-11-durable-objects/`:
   messages and sent, and the limit's refusal
 - [x] NOTES.md starts with the live `/mcp` URL
 - [x] Reflection: the learner's three lines, below
-- [ ] Tagged `step-11-done` and pushed
+- [x] Tagged `step-11-done` and pushed: done on 2026-12-10
 - [ ] Submitted through the form: later, once, after the last step, before 13 Dec
 
 ## Practice questions

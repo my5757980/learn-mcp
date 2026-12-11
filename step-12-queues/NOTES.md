@@ -265,7 +265,7 @@ From `step-12-queues/`:
   status with failed rows
 - [x] NOTES.md starts with the live `/mcp` URL
 - [x] Reflection: the learner's three lines, below
-- [ ] Tagged `step-12-done` and pushed
+- [x] Tagged `step-12-done` and pushed: done on 2026-12-10
 - [ ] Submitted through the form: later, once, after the last step, before 13 Dec
 
 ## Practice questions

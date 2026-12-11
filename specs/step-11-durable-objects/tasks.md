@@ -345,8 +345,9 @@ times one minute after the last change.
 - [X] T049 Write the Reflection from the learner's own choices. Offer options only, because the
   Reflection is theirs. Step 11 isn't a milestone, so there is no defence video.
   - Done 2026-12-10: three options for each line, from this step's NOTES. The learner chose 1a, 2c and 3c, and Claude wrote them out in NOTES.md, as in step 10.
-- [ ] T050 Hand off: summarize the step, and ask, in plain words, whether to commit, tag
+- [X] T050 Hand off: summarize the step, and ask, in plain words, whether to commit, tag
   `step-11-done` and push to the fork. An approval covers only this step.
+  - Done 2026-12-10: the learner said yes to one commit each for steps 11, 12 and 13, each tagged, then a push to the fork's origin. Committed as ea873a9 (257 files: the step folder, its specs, its prompt records and its CI workflow), tagged `step-11-done` and pushed; PHRs 109 and 110 kept out.
 
 ---
 

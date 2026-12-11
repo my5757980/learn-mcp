@@ -479,8 +479,9 @@ for its status until it finishes.
   (Done 2026-12-09: plan.md's Changed while building added; tasks marked through T060.)
 - [X] T062 Offer the learner options for their Reflection; the words are theirs.
   - Done 2026-12-10: three options for each line, from this step's NOTES. The learner chose 1b, 2b and 3a, and Claude wrote them out in NOTES.md, as in step 10.
-- [ ] T063 The hand-off: a short summary, then ask the learner whether to commit, tag `step-12-done`
+- [X] T063 The hand-off: a short summary, then ask the learner whether to commit, tag `step-12-done`
   and push (keeping PHRs 109 and 110 out). Their call.
+  - Done 2026-12-10: the learner said yes; committed as d4c494e (277 files), tagged `step-12-done` and pushed to the fork's origin with steps 11 and 13; PHRs 109 and 110 kept out.
 
 ---
 

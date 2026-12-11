@@ -476,8 +476,10 @@ admin, and see it published.
   - Done 2026-12-10: "Changed while building" gained the scratch database's drop fallback, the review round's page rule and the Wrangler route for T050; this file is current.
 - [X] T056 Offer the learner options for their Reflection; the words are theirs.
   - Done 2026-12-10: three options for each of the three lines, from what happened in this step. The learner chose 1a, 2c and 3a, and Claude wrote them out in NOTES.md, as in step 10.
-- [ ] T057 The hand-off: a short summary, then ask the learner whether to commit, tag `step-13-done`
+- [X] T057 The hand-off: a short summary, then ask the learner whether to commit, tag `step-13-done`
   and push (keeping PHRs 109 and 110 out). Their call.
+  - Done 2026-12-10: the learner said yes; committed as fee0157 (302 files), tagged `step-13-done` and pushed to the fork's origin with steps 11 and 12; PHRs 109 and 110 kept out.
+  - The computer restarted after step 13 was staged and before it was committed, and `.git/index` came back as zeros. A read-only check first found the refs, the reflogs, the pack and all 1,213 loose objects written that day intact, and no file changed that day zeroed. The zeroed index was moved aside and rebuilt from HEAD (step 12, no tracked file changed), and step 13 was staged again (the same 302 files). All 303 objects of the three new commits read in full before the push.
 
 ---
 
