@@ -1,0 +1,5 @@
+# Step 09: made by `npm run build:widgets` (scripts/build-widgets.ts) on every build.
+src/widgets/bundles.generated.ts
+
+# Step 10: made by `npm run build:skills` (scripts/build-skills.ts) on every build.
+src/skills/shared-skills.generated.ts
