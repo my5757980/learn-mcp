@@ -55,6 +55,6 @@
   isolation, stale authority, secret rotation, residual risks.
 - [X] T022 The full test run, in memory-sized batches; typecheck.
 - [X] T023 Neon migrations on `step-16`, deploy, seed test people, live checks by script.
-- [ ] T024 claude.ai and ChatGPT checks, screenshots `claude.png` and `chatgpt.png`.
-- [ ] T025 NOTES.md (live URL first, Reflection last, chosen by the learner); scans; commit, tag
+- [X] T024 claude.ai and ChatGPT checks, screenshots `claude.png` and `chatgpt.png`.
+- [X] T025 NOTES.md (live URL first, Reflection last, chosen by the learner); scans; commit, tag
   `step-16-done`, push to the fork (the learner said yes on 2026-12-12).

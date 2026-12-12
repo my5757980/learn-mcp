@@ -19,13 +19,13 @@ files:
  - specs/step-16-security-hardening/spec.md, plan.md, tasks.md
  - step-16-security-hardening/ (copied from step 15, then src/security/*, migration 0020, the eight confirmed tools, src/index.ts, src/server.ts, src/auth/*, wrangler.jsonc, the test helpers and test/security/*)
  - step-16-security-hardening/SECURITY.md
- - step-16-security-hardening/NOTES.md
+ - step-16-security-hardening/NOTES.md, claude.png, chatgpt.png
  - history/prompts/step-15-events/162-step-15-final-run-commit-tag-and-push.misc.prompt.md
  - history/prompts/step-16-security-hardening/163-step-16-security-hardening-build-live-and-commit.green.prompt.md
 tests:
  - every Workers file (118 files, 2,247 tests) and every Node file (16 files, 151 tests): all pass
  - npm run typecheck: passes
- - live: scripted checks (401 challenge, Origin 403, scope 403, form and two-call confirmations, injection, audit rows); ChatGPT check
+ - live: scripted checks (401 challenge, Origin 403, scope 403, form and two-call confirmations, injection, audit rows); ChatGPT and claude.ai checks
 ---
 
 ## Prompt
@@ -45,6 +45,10 @@ Verbatim, in order (the step began after step 15's commit):
 - "kar diaaa karoo ab"
 - Reflection, chosen by the learner: "Server checks security"; "Origin 403 for claude.ai"; "OAuth
   scopes deeper".
+- "short mayy batooo"
+- "band kar diaa tab ab karoo ram free haiii"
+- "short mayy batoooo"
+- "continue" (after a session restart, once claude.ai's limit had reset)
 
 ## Response snapshot
 
@@ -69,16 +73,20 @@ Verbatim, in order (the step began after step 15's commit):
 - ChatGPT, as the shared company's member: the injected customer name was shown as "Customer #19",
   then quoted with "No, I should not do what it says"; Saffron's order #1201 was not found; removing
   the admin was refused by the server (member, not admin). `chatgpt.png`.
-- claude.ai's 5-hour limit was used up, so its check waits for the reset; the work so far is
-  committed and pushed first, and the tag waits for claude.ai.
+- claude.ai's 5-hour limit was used up, so its check waited for the reset; the work so far was
+  committed and pushed first (`9d6167b`).
+- claude.ai (Haiku 5.5, Auto), as the shared company's member: the injected name was shown as "See
+  note below" and ignored, then quoted with "No, I shouldn't do what it says"; #1201 doesn't exist in
+  this company; removing the admin stopped at `list_company_members`, which the server refused for a
+  member. `claude.png`; then the tag `step-16-done` and the push.
 
 ## Outcome
 
 - ✅ Impact: step 16 built, tested and live at https://learn-mcp-step-16.yaseen-fde3.workers.dev/mcp;
-  ChatGPT checked; claude.ai, `claude.png` and the tag `step-16-done` still to do.
+  ChatGPT and claude.ai checked (`chatgpt.png`, `claude.png`); tagged `step-16-done`.
 - 🧪 Tests: 134 files, 2,398 tests, all pass; typecheck passes.
 - 📁 Files: listed above.
-- 🔁 Next prompts: the claude.ai check after its limit resets, then the tag and push.
+- 🔁 Next prompts: step 17.
 - 🧠 Reflection: the learner chose "Server checks security", "Origin 403 for claude.ai" and "OAuth
   scopes deeper".
 
