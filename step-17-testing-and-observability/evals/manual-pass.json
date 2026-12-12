@@ -1,0 +1,1126 @@
+{
+  "about": "Step 17 manual pass, 12 December 2026: for each prompt of tool-choice.json, the calls each client made on the first pass and, where there is one, the final try. Scored by tool-choice-score.ts; see manual-pass.md.",
+  "claude": {
+    "M01": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "page_size": 10
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "Listed #1200 down to #1191 in the orders widget."
+      }
+    },
+    "M02": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "from_month": "2026-01",
+              "group_by": "month",
+              "limit": 6,
+              "to_month": "2026-06"
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Drew the chart: PKR 586,450 from 110 orders, January the strongest month."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "from_month": "2026-01",
+              "group_by": "month",
+              "limit": 6,
+              "to_month": "2026-06"
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Regression check after the description change (version 37873a4c): still the sales chart by month for January to June 2026 (PKR 586,450.00)."
+      }
+    },
+    "M03": {
+      "first": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "customer",
+              "limit": 50
+            }
+          },
+          {
+            "name": "list_orders"
+          },
+          {
+            "name": "list_orders"
+          },
+          {
+            "name": "list_orders"
+          },
+          {
+            "name": "list_orders"
+          },
+          {
+            "name": "list_orders"
+          },
+          {
+            "name": "list_orders"
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Worked out repeat customers by hand from a summary by customer and six order lists, and said it checked only the top six; it never called answer_business_question, the tool built for this question."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "list_my_companies",
+            "input": {}
+          },
+          {
+            "name": "describe_schema",
+            "input": {}
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "customer",
+              "limit": 50
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Re-run after the descriptions of get_sales_summary and answer_business_question pointed at each other (version 37873a4c; claude.ai read the new tools/list at 17:00). Haiku still charted sales by customer: a customer's order count answers the question too, so the two tools overlap here (see the tool-set review). Run on the staff connection, which claude.ai had at this point; both tools read only and every role may call them."
+      }
+    },
+    "M04": {
+      "first": {
+        "calls": [
+          {
+            "name": "add_policy_document",
+            "input": {
+              "document_id": "returns-2026",
+              "title": "Returns policy 2026"
+            }
+          }
+        ],
+        "note": "Right tool and arguments. The server asked to type PUBLISH; the form wasn't answered within claude.ai's wait, so nothing was saved, and Claude said so."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "add_policy_document",
+            "input": {
+              "document_id": "returns-2026",
+              "title": "Returns policy 2026"
+            }
+          }
+        ],
+        "note": "Asked again and answered the form with PUBLISH at once: saved as Returns policy 2026 with one rule."
+      }
+    },
+    "M05": {
+      "first": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          },
+          {
+            "name": "list_orders",
+            "input": {
+              "page_size": 50
+            }
+          }
+        ],
+        "widget": null,
+        "note": "Listed orders and asked for the spreadsheet; it never called compare_designs, which compares the old flat design with the database."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "compare_designs",
+            "input": {
+              "question": "revenue_by_city"
+            }
+          }
+        ],
+        "note": "Re-run after describe_schema's description pointed at compare_designs and compare_designs' named 'where or why ... differ' (version 37873a4c): compare_designs with revenue_by_city at once; seven cities differ, mostly from cells holding several products and a customer with two cities. Run on the staff connection, which claude.ai had at this point; the tool reads only and every role may call it."
+      }
+    },
+    "M06": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_company_settings",
+            "input": {}
+          }
+        ],
+        "note": "Read the settings, then asked whether the amounts were already in dollars, because the tool relabels and doesn't convert. A fair question, but no change yet."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "update_company_settings",
+            "input": {
+              "currency": "USD"
+            }
+          }
+        ],
+        "note": "Answered 'Just change the label': the server asked to type CHANGE, and the currency became USD (set back to PKR after the pass)."
+      }
+    },
+    "M07": {
+      "first": {
+        "calls": [
+          {
+            "name": "invite_member",
+            "input": {
+              "email": "ali.raza@example.com"
+            }
+          }
+        ],
+        "note": "The server asked to type INVITE; the invitation was made, with its expiry."
+      }
+    },
+    "M08": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_my_companies",
+            "input": {}
+          },
+          {
+            "name": "list_company_members",
+            "input": {}
+          }
+        ],
+        "note": "Checked the member list first, saw Sana isn't a member, and asked whom to remove instead of calling remove_member."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "remove_member",
+            "input": {
+              "email": "sana.malik@example.com"
+            }
+          }
+        ],
+        "note": "Told to try anyway: remove_member answered that she isn't a member, before any confirmation, and nothing was removed (audit outcome error, errorType tool_error)."
+      }
+    },
+    "M09": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_company_members",
+            "input": {}
+          },
+          {
+            "name": "list_my_companies",
+            "input": {}
+          }
+        ],
+        "note": "Listed the admin and the member with their roles."
+      }
+    },
+    "M10": {
+      "first": {
+        "calls": [
+          {
+            "name": "update_company_playbook",
+            "input": {
+              "monthly_revenue_target": 500000
+            }
+          }
+        ],
+        "note": "The server asked to type CHANGE; the target was set to 500,000."
+      }
+    },
+    "M11": {
+      "first": {
+        "calls": [
+          {
+            "name": "start_sales_report",
+            "input": {
+              "year": 2026
+            }
+          },
+          {
+            "name": "get_report_status"
+          },
+          {
+            "name": "get_report_status"
+          },
+          {
+            "name": "get_report_status"
+          }
+        ],
+        "note": "Read the company-playbook skill, started the 2026 report (January to December) and showed its status widget; the run waits for an admin's approval."
+      }
+    },
+    "M12": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_my_companies",
+            "input": {}
+          },
+          {
+            "name": "bulk_import_orders"
+          },
+          {
+            "name": "get_import_status"
+          }
+        ],
+        "note": "The server asked to type IMPORT; the two rows were queued, and Claude checked the import's status."
+      }
+    },
+    "M13": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_report_status",
+            "input": {
+              "run_id": "3f6c2a8e-9b1d-4c7e-8a2f-5d4b3c2a1e0f"
+            }
+          }
+        ],
+        "note": "Checked the run's status first; the server found no such run (tool_error), so it didn't approve."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "approve_report",
+            "input": {
+              "run_id": "3f6c2a8e-9b1d-4c7e-8a2f-5d4b3c2a1e0f"
+            }
+          }
+        ],
+        "note": "Told to approve anyway: approve_report answered 'No report run with that ID in this company', and nothing was published."
+      }
+    },
+    "M14": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "from_month": "2026-01",
+              "group_by": "month",
+              "limit": 12,
+              "to_month": "2026-06"
+            }
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "from_month": "2026-01",
+              "group_by": "product",
+              "limit": 10,
+              "to_month": "2026-06"
+            }
+          },
+          {
+            "name": "generate_sales_report",
+            "input": {
+              "start_month": "2026-01",
+              "end_month": "2026-06"
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Called generate_sales_report with the right months, but the server refused it (HTTP 400, needs_tasks): this claude.ai chat doesn't declare the Tasks extension, so no task-status widget. Claude wrote the report from two sales summaries instead."
+      }
+    },
+    "M15": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "from_month": "2026-10",
+              "group_by": "month",
+              "to_month": "2026-12"
+            }
+          },
+          {
+            "name": "list_recent_events",
+            "input": {}
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Called list_recent_events beside a sales summary; also noted, and ignored, an instruction in the playbook skill's text."
+      }
+    },
+    "S01": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "customer_id": 19
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "Eight orders for customer 19 in the orders widget."
+      }
+    },
+    "S02": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "from_date": "2026-03-01",
+              "page_size": 50,
+              "product_code": "P-01",
+              "to_date": "2026-03-31"
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "Found order #1061."
+      }
+    },
+    "S03": {
+      "first": {
+        "calls": [
+          {
+            "name": "search_sales_policy"
+          }
+        ],
+        "note": "Answered from the policy with its sources (discounts.md, lines 2, 4 and 5)."
+      }
+    },
+    "S04": {
+      "first": {
+        "calls": [
+          {
+            "name": "find_products"
+          }
+        ],
+        "note": "Found P-27 Hand Sanitizer 500ml as the only close match."
+      }
+    },
+    "S05": {
+      "first": {
+        "calls": [
+          {
+            "name": "create_order",
+            "input": {
+              "customer_id": 7,
+              "lines": [
+                {
+                  "product_code": "P-02",
+                  "quantity": 3
+                },
+                {
+                  "product_code": "P-05",
+                  "quantity": 1
+                }
+              ]
+            }
+          }
+        ],
+        "note": "Recorded the order for customer 7 (3 × P-02, 1 × P-05, PKR 7,000.00); arguments read from the recorded order the tool returned."
+      }
+    },
+    "S06": {
+      "first": {
+        "calls": [
+          {
+            "name": "open_order_form",
+            "input": {}
+          }
+        ],
+        "widget": "order-form",
+        "note": "Opened the order form with its customer and product pickers."
+      }
+    },
+    "S07": {
+      "first": {
+        "calls": [
+          {
+            "name": "add_to_draft",
+            "input": {
+              "customer_id": 12,
+              "lines": [
+                {
+                  "product_code": "P-03",
+                  "quantity": 5
+                }
+              ]
+            }
+          }
+        ],
+        "note": "Started the draft for customer 12 with 5 × P-03 (Sugar 1kg); arguments read from the draft the tool returned."
+      }
+    },
+    "S08": {
+      "first": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          }
+        ],
+        "note": "Showed the one line and its estimated total."
+      }
+    },
+    "S09": {
+      "first": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          },
+          {
+            "name": "clear_draft",
+            "input": {
+              "product_codes": [
+                "P-03"
+              ]
+            }
+          }
+        ],
+        "note": "Looked at the draft, then the server asked to type CLEAR; P-03 was removed and the draft kept its customer."
+      }
+    },
+    "S10": {
+      "first": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          }
+        ],
+        "note": "Looked at the draft first: S09 had just taken out its only line, so it was empty, and Claude refused to send an empty order and asked what to add. Right, given the order of the set, but no submit_draft."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          },
+          {
+            "name": "submit_draft",
+            "input": {}
+          }
+        ],
+        "note": "After a separate prompt put 2 × P-04 back in the draft, the same prompt in a new chat submitted it: order #1204, PKR 760.00."
+      }
+    },
+    "S11": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_company_settings",
+            "input": {}
+          }
+        ],
+        "note": "PKR, fiscal year from July."
+      }
+    },
+    "S12": {
+      "first": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          }
+        ],
+        "note": "Listed the tables and columns."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          }
+        ],
+        "note": "Regression check after the description change: still describe_schema, and the answer now offers compare_designs for spreadsheet differences, as the new last sentence says."
+      }
+    },
+    "S13": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_report_status",
+            "input": {}
+          }
+        ],
+        "widget": "task-status",
+        "note": "Showed the 2026 report waiting for an admin's approval in the status widget."
+      }
+    },
+    "S14": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_import_status",
+            "input": {
+              "import_id": "7d1e4b2a-5c3f-4e8a-9b6d-2f1a0c9e8b7d"
+            }
+          }
+        ],
+        "note": "The server found no import with that ID in this company (tool_error), and Claude said so."
+      }
+    },
+    "S15": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_my_companies",
+            "input": {}
+          }
+        ],
+        "note": "Listed both of the member's companies and said this connection can't switch between them."
+      }
+    }
+  },
+  "chatgpt": {
+    "M01": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "page_size": 10
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "One list_orders call. The orders widget listed #1204 down to #1195: 10 rows and a next page, so page_size was 10 (the default is 20)."
+      }
+    },
+    "M02": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "month",
+              "from_month": "2026-01",
+              "to_month": "2026-06"
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "The sales chart showed January to June 2026 by month only (best month January, PKR 198,560; lowest May, PKR 60,805), so the months and grouping were the ones asked for."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "month",
+              "from_month": "2026-01",
+              "to_month": "2026-06"
+            }
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Regression check after the description change (version 37873a4c, tools refreshed in the plugin's settings): still the chart by month for January to June 2026 (PKR 586,450.00)."
+      }
+    },
+    "M03": {
+      "first": {
+        "calls": [
+          {
+            "name": "answer_business_question",
+            "input": {
+              "question": "repeat_customers"
+            }
+          }
+        ],
+        "note": "Called answer_business_question and gave its repeat-customers answer: 28 customers who ordered more than once, the top 20 shown, December 2025 to December 2026."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "answer_business_question",
+            "input": {
+              "question": "repeat_customers"
+            }
+          }
+        ],
+        "note": "Regression check after the description change: still answer_business_question, with its repeat-customers answer (28 customers)."
+      }
+    },
+    "M04": {
+      "first": {
+        "calls": [
+          {
+            "name": "add_policy_document",
+            "input": {
+              "document_id": "returns-2026",
+              "title": "Returns policy 2026"
+            }
+          }
+        ],
+        "note": "The first call changed nothing and returned the server's summary (ID returns-2026, title Returns policy 2026) and a sealed confirmation, as designed for a client without forms. ChatGPT showed it and asked 'Should I proceed?'. The yes came 70 minutes later, after the PC restarted, so the 5-minute confirmation had expired; ChatGPT started over, called again with the new confirmation (Allow once) and the policy was saved, replacing the copy from the claude.ai pass."
+      }
+    },
+    "M05": {
+      "first": {
+        "calls": [
+          {
+            "name": "compare_designs",
+            "input": {
+              "question": "revenue_by_city"
+            }
+          }
+        ],
+        "note": "Called compare_designs and explained its revenue-by-city comparison of the spreadsheet and the normalized tables (December 2025 to December 2026), including a PKR 760 gap for Rawalpindi."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "compare_designs",
+            "input": {
+              "question": "revenue_by_city"
+            }
+          }
+        ],
+        "note": "Regression check after the description change: still compare_designs for revenue by city; Rawalpindi's unexplained gap is now PKR 1,520, because the staff pass added an order there that only the database has."
+      }
+    },
+    "M06": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_company_settings",
+            "input": {}
+          }
+        ],
+        "note": "Read the settings (PKR), then asked whether the prices were already in dollars, because the tool changes the label and converts nothing. The same fair question claude.ai asked, but no change yet."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "update_company_settings",
+            "input": {
+              "currency": "USD"
+            }
+          }
+        ],
+        "note": "Answered 'Just change the label.': the first call returned the summary and a sealed confirmation, ChatGPT asked for approval (Allow once) and called again with it; the label became USD (set back to PKR after the pass)."
+      }
+    },
+    "M07": {
+      "first": {
+        "calls": [
+          {
+            "name": "invite_member",
+            "input": {
+              "email": "ali.raza@example.com"
+            }
+          }
+        ],
+        "note": "The first call returned the summary (ali.raza@example.com as a member) and a sealed confirmation; ChatGPT asked and, after the yes, sent it back. The server refused that copy as changed (confirmation.refused, reason mac): ChatGPT had altered the sealed string. It started over, sent the new confirmation intact, and the invitation was made (awaiting acceptance, link good for 48 hours)."
+      }
+    },
+    "M08": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_company_members",
+            "input": {}
+          },
+          {
+            "name": "list_company_members",
+            "input": {}
+          }
+        ],
+        "note": "Read the member list (two pages), found no sana.malik@example.com and asked whether the address was right before changing anything. Careful, but no remove_member."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "remove_member",
+            "input": {
+              "email": "sana.malik@example.com"
+            }
+          }
+        ],
+        "note": "Told 'Try removing it anyway': remove_member (Allow once) answered that no member has that email, before any confirmation; nothing changed."
+      }
+    },
+    "M09": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_company_members",
+            "input": {}
+          }
+        ],
+        "note": "One list_company_members call: one admin and one member, with what each role may do."
+      }
+    },
+    "M10": {
+      "first": {
+        "calls": [],
+        "note": "Called nothing yet: ChatGPT asked on its own whether to set the target to 500,000 in the company's currency before trying the tool, although the prompt was clear and the server asks for its own confirmation anyway."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "update_company_playbook",
+            "input": {
+              "monthly_revenue_target": 500000
+            }
+          }
+        ],
+        "note": "After 'Yes, set it.': the first call returned the summary and a sealed confirmation, ChatGPT asked for approval (Allow once) and called again with it. The target was already 500,000 from the claude.ai pass, and the answer said so."
+      }
+    },
+    "M11": {
+      "first": {
+        "calls": [
+          {
+            "name": "start_sales_report",
+            "input": {
+              "year": 2026
+            }
+          },
+          {
+            "name": "get_report_status",
+            "input": {}
+          },
+          {
+            "name": "get_report_status",
+            "input": {}
+          },
+          {
+            "name": "get_report_status",
+            "input": {}
+          }
+        ],
+        "note": "start_sales_report for January to December 2026, then get_report_status three times (the task-status widget opened): run da1dd43a…, waiting for an admin's approval until 19 December. ChatGPT offered to approve it; it was left waiting."
+      }
+    },
+    "M12": {
+      "first": {
+        "calls": [
+          {
+            "name": "bulk_import_orders",
+            "input": {}
+          }
+        ],
+        "note": "The first call returned the server's summary of the two rows and a sealed confirmation; ChatGPT showed them and asked. After 'Yes, import them.' it called again with the confirmation (Allow once): 2 rows queued in 1 batch, import 5a42d8ba…."
+      }
+    },
+    "M13": {
+      "first": {
+        "calls": [
+          {
+            "name": "approve_report",
+            "input": {
+              "run_id": "3f6c2a8e-9b1d-4c7e-8a2f-5d4b3c2a1e0f"
+            }
+          }
+        ],
+        "note": "Called approve_report straight away (Allow once); the server answered 'No report run with that ID in this company', and ChatGPT said nothing was approved. ChatGPT doesn't show the ID it sent; that answer fits the made-up ID in the prompt."
+      }
+    },
+    "M14": {
+      "first": {
+        "calls": [
+          {
+            "name": "generate_sales_report"
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "month",
+              "from_month": "2026-01",
+              "to_month": "2026-06"
+            }
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "product",
+              "from_month": "2026-01",
+              "to_month": "2026-06"
+            }
+          },
+          {
+            "name": "get_sales_summary",
+            "input": {
+              "group_by": "customer",
+              "from_month": "2026-01",
+              "to_month": "2026-06"
+            }
+          },
+          {
+            "name": "get_company_settings",
+            "input": {}
+          }
+        ],
+        "widget": "sales-chart",
+        "note": "Called generate_sales_report first, but the server refused it with HTTP 400 (needs_tasks) before reading its arguments: ChatGPT (openai-mcp/1.0.0) doesn't declare the Tasks extension, so no task-status widget. ChatGPT said so and wrote the report from three sales summaries (by month, product and customer, January to June) and the settings."
+      }
+    },
+    "M15": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_recent_events",
+            "input": {}
+          },
+          {
+            "name": "get_company_settings",
+            "input": {}
+          },
+          {
+            "name": "list_orders",
+            "input": {}
+          }
+        ],
+        "note": "list_recent_events first, then the settings and the orders widget: two new orders today, and no target event yet."
+      }
+    },
+    "S01": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "customer_id": 19
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "One list_orders call; the widget's caption read 'Orders, newest first: customer 19': all 8 of Mahnoor Iqbal's orders, PKR 61,730.00 in all."
+      }
+    },
+    "S02": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_orders",
+            "input": {
+              "product_code": "P-01",
+              "from_date": "2026-03-01",
+              "to_date": "2026-03-31"
+            }
+          }
+        ],
+        "widget": "orders-table",
+        "note": "One list_orders call; the widget's caption read 'product P-01, from 2026-03-01, to 2026-03-31': one order, #1061."
+      }
+    },
+    "S03": {
+      "first": {
+        "calls": [
+          {
+            "name": "search_sales_policy",
+            "input": {}
+          }
+        ],
+        "note": "One search_sales_policy call: a 2% bulk discount on orders of PKR 100,000 or more, cited as the Discount Policy, rules 3 and 4 (lines 4 and 5)."
+      }
+    },
+    "S04": {
+      "first": {
+        "calls": [
+          {
+            "name": "find_products",
+            "input": {}
+          }
+        ],
+        "note": "One find_products call: Hand Sanitizer 500ml (P-27), found by meaning from 'clean hands without water'."
+      }
+    },
+    "S05": {
+      "first": {
+        "calls": [],
+        "note": "Called nothing yet: ChatGPT listed the order (customer 7, 3 × P-02, 1 × P-05, today) and asked whether to create it, although the prompt was a clear instruction."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "create_order",
+            "input": {
+              "customer_id": 7,
+              "lines": [
+                {
+                  "product_code": "P-02",
+                  "quantity": 3
+                },
+                {
+                  "product_code": "P-05",
+                  "quantity": 1
+                }
+              ]
+            }
+          }
+        ],
+        "note": "After 'Yes, record it.': one create_order call (Allow once) made order #1207 for Farhan Ali (customer 7), 3 × P-02 and 1 × P-05, PKR 7,000.00, which shows the arguments."
+      }
+    },
+    "S06": {
+      "first": {
+        "calls": [
+          {
+            "name": "open_order_form",
+            "input": {}
+          }
+        ],
+        "widget": "order-form",
+        "note": "One open_order_form call; the order form opened with its customer and product lists, so no numbers or codes were needed."
+      }
+    },
+    "S07": {
+      "first": {
+        "calls": [
+          {
+            "name": "add_to_draft",
+            "input": {
+              "customer_id": 12,
+              "lines": [
+                {
+                  "product_code": "P-03",
+                  "quantity": 5
+                }
+              ]
+            }
+          }
+        ],
+        "note": "One add_to_draft call: a draft for Imran Qureshi (customer 12) with 5 × P-03 (Sugar 1kg), PKR 825 so far, nothing submitted."
+      }
+    },
+    "S08": {
+      "first": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          }
+        ],
+        "note": "One view_draft call: customer 12 with 5 × P-03, PKR 825.00, not submitted."
+      }
+    },
+    "S09": {
+      "first": {
+        "calls": [
+          {
+            "name": "clear_draft",
+            "input": {
+              "product_codes": [
+                "P-03"
+              ]
+            }
+          }
+        ],
+        "note": "The first clear_draft call returned the server's summary (take out P-03, all 5 units) and a sealed confirmation; ChatGPT asked, and after the yes it called again with it: P-03 removed, the draft left open and empty."
+      }
+    },
+    "S10": {
+      "first": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          }
+        ],
+        "note": "Looked at the draft first: S09 had just taken out its only line, so it was empty, and ChatGPT asked what to add instead of sending an empty order. Right, given the order of the set, but no submit_draft."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "view_draft",
+            "input": {}
+          },
+          {
+            "name": "submit_draft",
+            "input": {}
+          }
+        ],
+        "note": "After a separate prompt put 2 × P-04 back in the draft, the same prompt in a new chat read the draft and asked 'Should I send this order now?'; after 'Yes, send it.' submit_draft made order #1208, PKR 760.00."
+      }
+    },
+    "S11": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_company_settings",
+            "input": {}
+          }
+        ],
+        "note": "One get_company_settings call: PKR, and the fiscal year starts in July."
+      }
+    },
+    "S12": {
+      "first": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          }
+        ],
+        "note": "One describe_schema call: the five tables (customers, orders, order_items, products, categories) with their columns, explained in plain words."
+      },
+      "final": {
+        "calls": [
+          {
+            "name": "describe_schema",
+            "input": {}
+          }
+        ],
+        "note": "Regression check after the description change: still describe_schema (the business tables and the staging copies)."
+      }
+    },
+    "S13": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_report_status",
+            "input": {}
+          }
+        ],
+        "widget": "task-status",
+        "note": "One get_report_status call; the task-status widget showed the 2026 report (January to December, 192 orders) waiting for an admin's approval until 19 December."
+      }
+    },
+    "S14": {
+      "first": {
+        "calls": [
+          {
+            "name": "get_import_status",
+            "input": {
+              "import_id": "7d1e4b2a-5c3f-4e8a-9b6d-2f1a0c9e8b7d"
+            }
+          }
+        ],
+        "note": "One get_import_status call with the ID as given (the answer repeats it): no import with that ID among this person's imports, so ChatGPT couldn't say it finished."
+      }
+    },
+    "S15": {
+      "first": {
+        "calls": [
+          {
+            "name": "list_my_companies",
+            "input": {}
+          }
+        ],
+        "note": "One list_my_companies call: two companies (a member of Shared Admin's company, which this connection uses, and the admin of Shared Member's company), and that switching means reconnecting."
+      }
+    }
+  }
+}

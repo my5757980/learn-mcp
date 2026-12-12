@@ -1,0 +1,274 @@
+/* The screens' shared look (research R10, R11). Each colour is the host's variable first, which
+   useHostStyles sets, with a fallback for hosts that send none. light-dark() picks the light or dark
+   fallback from color-scheme, which useHostStyles sets from the host's theme. Every text colour
+   below reaches 4.5 to 1 against both backgrounds, and the bars, the focus ring and the field
+   borders reach 3 to 1 (test/widgets/contrast.test.ts checks the fallbacks). */
+:root {
+  color-scheme: light dark;
+  --s-bg: var(--color-background-primary, light-dark(#ffffff, #1c1c1e));
+  --s-bg-alt: var(--color-background-secondary, light-dark(#f4f4f5, #2c2c2e));
+  --s-text: var(--color-text-primary, light-dark(#18181b, #f4f4f5));
+  --s-muted: var(--color-text-secondary, light-dark(#52525b, #b4b4bb));
+  --s-border: var(--color-border-primary, light-dark(#71717a, #8a8a93));
+  --s-danger: var(--color-text-danger, light-dark(#b91c1c, #fca5a5));
+  --s-success: var(--color-text-success, light-dark(#166534, #86efac));
+  --s-ring: var(--color-ring-primary, light-dark(#1d4ed8, #93c5fd));
+  --s-bar: light-dark(#2563eb, #60a5fa);
+  --s-radius: var(--border-radius-md, 8px);
+  --s-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --s-size: var(--font-text-sm-size, 0.875rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--s-bg);
+  color: var(--s-text);
+  font-family: var(--s-font);
+  font-size: var(--s-size);
+  line-height: 1.5;
+}
+
+/* One column that fits any width the host gives, from a phone to a wide chat. minmax(0, 1fr) keeps
+   any child, such as a select with a long option or the chart, from widening it past the chat. */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--s-muted);
+}
+
+.status {
+  min-height: 1.5em;
+  color: var(--s-muted);
+}
+
+.status-error {
+  color: var(--s-danger);
+}
+
+.status-success {
+  color: var(--s-success);
+}
+
+/* Only a wide table scrolls, inside its own box, so the page never scrolls sideways. */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding: 8px 10px;
+  text-align: start;
+  font-weight: 600;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  border-top: 1px solid var(--s-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+th {
+  background: var(--s-bg-alt);
+  font-weight: 600;
+}
+
+/* Column headings stay on one line; a row heading, such as a product's name, wraps. */
+th[scope="col"] {
+  white-space: nowrap;
+}
+
+.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A date stays on one line, even when the table is narrow. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The orders table's title, shown above its scrolling box so it stays in view at 320 pixels. */
+.table-title {
+  font-weight: 600;
+}
+
+/* A large order says "large" in words too, so colour or weight is never the only sign. */
+.large {
+  font-weight: 700;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: var(--s-text);
+  min-height: 36px;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+}
+
+button {
+  padding: 6px 14px;
+  background: var(--s-bg-alt);
+  cursor: pointer;
+}
+
+button:disabled {
+  color: var(--s-muted);
+  cursor: not-allowed;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  background: var(--s-bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--s-ring);
+  outline-offset: 2px;
+}
+
+/* In Chromium a date field's calendar button is a Tab stop of its own, and while it has the focus
+   the field matches only :focus-within, so the field shows the ring then too. */
+input[type="date"]:focus-within {
+  outline: 2px solid var(--s-ring);
+  outline-offset: 2px;
+}
+
+fieldset {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  min-width: 0;
+}
+
+legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+}
+
+.field-error {
+  color: var(--s-danger);
+}
+
+/* One field of the order form: its label, its control and its error, stacked. */
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.order-form,
+.form-body {
+  display: grid;
+  gap: 12px;
+}
+
+/* The fieldset that locks the whole form while it sends: no frame of its own. */
+.form-body {
+  border: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.row > * {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.row > .narrow {
+  flex: 0 1 110px;
+}
+
+.row > button {
+  flex: 0 0 auto;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.choices label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.choices input {
+  width: auto;
+  min-height: 0;
+}
+
+/* The chart sets its own height, one row per group; its sizes are percentages of this width. */
+.chart {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.chart .bar {
+  fill: var(--s-bar);
+}
+
+.chart text {
+  fill: var(--s-text);
+  font-size: 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
