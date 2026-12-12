@@ -1,0 +1,14 @@
+# Copy this file to .dev.vars (git-ignored) and put in real values. Never commit .dev.vars.
+#
+# BETTER_AUTH_SECRET signs the sign-in sessions and encrypts the token-signing keys. It must be at
+# least 32 random characters; the server refuses to start sign-in with anything shorter, including
+# this placeholder. Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=change-me
+#
+# The origin the local Worker runs on. The deployed value is in wrangler.jsonc ("vars").
+BETTER_AUTH_URL=http://localhost:8787
+#
+# There is no database line here. The Worker reaches Neon only through the HYPERDRIVE and
+# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-15-dev branch from .env
+# (see .env.example).

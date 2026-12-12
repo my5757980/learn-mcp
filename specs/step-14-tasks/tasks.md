@@ -622,9 +622,10 @@ Tasks, or use the fallback tools where it doesn't; NOTES.md records each client'
   Done 2026-12-10: plan.md's "Changed while building" has the second Neon project, the gate's log line and the review round's answer window. Every task here is marked, with its notes, apart from T076 and T077, which are the learner's.
 - [X] T076 Offer the learner options for their Reflection; the words are theirs.
   Done 2026-12-11: the learner chose one option for each line (the gate and the fallback; the late answer the review caught; Events in step 15), and Claude wrote them out in NOTES.md.
-- [ ] T077 The hand-off: a short summary, then ask the learner whether to commit (step 14 with the
+- [X] T077 The hand-off: a short summary, then ask the learner whether to commit (step 14 with the
   step 11 to 13 post-push records and PHR 151; PHRs 109 and 110 kept out), tag `step-14-done` and
   push to the fork's origin. Their call.
+  Done 2026-12-11, on the learner's yes: commit `b60aa85` (step 14, its CI workflow, the step 11 to 13 post-push records and PHRs 151 and 155; PHRs 109 and 110 kept out), tagged `step-14-done`, both pushed to the fork's origin and checked there.
 
 ---
 

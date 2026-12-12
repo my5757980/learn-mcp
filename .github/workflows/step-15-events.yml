@@ -1,0 +1,48 @@
+# Step 15's tests on every change to the step (specs/step-15-events/spec.md, FR-027), copied from
+# step 14's workflow.
+#
+# `npm run typecheck` and `npm test` both build the shared skills first (npm run build:skills), which
+# checks each SKILL.md's frontmatter and fails on a bad one, then the screens (npm run build:widgets),
+# so a screen over the 500 KB budget fails the run. The server's tests run in the Workers runtime with
+# the deterministic test embedder (EMBEDDINGS is "test" in vitest.config.ts) and start their own
+# PostgreSQL with initdb and pg_ctl from PG_BIN, on port 54339, as on the learner's computer. The
+# Durable Object tests (test/state/), the queue tests (test/imports/), the Workflow tests
+# (test/reports/), the task tests (test/tasks/) and the event tests (test/events/) run in the same
+# runtime: each person's object, the queues and the sales-report Workflow are local to the test run.
+# No test reaches the network: test/setup.ts makes every webhook request and DNS lookup fail, and a
+# test that needs an endpoint brings its own fake. So nothing needs a Cloudflare login or a secret.
+name: Step 15 events
+
+on:
+  push:
+    paths:
+      - "step-15-events/**"
+      - ".github/workflows/step-15-events.yml"
+  pull_request:
+    paths:
+      - "step-15-events/**"
+      - ".github/workflows/step-15-events.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: step-15-events
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-15-events/package-lock.json
+      - name: PostgreSQL 16 with pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-16-pgvector
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+      - run: npm ci
+      # wrangler types reads .dev.vars for the secret's name; the example's placeholder is enough.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test

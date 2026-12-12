@@ -339,8 +339,8 @@ From `step-14-tasks/`:
 ## Submission checklist
 
 - [ ] Fork synced with the bootcamp repo
-- [ ] All code in `step-14-tasks/` and pushed
-- [ ] No secrets committed (`.dev.vars.example` only)
+- [x] All code in `step-14-tasks/` and pushed (commit `b60aa85`, 2026-12-11)
+- [x] No secrets committed (`.dev.vars.example` only; the hand-off scan found none)
 - [x] Deployed to the learner's own Cloudflare account, and `/mcp` works
 - [x] Tenant isolation: another company's task ID is refused by `tasks/get`, `tasks/update` and
   `tasks/cancel` (attempts 28 to 31, and the live check)
@@ -352,7 +352,7 @@ From `step-14-tasks/`:
 - [x] `claude.png` and `chatgpt.png` in this folder, cropped
 - [x] NOTES.md starts with the live `/mcp` URL
 - [x] Reflection: the learner's three lines, below
-- [ ] Tagged `step-14-done` and pushed
+- [x] Tagged `step-14-done` and pushed
 - [ ] Submitted through the form: later, once, after the last step, before 13 Dec
 
 ## Practice questions
