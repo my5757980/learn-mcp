@@ -13,7 +13,7 @@
 // that Better Auth keeps encrypted in D1 unreadable, so if the Worker already has its secrets, this
 // stops; a deliberate rotation is a separate decision (RELEASE.md).
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deployedEnvironment } from "../environments.ts";
@@ -47,6 +47,8 @@ if (existing.includes("BETTER_AUTH_SECRET") || existing.includes("CONFIRM_STATE_
 }
 
 // 2. The first deploy, with both new values in a private file that is always deleted.
+// The release number tags the Worker version, as every deploy does (scripts/deploy.ts, RELEASE.md).
+const version = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { version: string }).version;
 const values = { BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"), CONFIRM_STATE_KEY: randomBytes(32).toString("base64url") };
 const folder = mkdtempSync(join(tmpdir(), "stockroom-secrets-"));
 const file = join(folder, "secrets.json");
@@ -62,8 +64,10 @@ try {
     "--no-provision",
     "--secrets-file",
     file,
+    "--tag",
+    `v${version}`,
     "--message",
-    "First deploy, with this environment's own secrets (scripts/set-secrets.ts)",
+    `v${version}: first deploy, with this environment's own secrets (scripts/set-secrets.ts)`,
   ]);
   console.log(masked(output, Object.values(values)));
   console.log(`Done: ${environment.workerName} is deployed with BETTER_AUTH_SECRET and CONFIRM_STATE_KEY set.`);

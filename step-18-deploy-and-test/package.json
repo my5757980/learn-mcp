@@ -13,8 +13,14 @@
     "build:staging": "npm run build:skills && npm run build:widgets && cf build --mode staging",
     "build:production": "npm run build:skills && npm run build:widgets && cf build --mode production",
     "deploy": "npm run deploy:staging",
-    "deploy:staging": "npm run build:skills && npm run build:widgets && cf deploy --mode staging --no-provision",
-    "deploy:production": "npm run build:skills && npm run build:widgets && cf deploy --mode production --no-provision",
+    "deploy:staging": "npm run build:skills && npm run build:widgets && node scripts/deploy.ts staging",
+    "deploy:production": "npm run build:skills && npm run build:widgets && node scripts/deploy.ts production",
+    "versions:staging": "cf workers versions list --worker learn-mcp-step-18-staging",
+    "versions:production": "cf workers versions list --worker learn-mcp-step-18",
+    "version:staging": "node scripts/live-version.ts staging",
+    "version:production": "node scripts/live-version.ts production",
+    "rollout:staging": "node scripts/rollout.ts staging",
+    "rollout:production": "node scripts/rollout.ts production",
     "secrets:staging": "npm run build:skills && npm run build:widgets && node scripts/set-secrets.ts staging",
     "secrets:production": "npm run build:skills && npm run build:widgets && node scripts/set-secrets.ts production",
     "check:architecture": "bash scripts/check-architecture.sh",
@@ -43,7 +49,10 @@
     "embed:production": "node --env-file=.env.production scripts/embed.ts",
     "eval:retrieval": "node --env-file=.env scripts/eval-retrieval.ts",
     "evals": "node scripts/evals.ts",
-    "isolation:staging": "node scripts/isolation-live.ts staging"
+    "isolation:staging": "node scripts/isolation-live.ts staging",
+    "isolation:production": "node scripts/isolation-live.ts production",
+    "people:staging": "node scripts/live-sign-in.ts staging setup",
+    "people:production": "node scripts/live-sign-in.ts production setup"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.29",

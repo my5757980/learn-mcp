@@ -1,0 +1,220 @@
+# Step 18's release pipeline (specs/step-18-deploy-and-test/spec.md US2, FR-006 and FR-007), extended
+# from step 17's workflow: the same tests on every push and pull request, then, only for a push to
+# main, staging, its checks, and production after a person approves.
+#
+# 1. test: the architecture check, the typecheck and every test, as in step 17. The server's tests run
+#    in the Workers runtime with their own PostgreSQL and no network, so they need no login or secret.
+# 2. build: `cf build --mode staging` and `cf build --mode production`, once each, from the same commit.
+#    Each Build Output records its mode, and `cf deploy --prebuilt --dry-run` checks it without
+#    credentials. The two builds are kept as artifacts, so what was tested is exactly what is deployed.
+# 3. deploy-staging (pushes to main only): applies any new auth database migration to staging's D1,
+#    then deploys the staging build with `cf deploy --prebuilt`.
+# 4. staging-checks: the cross-tenant checks against staging (scripts/isolation-live.ts), then the
+#    step 17 eval script against staging as a gate (`npm run evals -- --gate`): it exits with 1 when the
+#    pass rate is below evals/tool-choice-baseline.json, and fails closed without ANTHROPIC_API_KEY.
+# 5. deploy-production: waits for a reviewer to approve the `production` environment, then deploys the
+#    production build the same way. It never starts when a check in step 4 failed.
+#
+# Secrets (repository secrets; the learner adds them on github.com, never in a file):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: a token for this account only, from the "Edit Cloudflare
+#     Workers" template plus D1 Edit and Queues Edit (RELEASE.md, "One-time setup").
+#   LIVE_ACCOUNTS_STAGING: staging's made-up people (live-accounts.staging.json, from npm run people:staging).
+#   ANTHROPIC_API_KEY: the eval gate's Claude API key (a Claude Console account, billed apart from claude.ai).
+# Only the steps that need a secret receive it (not npm ci), and none prints one. Neon schema migrations need the
+# owner's connection string, which stays off CI: RELEASE.md runs them from the learner's machine.
+name: Step 18 release
+
+on:
+  push:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-release.yml"
+  pull_request:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-release.yml"
+
+# One release at a time: a later push waits for the earlier run to finish deploying, instead of two
+# runs deploying staging at once. Runs for other branches and pull requests have their own group.
+concurrency:
+  group: step-18-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - name: Architecture check
+        run: bash scripts/check-architecture.sh
+      - name: PostgreSQL 16 with pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-16-pgvector
+          echo "PG_BIN=/usr/lib/postgresql/16/bin" >> "$GITHUB_ENV"
+      - run: npm ci
+      # The tests read the secrets' local values from .dev.vars; the example's placeholders are enough.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        mode: [staging, production]
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Build once for ${{ matrix.mode }}
+        run: npm run build:${{ matrix.mode }}
+      - name: Check the build without credentials
+        run: npx cf deploy --prebuilt --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.mode }}
+          path: step-18-deploy-and-test/.cloudflare/output
+          # .cloudflare is a hidden folder, which upload-artifact leaves out unless asked.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: staging
+      url: https://learn-mcp-step-18-staging.yaseen-fde3.workers.dev/mcp
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      # A missing secret stops the release here with a clear message, instead of a confusing failure later.
+      - name: Check the Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-18-deploy-and-test/RELEASE.md, One-time setup)."
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The release number
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-staging
+          path: step-18-deploy-and-test/.cloudflare/output
+      # Only migrations not yet applied run; they must keep the version before them working (RELEASE.md).
+      - name: Auth database migrations
+        run: npm run db:auth:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the staging build
+        # --mode must match the mode the build recorded, so the wrong build can never reach staging.
+        run: npx cf deploy --prebuilt --mode staging --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  staging-checks:
+    needs: deploy-staging
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: Cross-tenant checks against staging
+        run: npm run isolation:staging
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+      - name: Eval gate against staging
+        run: npm run evals -- --gate
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  deploy-production:
+    needs: staging-checks
+    runs-on: ubuntu-24.04
+    # The manual approval: the `production` environment has a required reviewer (RELEASE.md), so this
+    # job waits until that person approves it on github.com.
+    environment:
+      name: production
+      url: https://learn-mcp-step-18.yaseen-fde3.workers.dev/mcp
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      # A missing secret stops the release here with a clear message, instead of a confusing failure later.
+      - name: Check the Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-18-deploy-and-test/RELEASE.md, One-time setup)."
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The release number
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-production
+          path: step-18-deploy-and-test/.cloudflare/output
+      - name: Auth database migrations
+        run: npm run db:auth:production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the production build
+        run: npx cf deploy --prebuilt --mode production --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID, approved"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

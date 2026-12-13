@@ -35,6 +35,7 @@ import { registerUpdateCompanySettings } from "./tools/update-company-settings";
 import { registerViewDraft } from "./tools/view-draft";
 import { registerScreens } from "./widgets/resources";
 import { auditEveryTool } from "./security/audit";
+import { SERVER_VERSION } from "./version";
 
 /**
  * Builds a brand-new MCP server with this step's tools, for one caller.
@@ -71,7 +72,7 @@ import { auditEveryTool } from "./security/audit";
  */
 export function createServer(ctx: TenantContext): McpServer {
   const server = new McpServer(
-    { name: "learn-mcp-step-18", version: "1.0.0" },
+    { name: "learn-mcp-step-18", version: SERVER_VERSION },
     {
       // Declare only what this server delivers. Step 07 had tools only, as steps 05 and 06 had: the notes,
       // their resources and their prompt went with step 04. Step 09 adds the screens as resources. Both

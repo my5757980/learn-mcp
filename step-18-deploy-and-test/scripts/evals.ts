@@ -8,13 +8,20 @@
 //    the Claude API's MCP connector, which really calls the tools Claude picks, as the asker.
 // It writes evals/results.md, with each prompt's chosen tool and whether it passed.
 //
-// It reads, from the git-ignored .dev.vars, and never prints:
+// It reads each setting from the environment (CI secrets) or else the git-ignored .dev.vars, and never
+// prints one:
 // - ANTHROPIC_API_KEY: a Claude API key from a Claude Console account (platform.claude.com), which is
 //   billed separately from a claude.ai plan. Without one the script stops and says so; the step then
 //   records the manual pass in both clients instead (NOTES.md).
-// - EVALS_MANAGER_TOKEN and EVALS_STAFF_TOKEN: access tokens of a made-up admin and a made-up member of
-//   one company on the staging server, from the live check's sign-in. They last an hour.
-// - EVALS_SERVER_URL (optional): the staging server's /mcp URL. By default, this step's live server.
+// - EVALS_MANAGER_TOKEN and EVALS_STAFF_TOKEN (optional): access tokens of a made-up admin and a made-up
+//   member of one company. Step 18: without them, the script signs in staging's made-up manager and
+//   staff member itself (scripts/live-sign-in.ts, from live-accounts.staging.json or LIVE_ACCOUNTS).
+// - EVALS_SERVER_URL (optional): the /mcp URL to test. Step 18: staging by default (environments.ts).
+//
+// Step 18, the release gate: `npm run evals -- --gate` also compares part 1's pass rate with
+// evals/tool-choice-baseline.json and exits with 1 when it is lower, so CI never offers a production
+// deploy for approval after a drop. Without an API key the gate fails closed, and a release follows
+// the manual path in RELEASE.md.
 //
 // `npm run evals -- --dry-run` does everything except calling Claude: it fetches both tool lists and
 // checks that every prompt's tool is in its asker's list, so the server side can be checked for free.
@@ -26,10 +33,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { ENVIRONMENTS } from "../environments.ts";
 import { type Asker, type CallScore, type EvalPrompt, type ToolCall, scoreCalls, summarize } from "../evals/tool-choice-score.ts";
+import { loadAccounts, signIn } from "./live-sign-in.ts";
 
 const MODEL = "claude-opus-5-5";
-const DEFAULT_SERVER_URL = "https://learn-mcp-step-18.yaseen-fde3.workers.dev/mcp";
+/** Staging, where a release is checked before production (step 18). */
+const DEFAULT_SERVER_URL = `${ENVIRONMENTS.staging.betterAuthUrl}/mcp`;
 /** How many read-only prompts of each asker the connector run sends. */
 const CONNECTOR_PROMPTS_PER_ASKER = 3;
 /** The most times a connector request that paused is continued. */
@@ -40,6 +50,7 @@ const RESULTS_FILE = join(STEP, "evals", "results.md");
 
 const prompts = (JSON.parse(readFileSync(join(STEP, "evals", "tool-choice.json"), "utf8")) as { prompts: EvalPrompt[] }).prompts;
 const dryRun = process.argv.includes("--dry-run");
+const gate = process.argv.includes("--gate");
 
 /** Stops with a plain message, without printing anything secret. */
 function stop(message: string): never {
@@ -49,18 +60,29 @@ function stop(message: string): never {
 
 const DEV_VARS = join(STEP, ".dev.vars");
 const vars: Record<string, string | undefined> = existsSync(DEV_VARS) ? parseEnv(readFileSync(DEV_VARS, "utf8")) : {};
-const apiKey = vars.ANTHROPIC_API_KEY?.trim();
+/** A setting from the environment (CI) or else .dev.vars. */
+const setting = (name: string): string | undefined => process.env[name]?.trim() || vars[name]?.trim() || undefined;
+const apiKey = setting("ANTHROPIC_API_KEY");
+if (gate && !apiKey) {
+  stop("Release blocked: the eval gate has no ANTHROPIC_API_KEY, so it can't check the pass rate. Release by the manual path in RELEASE.md instead.");
+}
 if (!dryRun && !apiKey) {
   stop(
-    "No ANTHROPIC_API_KEY in .dev.vars. The automated evals need Claude API credits (a Claude Console account at " +
+    "No ANTHROPIC_API_KEY in the environment or .dev.vars. The automated evals need Claude API credits (a Claude Console account at " +
       "platform.claude.com, billed apart from claude.ai). Add the key to .dev.vars, or record the manual pass in " +
       "claude.ai and ChatGPT instead (NOTES.md). `npm run evals -- --dry-run` checks the server side without a key.",
   );
 }
-const serverUrl = vars.EVALS_SERVER_URL?.trim() || DEFAULT_SERVER_URL;
-const tokens: Record<Asker, string | undefined> = { manager: vars.EVALS_MANAGER_TOKEN?.trim(), staff: vars.EVALS_STAFF_TOKEN?.trim() };
+const serverUrl = setting("EVALS_SERVER_URL") || DEFAULT_SERVER_URL;
+const tokens: Record<Asker, string | undefined> = { manager: setting("EVALS_MANAGER_TOKEN"), staff: setting("EVALS_STAFF_TOKEN") };
+// Step 18: on staging, the made-up manager and staff member sign in here when no token was given.
+if ((!tokens.manager || !tokens.staff) && serverUrl === DEFAULT_SERVER_URL) {
+  const accounts = loadAccounts("staging");
+  tokens.manager ??= (await signIn(accounts.origin, accounts.people.manager)).accessToken;
+  tokens.staff ??= (await signIn(accounts.origin, accounts.people.staff, { chooseOrgId: accounts.companies.a })).accessToken;
+}
 for (const asker of ["manager", "staff"] as const) {
-  if (!tokens[asker]) stop(`No EVALS_${asker.toUpperCase()}_TOKEN in .dev.vars: the access token of a made-up ${asker === "manager" ? "admin" : "member"} on the staging server.`);
+  if (!tokens[asker]) stop(`No EVALS_${asker.toUpperCase()}_TOKEN: the access token of a made-up ${asker === "manager" ? "admin" : "member"} on the server tested.`);
 }
 
 /** One tool as the server lists it. */
@@ -259,3 +281,13 @@ writeFileSync(
   ].join("\n"),
 );
 console.log(`Part 1: ${counts(part1)}\nPart 2: ${counts(part2)}\nWritten to evals/results.md.`);
+
+// Step 18, the release gate: part 1's pass rate against the baseline, compared without rounding.
+if (gate) {
+  const baseline = JSON.parse(readFileSync(join(STEP, "evals", "tool-choice-baseline.json"), "utf8")) as { passed: number; total: number };
+  const now = summarize(part1).all;
+  if (now.passed * baseline.total < baseline.passed * now.total) {
+    stop(`Release blocked: ${now.passed} of ${now.total} passed, below the baseline of ${baseline.passed} of ${baseline.total}.`);
+  }
+  console.log(`Gate passed: ${now.passed} of ${now.total}, not below the baseline of ${baseline.passed} of ${baseline.total}.`);
+}

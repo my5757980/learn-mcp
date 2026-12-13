@@ -65,7 +65,9 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
 export const LOCAL: Environment = {
   workerName: "learn-mcp-step-18-dev",
   betterAuthUrl: "http://localhost:8787",
-  d1: { name: "learn-mcp-step-18-dev-auth", id: "learn-mcp-step-18-dev-auth" },
+  // cf's D1 commands take only an ID shaped like a real one, even for --local, so the local
+  // database has a made-up UUID that no remote database has.
+  d1: { name: "learn-mcp-step-18-dev-auth", id: "00000000-0000-4000-8000-000000003018" },
   cache: { name: "learn-mcp-step-18-dev-cache", id: "learn-mcp-step-18-dev-cache" },
   hyperdrive: { shared: "learn-mcp-step-18-dev", saffron: "learn-mcp-step-18-dev-saffron" },
   callLimitNamespace: "3018",

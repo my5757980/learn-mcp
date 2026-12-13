@@ -41,8 +41,9 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
    password and creates the two Hyperdrive configurations (caching off) through `cf hyperdrive
    create --body`, printing only their IDs. The learner runs both; Claude never sees a value.
 6. **CI: build once, deploy that build.** `.github/workflows/step-18-release.yml`: `test` on every
-   push and pull request; on `main`, `build` runs `cf build --mode staging` and `--mode production`
-   and uploads both outputs; `deploy-staging` deploys the staging output with `cf deploy --prebuilt
+   push and pull request; `build` runs `cf build --mode staging` and `--mode production` once each
+   (on every run, checked with `cf deploy --prebuilt --dry-run`) and uploads both outputs; on `main`,
+   `deploy-staging` applies new D1 migrations and deploys the staging output with `cf deploy --prebuilt
    --mode staging`; `staging-checks` runs the live cross-tenant check and the eval gate against
    staging; `deploy-production` (GitHub environment `production`, a required reviewer) deploys the
    production output. Cloudflare and Anthropic secrets reach only the jobs that use them.
@@ -53,16 +54,19 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
 8. **The eval gate** reuses `scripts/evals.ts` with tokens from the same sign-in helper and compares
    the choice-only pass rate with `evals/tool-choice-baseline.json` (28 of 30, the step 17 manual pass).
 9. **Releases.** `package.json`'s version is the release number and the server's `serverInfo`
-   version; each production deploy carries `--tag v<version>` and a `--message`, CHANGELOG.md
-   records it. Gradual rollout uses `cf workers versions create` and `cf workers deployments create
-   --strategy percentage`; rollback deploys the previous version at 100 percent.
+   version (`src/version.ts`, tested against `package.json`); each deploy carries `--tag v<version>`
+   and a `--message` (`scripts/deploy.ts`), CHANGELOG.md records it. Gradual rollout uses `cf workers
+   versions create` (`deploy:<mode> -- --gradual`) and `cf workers deployments create --strategy
+   percentage` (`scripts/rollout.ts`); rollback deploys the previous version at 100 percent, and
+   `scripts/live-version.ts` shows which version answers.
 10. **Custom domain.** The learner has no domain, so `domains` is left out and production stays on
     workers.dev; RELEASE.md shows where one goes.
 
 ## Files
 
-- New: `cloudflare.config.ts`, `vite.config.ts`, `scripts/set-secrets.ts`, `scripts/live-sign-in.ts`,
-  `scripts/isolation-live.ts`, `evals/tool-choice-baseline.json`, `TEST-PLAN.md`, `RELEASE.md`, `CHANGELOG.md`,
+- New: `cloudflare.config.ts`, `vite.config.ts`, `environments.ts`, `scripts/set-secrets.ts`,
+  `scripts/live-sign-in.ts`, `scripts/isolation-live.ts`, `scripts/deploy.ts`, `scripts/rollout.ts`,
+  `scripts/live-version.ts`, `src/version.ts`, `evals/tool-choice-baseline.json`, `TEST-PLAN.md`, `RELEASE.md`, `CHANGELOG.md`,
   `.github/workflows/step-18-release.yml`.
 - Changed: `package.json` (scripts, `cf`, the Vite plugin, no `wrangler`), `vitest.config.ts`,
   `tsconfig.json`, the queue and Workflow names, `scripts/connector-password.ts`,

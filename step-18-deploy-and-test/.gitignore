@@ -12,3 +12,6 @@ src/skills/shared-skills.generated.ts
 !.env.example
 .cloudflare/
 node_modules/
+
+# Step 18: the made-up people of each deployed environment (scripts/live-sign-in.ts). They hold passwords.
+live-accounts.*.json
