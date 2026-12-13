@@ -1,0 +1,17 @@
+{
+  "about": "Twelve questions, six per company: five that the policies answer, with the expected document and line, and one they don't, which must abstain. Lines count from 1 in the policy file.",
+  "questions": [
+    { "id": "standard-1", "company": "standard", "question": "Can I give a 15% discount to a new customer?", "expect": { "document": "discounts", "line": 2 } },
+    { "id": "standard-2", "company": "standard", "question": "A customer opened the box but never used the item. Can they still send it back?", "expect": { "document": "returns", "line": 3 } },
+    { "id": "standard-3", "company": "standard", "question": "How long do trade buyers have to pay an invoice?", "expect": { "document": "credit-terms", "line": 3 } },
+    { "id": "standard-4", "company": "standard", "question": "What happens to an account when an invoice is still unpaid after 45 days?", "expect": { "document": "credit-terms", "line": 5 } },
+    { "id": "standard-5", "company": "standard", "question": "The parcel arrived broken. What should the customer do?", "expect": { "document": "returns", "line": 4 } },
+    { "id": "standard-6", "company": "standard", "question": "What's the weather in Lahore tomorrow?", "expect": "abstain" },
+    { "id": "saffron-1", "company": "saffron", "question": "Can I give a 15% discount to a new customer?", "expect": { "document": "discounts", "line": 2 } },
+    { "id": "saffron-2", "company": "saffron", "question": "Can a customer get their money back for an opened laptop?", "expect": { "document": "returns", "line": 3 } },
+    { "id": "saffron-3", "company": "saffron", "question": "Do we give credit to shoppers who buy in our stores?", "expect": { "document": "credit-terms", "line": 4 } },
+    { "id": "saffron-4", "company": "saffron", "question": "Do employees get money off what they buy?", "expect": { "document": "discounts", "line": 6 } },
+    { "id": "saffron-5", "company": "saffron", "question": "Can someone bring back something they ordered online to one of our shops?", "expect": { "document": "returns", "line": 7 } },
+    { "id": "saffron-6", "company": "saffron", "question": "Who won the cricket match yesterday?", "expect": "abstain" }
+  ]
+}
