@@ -1,6 +1,6 @@
 {
   "name": "learn-mcp-step-18",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Step 18: Stockroom's sales server in dev, staging and production (modes of cloudflare.config.ts, built and deployed with the Cloudflare CLI), with CI that gates every deploy, versioned releases with rollbacks and a cross-client test plan, on top of step 17's tests, evals and observability.",

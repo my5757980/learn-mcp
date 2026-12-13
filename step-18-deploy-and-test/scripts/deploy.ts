@@ -12,9 +12,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deployedEnvironment } from "../environments.ts";
-import { runCf } from "./run-cf.ts";
+import { runCf, scriptArgs } from "./run-cf.ts";
 
-const [mode, ...rest] = process.argv.slice(2);
+const [mode, ...rest] = scriptArgs();
 const environment = deployedEnvironment(mode);
 const version = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { version: string }).version;
 const gradual = rest.includes("--gradual");

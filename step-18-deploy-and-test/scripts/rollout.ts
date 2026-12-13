@@ -9,9 +9,9 @@
 // The version IDs come from npm run versions:<mode>. The shares must be whole numbers adding up to 100.
 // Each Durable Object runs one version at a time, so a split moves whole objects, not single requests.
 import { deployedEnvironment } from "../environments.ts";
-import { runCf } from "./run-cf.ts";
+import { runCf, scriptArgs } from "./run-cf.ts";
 
-const [mode, ...shares] = process.argv.slice(2);
+const [mode, ...shares] = scriptArgs();
 const environment = deployedEnvironment(mode);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

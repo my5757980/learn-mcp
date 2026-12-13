@@ -61,3 +61,12 @@ export function jsonIn(output: string): unknown {
     return undefined;
   }
 }
+
+/**
+ * The arguments after `npm run <script> --`. On Windows npm hands them to cmd.exe escaped with `^`
+ * inside quotes, where the carets stay in (a release message arrived as "^v1.0.1:^ rehearsal^ ..."),
+ * so they are removed; no argument of these scripts ever needs one.
+ */
+export function scriptArgs(): string[] {
+  return process.argv.slice(2).map((arg) => arg.replaceAll("^", ""));
+}

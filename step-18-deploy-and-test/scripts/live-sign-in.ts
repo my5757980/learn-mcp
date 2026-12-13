@@ -18,6 +18,7 @@
 // The other scripts import `loadAccounts`, `signIn` and `mcpClient` from here.
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { request as httpsRequest } from "node:https";
 import { join, resolve } from "node:path";
 import { type DeployedMode, deployedEnvironment } from "../environments.ts";
 
@@ -66,6 +67,33 @@ export function loadAccounts(mode: DeployedMode): LiveAccounts {
   return accounts;
 }
 
+/**
+ * One page request, sent the way a browser navigation is. Not with fetch: Node's fetch always adds
+ * `Sec-Fetch-Mode: cors`, and Better Auth answers such a request with a JSON `{ redirect, url }` instead
+ * of the 302 a person's browser gets, so the flow would no longer be the one people go through.
+ */
+function pageRequest(url: URL, method: string, headers: Headers, body?: string): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    // A string, not the URL: the Workers and Node URL types differ, and https.request wants Node's.
+    const outgoing = httpsRequest(url.href, { method, headers: { ...Object.fromEntries(headers), "User-Agent": "stockroom-live-check/1.0" } }, (incoming) => {
+      const chunks: Buffer[] = [];
+      incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
+      incoming.on("end", () => {
+        const answer = new Headers();
+        for (const [name, value] of Object.entries(incoming.headers)) {
+          for (const one of Array.isArray(value) ? value : value === undefined ? [] : [value]) answer.append(name, one);
+        }
+        const status = incoming.statusCode ?? 0;
+        resolve(new Response([204, 304].includes(status) ? null : Buffer.concat(chunks), { status, headers: answer }));
+      });
+      incoming.on("error", reject);
+    });
+    outgoing.on("error", reject);
+    if (body !== undefined) outgoing.write(body);
+    outgoing.end();
+  });
+}
+
 /** A browser: a cookie jar, sending page requests to one origin and never following a redirect. */
 class Browser {
   private readonly cookies = new Map<string, string>();
@@ -76,7 +104,7 @@ class Browser {
   }
 
   get(target: string | URL): Promise<Response> {
-    return this.send(target, { headers: this.headers() });
+    return this.send(target, "GET", this.headers());
   }
 
   /** A form POST from the server's own page, with the Origin header a browser sends. */
@@ -84,7 +112,7 @@ class Browser {
     const headers = this.headers();
     headers.set("Content-Type", "application/x-www-form-urlencoded");
     headers.set("Origin", this.origin);
-    return this.send(target, { method: "POST", headers, body: new URLSearchParams(form).toString() });
+    return this.send(target, "POST", headers, new URLSearchParams(form).toString());
   }
 
   private headers(): Headers {
@@ -93,8 +121,8 @@ class Browser {
     return headers;
   }
 
-  private async send(target: string | URL, init: RequestInit): Promise<Response> {
-    const response = await fetch(new URL(target, this.origin), { ...init, redirect: "manual" });
+  private async send(target: string | URL, method: string, headers: Headers, body?: string): Promise<Response> {
+    const response = await pageRequest(new URL(target, this.origin), method, headers, body);
     for (const line of response.headers.getSetCookie()) {
       const [pair = "", ...attributes] = line.split(";");
       const split = pair.indexOf("=");
@@ -109,10 +137,10 @@ class Browser {
 }
 
 /** Where a redirect goes, or a stop when the answer isn't one. */
-function redirectTarget(response: Response, origin: string): URL {
+function redirectTarget(response: Response, origin: string, step: string): URL {
   const location = response.headers.get("Location");
   if (response.status < 300 || response.status > 399 || location === null) {
-    throw new Error(`Expected a redirect, got HTTP ${response.status}.`);
+    throw new Error(`Expected a redirect from ${step}, got HTTP ${response.status}.`);
   }
   return new URL(location, origin);
 }
@@ -177,7 +205,7 @@ export async function signIn(
   }).toString();
 
   const browser = new Browser(origin);
-  let next = redirectTarget(await browser.get(authorize), origin);
+  let next = redirectTarget(await browser.get(authorize), origin, "the authorization request");
   if (next.pathname !== "/sign-in") throw new Error(`Expected the sign-in page, got ${next.pathname}.`);
   const signInPage = await browser.get(next);
   if (signInPage.status !== 200) throw new Error(`The sign-in page answered HTTP ${signInPage.status}.`);
@@ -186,7 +214,7 @@ export async function signIn(
     mode === "sign-up"
       ? { name: person.name, email: person.email, password: person.password, oauth_query: oauthQuery }
       : { email: person.email, password: person.password, oauth_query: oauthQuery };
-  next = redirectTarget(await browser.post(`/${mode}`, form), origin);
+  next = redirectTarget(await browser.post(`/${mode}`, form), origin, `/${mode}`);
 
   // The pages the server may show before the app gets its code.
   for (let pages = 0; next.origin === origin && pages < 4; pages++) {
@@ -203,7 +231,7 @@ export async function signIn(
     } else {
       throw new Error(`Unexpected page ${next.pathname}.`);
     }
-    next = redirectTarget(answer, origin);
+    next = redirectTarget(answer, origin, next.pathname);
   }
 
   if (`${next.origin}${next.pathname}` !== REDIRECT_URI) throw new Error(`Returned to ${next.origin}${next.pathname}, not the app.`);

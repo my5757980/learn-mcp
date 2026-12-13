@@ -82,13 +82,20 @@ check(emailsA.has(managerPerson.email) && emailsA.has(staffPerson.email), "compa
 check(!emailsA.has(otherPerson.email), "company A's members never include company B's admin");
 check(emailsB.has(otherPerson.email) && !emailsB.has(managerPerson.email) && !emailsB.has(staffPerson.email), "company B lists only its own admin");
 
-// 3. Orders: both companies have seed data, and no order is in both.
+// 3. Orders. Order numbers count per company (the key is the company and the number), and both
+// companies hold the same seed, so the same numbers in both are expected. What must never happen is a
+// new order of company A reaching company B: the staff member places one, and B's orders must not change.
 const ordersA = await orderIds(people.manager);
 const ordersB = await orderIds(people.other);
 const ordersStaff = await orderIds(people.staff);
 check(ordersA.size > 0 && ordersB.size > 0, `both companies have orders (A ${ordersA.size}, B ${ordersB.size}); seed them if not`);
-check([...ordersA].every((id) => !ordersB.has(id)), "no order of company A is listed for company B, or the other way round");
 check(ordersStaff.size === ordersA.size && [...ordersStaff].every((id) => ordersA.has(id)), "the staff member sees exactly company A's orders");
+const placed = await people.staff.callTool("create_order", { customer_id: 7, lines: [{ product_code: "P-02", quantity: 1 }] });
+const newOrder = (placed.result?.structuredContent as { order_id?: number } | undefined)?.order_id;
+check(newOrder !== undefined && !ordersA.has(newOrder), `the staff member placed a new order in company A (#${newOrder ?? "none"})`);
+const [afterA, afterB] = [await orderIds(people.manager), await orderIds(people.other)];
+check(newOrder !== undefined && afterA.has(newOrder) && afterA.size === ordersA.size + 1, "company A now lists it");
+check(afterB.size === ordersB.size && [...afterB].every((id) => ordersB.has(id)), "company B's orders didn't change: A's new order never reached B");
 
 // 4. Per-company skills: a marker written into A's playbook never reaches B (cacheScope private).
 const marker = `Live isolation check ${randomBytes(6).toString("hex")}`;

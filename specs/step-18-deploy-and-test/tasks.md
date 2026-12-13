@@ -21,13 +21,13 @@
 - [x] T006 `scripts/set-secrets.ts` and the cf version of `connector-password.ts --hyperdrive`.
 - [x] T007 Neon branches `step-18-dev`, `step-18-staging`, `step-18`; `.env*` files written
   without printing; migrations on each.
-- [ ] T008 Account 3: D1 (migrations applied), KV and queues per environment; the learner runs the
+- [x] T008 Account 3: D1 (migrations applied), KV and queues per environment; the learner runs the
   Hyperdrive and secrets commands; IDs into `environments.ts`.
-- [ ] T009 Deploy staging and production; made-up people and data in each; `/mcp` answers.
+- [x] T009 Deploy staging and production; made-up people and data in each; `/mcp` answers.
 
 ## Phase 3: US3, CI/CD
 
-- [ ] T010 `scripts/live-sign-in.ts` and `scripts/isolation-live.ts`; run against staging.
+- [x] T010 `scripts/live-sign-in.ts` and `scripts/isolation-live.ts`; run against staging.
 - [x] T011 `evals/tool-choice-baseline.json` and the gate in `scripts/evals.ts`.
 - [ ] T012 `.github/workflows/step-18-release.yml`; the learner adds the repository secrets and the
   `production` environment; a run on GitHub.
@@ -35,7 +35,7 @@
 ## Phase 4: US4 and US6, releases
 
 - [x] T013 `RELEASE.md` and `CHANGELOG.md`; version in `serverInfo`.
-- [ ] T014 Practice rollback on production, recorded.
+- [x] T014 Practice rollback on production, recorded.
 
 ## Phase 5: US5, cross-client test plan
 

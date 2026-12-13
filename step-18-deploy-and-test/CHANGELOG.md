@@ -5,6 +5,11 @@ the server's `serverInfo`, and each deploy tags its Worker version `v<version>` 
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
 
+## 1.0.1
+
+No change for people using a client: only `serverInfo` reports 1.0.1. This release rehearsed the
+gradual rollout and the rollback on production (RELEASE.md, NOTES.md).
+
 ## 1.0.0
 
 The first release on staging and production: step 17's server, moved to the Cloudflare CLI.
