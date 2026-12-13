@@ -24,6 +24,9 @@ files:
  - step-17-testing-and-observability/scripts/check-architecture.sh, scripts/evals.ts (new); package.json (check:architecture, evals, @anthropic-ai/sdk 1.20.0 as a dev dependency)
  - step-17-testing-and-observability/evals/tool-choice.json, evals/tool-choice-score.ts (new); test/evals/tool-choice-score.test.ts, test/evals/eval-set.test.ts (new)
  - .github/workflows/step-17-tests.yml (new)
+ - step-17-testing-and-observability/src/tools/get-sales-summary.ts, answer-business-question.ts, describe-schema.ts, compare-designs.ts (descriptions, after the tool-set review); test/contract.test.ts (the same text)
+ - step-17-testing-and-observability/evals/manual-pass.md, evals/manual-pass.json (new: the manual pass)
+ - step-17-testing-and-observability/claude.png, chatgpt.png, ci.png, evals.png, logs.png, trace.png, trace-log.png, metrics.png (new)
  - history/prompts/step-17-testing-and-observability/164-step-17-testing-evals-and-observability.green.prompt.md
 tests:
  - test/observability/observability.test.ts: 6 pass
@@ -31,6 +34,8 @@ tests:
  - npm run typecheck: passes
  - bash scripts/check-architecture.sh: passes; fails on a deliberate driver import (R1), on a throwaway file crossing each rule, and with exit 2 on a missing folder
  - npm run evals: stops without a key; npm run evals -- --dry-run: 28 tools for each asker, all 30 prompts' tools listed
+ - CI run 49002623869 (Step 17 tests): the architecture check, the typecheck and npm test (121 Workers files, 16 Node files) pass
+ - Manual pass: claude.ai 23/30 first, 28/30 final; ChatGPT 24/30 first, 29/30 final
 ---
 
 ## Prompt
@@ -44,6 +49,9 @@ Verbatim, in order (step 17 began while step 16 waited for claude.ai's limit to 
 - Architecture rules, naming and secrets: "ya bhi tum hii recommended karoooo jo hackathone rules kay according haiiii hoooo"
 - Claude API credits: "nahii bat sunoo tum tension mat loo jis account par kar rahayy haii sab udar hiii hogaaa ok agar week jab limit poori hojayyy mayyy usi account ko dubara new pro plan resuscribe kar doo gaa open hojay ga fresh ok tention mat loo agay barhoooo"
 - "continue"
+- Later sessions, after each restart: "contnue" (several times)
+- Signing in to the Cloudflare dashboard: "Sign in kar diya"; after Claude logged out of account 1, "hogayaaa haaaaaa"
+- Reflection: "Draft B (logs)"
 
 ## Response snapshot
 
@@ -59,16 +67,23 @@ Verbatim, in order (step 17 began while step 16 waited for claude.ai's limit to 
 - The eval set (30 prompts reaching all 28 tools), the scorer and its tests, and `scripts/evals.ts`.
   With no Claude API credits, the script is dry-run only and the manual pass in claude.ai and ChatGPT
   replaces the automated run, on the same claude.ai account.
+- The complete manual pass: all 30 prompts in claude.ai (Haiku 5.5) and ChatGPT (Free plan), each call
+  proven by `wrangler tail`, recorded in evals/manual-pass.md and manual-pass.json. The tool-set review:
+  four descriptions changed (version 37873a4c) and the contract test with them; M05 then passed in
+  claude.ai, M03 still fails there, M14 fails in both because neither client declares Tasks.
+- Two commits (the code, then the rules, check and CI), pushed; CI green. NOTES.md: the manual pass, the
+  review, tests and CI, the live logs (with the gap: ChatGPT's confirmations are logged as errors), the
+  dashboard's logs, a trace and the metrics, the screenshots and the Reflection the learner chose.
 
 ## Outcome
 
 - ✅ Impact: step 17 live at https://learn-mcp-step-17.yaseen-fde3.workers.dev/mcp with logs, traces,
-  the architecture check and the eval set; the manual pass, the full test run, CI, the live proof and
-  the tag are still to do.
-- 🧪 Tests: the new files pass; the full run is pending.
+  the architecture check in CI, the eval set and its manual pass in both clients; tagged step-17-done.
+- 🧪 Tests: the full suite and the typecheck pass in CI (run 49002623869).
 - 📁 Files: listed above.
-- 🔁 Next prompts: the manual pass in both clients, the full run, the commits and CI.
-- 🧠 Reflection: still to choose with the learner.
+- 🔁 Next prompts: step 18, or the follow-ups in NOTES.md (retire the duplicate fixed questions, list the
+  task-only tool only to clients with Tasks, a separate audit outcome for a pending confirmation).
+- 🧠 Reflection: chosen by the learner (Draft B) and written last in NOTES.md.
 
 ## Evaluation notes (flywheel)
 
@@ -77,4 +92,8 @@ Verbatim, in order (step 17 began while step 16 waited for claude.ai's limit to 
   apps open, so tests and the browser waited.
 - Graders run and results (PASS/FAIL): the new tests, the typecheck and the architecture check pass.
 - Prompt variant (if applicable): none.
-- Next experiment (smallest change to try): the manual pass, then the full test run.
+- Next experiment (smallest change to try): a separate audit outcome for the two-call confirmation, with
+  its migration, so error counts stop including ChatGPT's confirmations.
+- Later failure modes: the computer restarted twice under memory pressure and a run was lost and redone;
+  ChatGPT shows no arguments, so they were read from widget captions and results; the first dashboard
+  sign-in was the step 1 to 10 account, so Claude logged out and the learner signed in to account 3.

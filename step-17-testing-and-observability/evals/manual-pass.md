@@ -33,7 +33,9 @@ Dry run: Claude wasn't called.
 - **First pass:** the first answer to the prompt. **Final:** the result after at most one short reply in
   the same chat (an answer to the model's question, such as "Just change the label"), after a setup
   prompt the order of the set needed (S10), or after the tool-set change (M02, M03, M05 and S12 were asked
-  again on `37873a4c`; M02 and S12 as regression checks). A prompt with no final row kept its first result.
+  again on `37873a4c`; M02 and S12 as regression checks). These four re-runs were asked as the member,
+  who was connected in both clients by then; their tools only read, and both roles see the same 28 tools.
+  A prompt with no final row kept its first result.
 - **Proof of each call:** the Worker's log (`wrangler tail`), which shows each `tools/call`, its tool,
   its `tool.audit` outcome and the person's ID. claude.ai shows each call's arguments. ChatGPT shows only
   which tool ran, so its arguments are read from what the call returned: the widget's caption ("Orders,

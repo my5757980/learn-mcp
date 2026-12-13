@@ -44,13 +44,18 @@
 - [X] T012 The scorer in `evals/tool-choice-score.ts` (step 8 already has `evals/score.ts`) and its tests.
 - [X] T013 `scripts/evals.ts` (`npm run evals`): choice-only for all 30, the connector run for read-only
   prompts, `evals/results.md`; stops with a message when there is no key.
-- [ ] T014 The run (or the complete manual pass without credits), the tool-set review with the
-  learner's decisions, and the manual pass in claude.ai and ChatGPT.
+- [X] T014 The run (or the complete manual pass without credits), the tool-set review with the
+  learner's decisions, and the manual pass in claude.ai and ChatGPT. (The complete manual pass on
+  2026-12-12, in evals/manual-pass.md; the learner left each review decision to Claude's recommendation.)
 
 ## Phase 7: US6, proof and hand-off
 
-- [ ] T015 The full test run in memory-sized batches; typecheck.
-- [ ] T016 Deploy; made-up people; calls from Claude and ChatGPT; logs, a trace and the metrics.
-- [ ] T017 Push; CI green; screenshots `claude.png` and `chatgpt.png` (passing CI, eval results, a trace).
-- [ ] T018 NOTES.md (live URL first, Reflection last, chosen by the learner); scans; commit, tag
+- [X] T015 The full test run in memory-sized batches; typecheck. (Both in CI, run 49002623869: free
+  memory stayed under the 650 MB a local batch needs.)
+- [X] T016 Deploy; made-up people; calls from Claude and ChatGPT; logs, a trace and the metrics.
+  (Versions 4427b51e and 37873a4c; the dashboard's logs, a trace of ChatGPT's compare_designs call and
+  the metrics in NOTES.md.)
+- [X] T017 Push; CI green; screenshots `claude.png` and `chatgpt.png` (passing CI, eval results, a trace).
+  (Run 49002623869; also ci.png, evals.png, logs.png, trace.png, trace-log.png and metrics.png.)
+- [X] T018 NOTES.md (live URL first, Reflection last, chosen by the learner); scans; commit, tag
   `step-17-done`, push to the fork (the learner said yes on 2026-12-12).
