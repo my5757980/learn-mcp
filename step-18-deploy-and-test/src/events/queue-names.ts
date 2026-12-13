@@ -1,15 +1,9 @@
-// The events queues and the relay's schedule (specs/step-15-events/contracts/event-delivery.md).
-// wrangler.jsonc binds them to this Worker, and test/build/queue-config.test.ts and
-// test/build/cron-config.test.ts fail if the two ever differ. A queue has one consumer, so the names
-// carry the step's number, like the order-import queues.
+// The events queues' limits and the relay's schedule (specs/step-15-events/contracts/event-delivery.md).
+// Step 18: the queues' names differ per environment, so they come from src/shared/resource-names.ts.
+// cloudflare.config.ts declares the queues and the cron trigger from these values, and
+// test/build/queue-config.test.ts and test/build/cron-config.test.ts fail if the two ever differ.
 
-/** The queue each new event's message goes to. Its consumer sends the event to every webhook. */
-export const EVENTS_QUEUE = "learn-mcp-step-18-events";
-
-/** Where a message goes after its last try. Its consumer sets the event aside. */
-export const EVENTS_DLQ = "learn-mcp-step-18-events-dlq";
-
-/** The retries after the first try: max_retries in wrangler.jsonc. */
+/** The retries after the first try: maxRetries in cloudflare.config.ts. */
 export const EVENTS_MAX_RETRIES = 4;
 
 /** Tries in all before an event is set aside, as its reason says. */

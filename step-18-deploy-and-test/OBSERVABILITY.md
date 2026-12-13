@@ -36,7 +36,7 @@ error message, so a support question ("it said ref 1234…") leads straight to t
 
 ### 3. Traces
 
-`observability.traces` is on in `wrangler.jsonc`, with no sampling rate, so every request is traced.
+`observability.traces` is on in `cloudflare.config.ts`, in every mode, with no sampling rate, so every request is traced.
 Cloudflare's own spans cover the handler, fetch calls, D1, KV, Durable Objects and queue sends.
 `src/observability/spans.ts` adds four spans of our own:
 
@@ -57,8 +57,8 @@ delete them (step 16). Read it with the owner's connection, never through the se
 
 ## Where to find them
 
-- **Live:** `npx wrangler tail learn-mcp-step-18 --format json` prints each request's lines as they
-  happen. It's good for watching a test call, but it keeps nothing.
+- **Live:** `npx cf observability tail --worker learn-mcp-step-18` (or `learn-mcp-step-18-staging`)
+  prints each request's lines as they happen. It's good for watching a test call, but it keeps nothing.
 - **Workers Logs:** in the Cloudflare dashboard, **Workers & Pages**, then **Observability**. The Query
   Builder filters the JSON fields directly:
   - `event` = `tool.audit` and `outcome` = `failed` lists every call that failed;

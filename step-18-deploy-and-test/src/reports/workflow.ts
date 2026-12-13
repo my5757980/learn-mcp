@@ -2,7 +2,7 @@
 // research R4 to R9; step 14: a period of whole months, the question for a period over 12 months, and
 // a run cancelled meanwhile, specs/step-14-tasks/contracts/report-task-workflow.md).
 //
-// Defined and bound in the same Worker that serves /mcp (wrangler.jsonc, "workflows"), and started
+// Defined and bound in the same Worker that serves /mcp (cloudflare.config.ts, exports.workflow and bindings.workflow), and started
 // only by start_sales_report and generate_sales_report. Each step is a step.do whose result the platform saves, so a crash or a
 // redeploy resumes after the last finished step, and each step is safe to run again (the contract's
 // table says why). A run carries only the tenant envelope, its ID and the period: every query goes

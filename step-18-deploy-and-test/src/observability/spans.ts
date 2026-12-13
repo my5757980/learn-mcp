@@ -1,7 +1,7 @@
 // Step 17: custom spans (specs/step-17-testing-and-observability/spec.md US4, FR-007; plan.md,
 // decision 3).
 //
-// Once observability.traces is on in wrangler.jsonc, Cloudflare traces every request by itself: the
+// Once observability.traces is on in cloudflare.config.ts, Cloudflare traces every request by itself: the
 // fetch, D1, KV, Durable Object and queue calls. These named spans add the work a person reading one
 // tool call's trace looks for: the Neon transaction, each queue send and each Workflow call. A span
 // carries IDs, names and counts only, never a value from a request or a result, an email, a name or a

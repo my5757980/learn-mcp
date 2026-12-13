@@ -16,8 +16,9 @@ const PG_PORT = process.env.TEST_PG_PORT ?? "54339";
  * role (research R4). Miniflare refuses a Hyperdrive connection string without a password, so it
  * has a made-up one. The server logs in by trust and never asks for it, so it is not a secret.
  * It is set twice, so that no test can reach Neon even when .env points the binding at a Neon
- * branch for `npm run dev`: here in the process environment, which Wrangler reads when it builds
- * the binding from wrangler.jsonc, and below in miniflare.hyperdrives, applied over Wrangler's.
+ * branch for `npm run dev`: here in the process environment, which cloudflare.config.ts reads for
+ * its local connection strings in test mode (it never reads .env then), and below in
+ * miniflare.hyperdrives, applied over the config's.
  */
 const TEST_HYPERDRIVE = `postgresql://stockroom_app:trust-login-never-asks@127.0.0.1:${PG_PORT}/stockroom_test?sslmode=disable`;
 process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = TEST_HYPERDRIVE;
@@ -30,13 +31,14 @@ process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = TEST_HYPE
 const TEST_HYPERDRIVE_SAFFRON = `postgresql://stockroom_app:trust-login-never-asks@127.0.0.1:${PG_PORT}/stockroom_test_saffron?sslmode=disable`;
 process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_SAFFRON = TEST_HYPERDRIVE_SAFFRON;
 
-// Runs every test inside the Workers runtime (workerd), configured from this step's wrangler.jsonc,
-// so the tests exercise the same code and bindings that `wrangler deploy` ships.
+// Runs every test inside the Workers runtime (workerd), configured from this step's cloudflare.config.ts
+// in its test mode (step 18; Vitest passes mode "test"), so the tests exercise the same code and
+// bindings that `cf deploy` ships.
 export default defineConfig({
   plugins: [
     // The async form, because the D1 migrations are read from disk here, in Node.
     cloudflareTest(async () => ({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      config: true,
       // Step 08: no binding reaches Cloudflare from the tests, so the AI binding is never called and
       // the tests need no network or login (research R4). The test embedder stands in for it.
       remoteBindings: false,
@@ -47,8 +49,8 @@ export default defineConfig({
           // The Neon migrations, so a test can run one of them on a scratch database.
           TEST_PG_MIGRATIONS: readMigrationFiles(),
           // Test-only values. The tests call the Worker at this origin, and the secret is a dummy
-          // that is never used outside tests: the real ones live in .dev.vars and in
-          // `wrangler secret put`, never in the repo.
+          // that is never used outside tests: the real ones live in .dev.vars and in each environment's
+          // secrets (`cf workers secrets update`, scripts/set-secrets.ts), never in the repo.
           BETTER_AUTH_URL: "http://localhost:8787",
           BETTER_AUTH_SECRET: "test-only-secret-never-used-outside-tests-00",
           // Step 16: the confirmations' HMAC key, a dummy as well (src/security/confirm.ts).
@@ -63,7 +65,7 @@ export default defineConfig({
           TEST_OWNER_DATABASE_URL: `postgresql://stockroom_owner@127.0.0.1:${PG_PORT}/stockroom_test?sslmode=disable`,
           TEST_MATRIX_DATABASE_URL: `postgresql://matrix_writer@127.0.0.1:${PG_PORT}/stockroom_test?sslmode=disable`,
         },
-        // The bindings in wrangler.jsonc, pointed at the local server (see TEST_HYPERDRIVE above).
+        // The Hyperdrive bindings in cloudflare.config.ts, pointed at the local server (see TEST_HYPERDRIVE above).
         hyperdrives: { HYPERDRIVE: TEST_HYPERDRIVE, HYPERDRIVE_SAFFRON: TEST_HYPERDRIVE_SAFFRON },
         // The tier and settings cache, kept in memory by Miniflare, never the real namespace.
         kvNamespaces: ["CACHE"],
@@ -80,7 +82,7 @@ export default defineConfig({
     // computer: the plugin's module fallback looks for the file at a path Windows can't open. So
     // Vite pre-bundles it into one ES module first, as Cloudflare's Vitest docs advise for CommonJS
     // packages. Node's built-in modules stay outside the bundle, for workerd's Node.js support to
-    // provide. Wrangler bundles pg itself for `wrangler dev` and deploys, so this is for tests only.
+    // provide. The Vite plugin bundles pg itself for `cf dev` and deploys, so this is for tests only.
     deps: {
       optimizer: {
         ssr: {

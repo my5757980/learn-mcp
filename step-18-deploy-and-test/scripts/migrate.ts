@@ -1,5 +1,5 @@
-// npm run db:migrate and db:migrate:live: the shared database only, as in step 06.
-// npm run db:migrate:all and db:migrate:all:live: every tenant database (step 07, FR-018).
+// npm run db:migrate (:staging, :production): the shared database only, as in step 06.
+// npm run db:migrate:all (:staging, :production): every tenant database (step 07, FR-018).
 //
 // Applies the numbered files in db/migrations/ through the same runner the tests use (db/runner.ts;
 // contracts/db-scripts.md). Without --all it migrates DATABASE_OWNER_URL, printing one line per file

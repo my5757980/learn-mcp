@@ -53,8 +53,8 @@ export class TenantSetupError extends Error {
 /**
  * The fixed list of dedicated databases: a tier record's binding name, to the binding. A switch on
  * known names, never env[name], so a name read from a database row can't pick any other binding,
- * such as the shared one. A new dedicated company needs a line here, a binding in wrangler.jsonc
- * and its own Hyperdrive configuration.
+ * such as the shared one. A new dedicated company needs a line here, a binding in
+ * cloudflare.config.ts and its own Hyperdrive configuration in every environment (environments.ts).
  */
 function dedicatedBinding(env: RouterEnv, name: string): Hyperdrive | undefined {
   switch (name) {

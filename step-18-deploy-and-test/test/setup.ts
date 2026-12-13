@@ -5,7 +5,7 @@ import { ResolveError } from "../src/events/webhook/resolve";
 import { transport } from "../src/events/webhook/transport";
 
 // Every test file gets its own empty D1 database. This gives it the sign-in schema from
-// migrations/, the same files `wrangler d1 migrations apply` uses, so a test can't pass against a
+// migrations/, the same files `cf d1 migrations apply --dir migrations` uses, so a test can't pass against a
 // schema the deployed Worker doesn't have. Applying is idempotent.
 await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 

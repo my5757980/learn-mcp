@@ -3,9 +3,9 @@ import {
   LOCAL_HYPERDRIVE_VARIABLE,
   LOCAL_SAFFRON_VARIABLE,
   TENANT_TARGETS,
-  hyperdriveCreateArgs,
-  hyperdriveIdIn,
-  hyperdriveUpdateArgs,
+  hyperdriveConfigName,
+  hyperdriveCreateBody,
+  hyperdriveEditBody,
   localConnectionString,
   newPassword,
   passwordStatement,
@@ -96,9 +96,14 @@ describe("every tenant database", () => {
   const owners = { DATABASE_OWNER_URL: OWNER_URL, SAFFRON_DATABASE_OWNER_URL: SAFFRON_URL };
 
   it("are the shared database first, then tenant_saffron, each with its own binding and configuration", () => {
-    expect(TENANT_TARGETS.map((target) => [target.binding, target.configName, target.localVariable])).toEqual([
-      ["HYPERDRIVE", "learn-mcp-step-18", LOCAL_HYPERDRIVE_VARIABLE],
-      ["HYPERDRIVE_SAFFRON", "learn-mcp-step-18-saffron", LOCAL_SAFFRON_VARIABLE],
+    expect(TENANT_TARGETS.map((target) => [target.binding, target.key, target.localVariable])).toEqual([
+      ["HYPERDRIVE", "shared", LOCAL_HYPERDRIVE_VARIABLE],
+      ["HYPERDRIVE_SAFFRON", "saffron", LOCAL_SAFFRON_VARIABLE],
+    ]);
+    // Step 18: each environment names its configurations after its own Worker.
+    expect(TENANT_TARGETS.map((target) => hyperdriveConfigName("learn-mcp-step-18-staging", target))).toEqual([
+      "learn-mcp-step-18-staging",
+      "learn-mcp-step-18-staging-saffron",
     ]);
   });
 
@@ -122,42 +127,30 @@ describe("every tenant database", () => {
       [TENANT_TARGETS[0], OWNER_URL, "neondb"],
       [TENANT_TARGETS[1], SAFFRON_URL, "tenant_saffron"],
     ] as const) {
-      const args = hyperdriveCreateArgs(target.configName, url, "Pass_word-3");
-      expect(args.slice(0, 3)).toEqual(["hyperdrive", "create", target.configName]);
-      expect(args[args.indexOf("--database") + 1]).toBe(database);
-      expect(args[args.indexOf("--origin-host") + 1]).toBe("ep-quiet-lake-a1b2c3d4.us-east-1.aws.neon.tech");
-      expect(args[args.indexOf("--origin-user") + 1]).toBe("stockroom_app");
-      expect(args.filter((arg) => arg === "--caching-disabled")).toHaveLength(1);
-      expect(args.join(" ")).not.toContain("owner-Secret-9");
-      expect(args).toContain("--origin-password=Pass_word-3");
-    }
-    expect(hyperdriveUpdateArgs("a".repeat(32), "Pass_word-3")).toEqual([
-      "hyperdrive",
-      "update",
-      "a".repeat(32),
-      "--origin-password=Pass_word-3",
-      "--caching-disabled",
-    ]);
-  });
-
-  it("keep a password that starts with - inside its own argument, so Wrangler can't read it as flags", () => {
-    const create = hyperdriveCreateArgs(TENANT_TARGETS[0].configName, OWNER_URL, "-Pass_word-3");
-    const update = hyperdriveUpdateArgs("a".repeat(32), "-Pass_word-3");
-    for (const args of [create, update]) {
-      expect(args).toContain("--origin-password=-Pass_word-3");
-      expect(args).not.toContain("-Pass_word-3");
-      expect(args).not.toContain("--origin-password");
+      const name = hyperdriveConfigName("learn-mcp-step-18", target);
+      const body = JSON.parse(hyperdriveCreateBody(name, url, "Pass_word-3"));
+      expect(body).toEqual({
+        name,
+        origin: {
+          scheme: "postgres",
+          host: "ep-quiet-lake-a1b2c3d4.us-east-1.aws.neon.tech",
+          port: 5432,
+          database,
+          user: "stockroom_app",
+          password: "Pass_word-3",
+        },
+        caching: { disabled: true },
+      });
+      expect(JSON.stringify(body)).not.toContain("owner-Secret-9");
     }
   });
 
-  it("are found in wrangler.jsonc by binding, so HYPERDRIVE never picks up HYPERDRIVE_SAFFRON's ID", () => {
-    const config = `"hyperdrive": [
-      { "binding": "HYPERDRIVE_SAFFRON", "id": "${"b".repeat(32)}" },
-      { "binding": "HYPERDRIVE", "id": "${"a".repeat(32)}" }
-    ]`;
-    expect(hyperdriveIdIn(config, "HYPERDRIVE")).toBe("a".repeat(32));
-    expect(hyperdriveIdIn(config, "HYPERDRIVE_SAFFRON")).toBe("b".repeat(32));
-    expect(hyperdriveIdIn(config, "HYPERDRIVE_OTHER")).toBeUndefined();
+  it("give an existing configuration the new password, keeping caching off", () => {
+    const body = JSON.parse(hyperdriveEditBody(SAFFRON_URL, "-Pass_word-3"));
+    expect(body.origin).toMatchObject({ database: "tenant_saffron", user: "stockroom_app", password: "-Pass_word-3" });
+    expect(body.caching).toEqual({ disabled: true });
+    // The direct host, never -pooler: Hyperdrive does the pooling itself.
+    expect(body.origin.host).not.toContain("-pooler");
   });
 
   it("never show the password in what is printed", () => {

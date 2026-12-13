@@ -149,7 +149,7 @@ describe("the Tasks gate behind the /mcp guard (User Story 1)", () => {
   });
 
   it("logs one line for its answer, as the tool logs each call: the company and request first, tasks_declared false", async () => {
-    // research R2: `wrangler tail` shows what each client declared, so the gate's answer, which never
+    // research R2: `cf observability tail` shows what each client declared, so the gate's answer, which never
     // reaches the tool, still logs the tool's line.
     const lines: string[] = [];
     const logged = vi.spyOn(console, "log").mockImplementation((line: unknown) => {

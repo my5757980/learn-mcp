@@ -1,7 +1,8 @@
-// The sales-report Workflow in wrangler.jsonc against src/reports/names.ts
+// The sales-report Workflow in cloudflare.config.ts against src/reports/names.ts
 // (specs/step-13-cloudflare-workflows/contracts/sales-report-workflow.md), in Node: the tools and the
 // tests reach the Workflow through these names, so the configuration and the code must never differ.
-import { readFileSync } from "node:fs";
+// Step 18: the Workflow's name starts with each environment's Worker name (workflowName in
+// src/shared/resource-names.ts), so this runs for every mode.
 import { describe, expect, it } from "vitest";
 import {
   APPROVAL_DAYS,
@@ -13,48 +14,26 @@ import {
   STEP_CONFIG,
   WORKFLOW_BINDING,
   WORKFLOW_CLASS,
-  WORKFLOW_NAME,
 } from "../../src/reports/names.ts";
+import { workflowName } from "../../src/shared/resource-names.ts";
+import { MODES, WORKERS, bindingsOf } from "./config.ts";
 
-/** wrangler.jsonc as an object: its comments are removed first, leaving the strings as they are. */
-function readJsonc(path: string): unknown {
-  const text = readFileSync(path, "utf8");
-  let out = "";
-  let inString = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (inString) {
-      out += char;
-      if (char === "\\") out += text[(i += 1)] ?? "";
-      else if (char === '"') inString = false;
-    } else if (char === '"') {
-      inString = true;
-      out += char;
-    } else if (char === "/" && text[i + 1] === "/") {
-      while (i < text.length && text[i] !== "\n") i += 1;
-      out += "\n";
-    } else if (char === "/" && text[i + 1] === "*") {
-      i = text.indexOf("*/", i + 2) + 1;
-    } else {
-      out += char;
-    }
-  }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
-}
+describe.each(MODES)("the sales-report Workflow in cloudflare.config.ts, %s mode", (mode) => {
+  const worker = WORKERS[mode];
 
-const config = readJsonc("wrangler.jsonc") as { name: string; workflows?: Record<string, unknown>[] };
-
-describe("the sales-report Workflow in wrangler.jsonc", () => {
-  it("binds one Workflow, SALES_REPORT, to the class in this Worker", () => {
-    expect(config.workflows).toEqual([{ name: WORKFLOW_NAME, binding: WORKFLOW_BINDING, class_name: WORKFLOW_CLASS }]);
+  it("binds one Workflow, SALES_REPORT, to the class this Worker exports", () => {
+    expect(bindingsOf(worker, "workflow")).toEqual({
+      [WORKFLOW_BINDING]: { type: "workflow", name: workflowName(worker.name), worker: worker.name, exportName: WORKFLOW_CLASS },
+    });
+    expect(worker.exports[WORKFLOW_CLASS]).toEqual({ type: "workflow", name: workflowName(worker.name) });
     expect(WORKFLOW_BINDING).toBe("SALES_REPORT");
     expect(WORKFLOW_CLASS).toBe("SalesReportWorkflow");
   });
 
-  it("names it after the Worker, so a copied step gets its own Workflow (AGENTS.md)", () => {
-    expect(WORKFLOW_NAME.startsWith(`${config.name}-`)).toBe(true);
+  it("names it after the environment's Worker, so no other environment or step shares it (AGENTS.md)", () => {
+    expect(workflowName(worker.name).startsWith(`${worker.name}-`)).toBe(true);
     // The platform's limit on a Workflow's name (research R1).
-    expect(WORKFLOW_NAME.length).toBeLessThanOrEqual(64);
+    expect(workflowName(worker.name).length).toBeLessThanOrEqual(64);
   });
 });
 

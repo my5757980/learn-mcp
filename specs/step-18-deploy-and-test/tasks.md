@@ -28,7 +28,7 @@
 ## Phase 3: US3, CI/CD
 
 - [ ] T010 `scripts/live-sign-in.ts` and `scripts/isolation-live.ts`; run against staging.
-- [ ] T011 `evals/baseline.json` and the gate in `scripts/evals.ts`.
+- [ ] T011 `evals/tool-choice-baseline.json` and the gate in `scripts/evals.ts`.
 - [ ] T012 `.github/workflows/step-18-release.yml`; the learner adds the repository secrets and the
   `production` environment; a run on GitHub.
 

@@ -1,29 +1,29 @@
-// npm run db:tenant:saffron (step-18-dev, local D1) and npm run db:tenant:saffron:live (step-18,
-// remote D1). contracts/db-scripts.md; TENANCY.md.
+// npm run db:tenant:saffron (step-18-dev, the local D1), db:tenant:saffron:staging (step-18-staging,
+// staging's D1) and db:tenant:saffron:production (step-18, production's D1). contracts/db-scripts.md;
+// TENANCY.md.
 //
 // Sets up the dedicated company, Saffron Retail Group (made up, ID saffron-retail), in three parts,
 // and stops at the first failure:
 // 1. D1: the organization saffron-retail, with the given person as its admin. They must have signed
-//    up first, with a made-up address. The work goes through `wrangler d1 execute`.
+//    up first, with a made-up address. The work goes through `cf d1 query` (step 18; it was Wrangler).
 // 2. The shared database: saffron-retail's tenants row, which sends its calls to HYPERDRIVE_SAFFRON.
 // 3. tenant_saffron: the demo sales copied into saffron-retail with step 06's seed, then the demo
 //    company's own rows deleted, so the database holds only Saffron's rows (research R24, FR-019).
 //
 // Each part checks first and skips what is already there, so running it again changes nothing. It
 // prints counts only, never a connection string. Node 26 runs this file directly.
-import { spawn } from "node:child_process";
 import type pg from "pg";
 import { maskSecrets } from "../db/mask.ts";
 import { removeDemoCompany, seedCompany } from "../db/seed.ts";
 import { setCompany } from "../db/tenant.ts";
+import { ENVIRONMENTS, LOCAL } from "../environments.ts";
 import { connectAsOwner } from "./owner-url.ts";
+import { CfError, jsonIn, runCf } from "./run-cf.ts";
 
 /** The dedicated company: its fixed ID (also its slug), its made-up name and its binding. */
 const COMPANY_ID = "saffron-retail";
 const COMPANY_NAME = "Saffron Retail Group";
 const BINDING = "HYPERDRIVE_SAFFRON";
-/** This step's sign-in database. */
-const AUTH_DATABASE = "learn-mcp-step-18-auth";
 
 /**
  * A strict lowercase email pattern, checked before any SQL is built. It allows no quote, space or
@@ -38,8 +38,15 @@ function usage(problem: string): never {
 }
 
 const args = process.argv.slice(2);
-const where = args.includes("--remote") ? "--remote" : args.includes("--local") ? "--local" : undefined;
-if (where === undefined) usage("Say which D1 to use: --local (npm run dev) or --remote (the live server).");
+/** Which environment's sign-in database: the first argument, which the npm scripts pass. */
+const mode = args[0];
+if (mode !== "development" && mode !== "staging" && mode !== "production") {
+  usage("Say which environment: development (npm run dev's local D1), staging or production.");
+}
+const environment = mode === "development" ? LOCAL : ENVIRONMENTS[mode];
+/** This environment's sign-in database, as cf names it: its ID, and --local for the local one. */
+const AUTH_DATABASE = environment.d1.name;
+const location = mode === "development" ? ["--local"] : [];
 const emailAt = args.indexOf("--admin-email");
 const email = emailAt >= 0 ? args[emailAt + 1]?.trim().toLowerCase() : undefined;
 if (email === undefined || email.length > 254 || !EMAIL_PATTERN.test(email)) {
@@ -47,40 +54,30 @@ if (email === undefined || email.length > 254 || !EMAIL_PATTERN.test(email)) {
 }
 
 /**
- * Runs one SQL text on D1 through Wrangler, with Node on Wrangler's own script and no shell, and
- * returns the rows of its last statement. Every value in the SQL is a constant of this file, a
- * checked email, a new UUID or an ISO date, so nothing in it came unchecked from outside.
+ * Runs one SQL text on D1 through cf (`cf d1 query`, a batch when it has several statements) and
+ * returns the rows of its last statement. Every value in the SQL is a constant of this file, a checked
+ * email, a new UUID or an ISO date, so nothing in it came unchecked from outside.
  */
-function d1(sql: string): Promise<Record<string, unknown>[]> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      // --yes, because no one can answer a prompt here: stdin is closed.
-      ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", AUTH_DATABASE, where as string, "--yes", "--json", "--command", sql],
-      { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-    );
-    let output = "";
-    let errors = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (errors += chunk.toString()));
-    child.on("error", reject);
-    child.on("exit", (code) => {
-      if (code !== 0) return reject(new Error(`wrangler d1 execute failed (exit ${code}): ${maskSecrets(errors || output).slice(-800)}`));
-      try {
-        const results = JSON.parse(output) as { results?: Record<string, unknown>[] }[];
-        resolve(results.at(-1)?.results ?? []);
-      } catch {
-        reject(new Error("wrangler d1 execute answered, but its output wasn't the expected JSON."));
-      }
-    });
-  });
+async function d1(sql: string): Promise<Record<string, unknown>[]> {
+  let output: string;
+  try {
+    output = await runCf(["d1", "query", environment.d1.id, "--sql", sql, ...location]);
+  } catch (error) {
+    const detail = error instanceof CfError ? `: ${maskSecrets(error.output).slice(-800)}` : "";
+    throw new Error(`cf d1 query failed${detail}`);
+  }
+  // One result per statement, each with its rows: on its own, or under result.
+  const parsed = jsonIn(output) as { results?: Record<string, unknown>[] }[] | { result?: { results?: Record<string, unknown>[] }[] } | undefined;
+  const statements = Array.isArray(parsed) ? parsed : parsed?.result;
+  if (!Array.isArray(statements)) throw new Error("cf d1 query answered, but its output wasn't the expected JSON.");
+  return statements.at(-1)?.results ?? [];
 }
 
 /** Part 1: the organization and its admin in D1. Returns what it did. */
 async function setUpD1(adminEmail: string): Promise<string> {
   const people = await d1(`SELECT id FROM "user" WHERE lower(email) = '${adminEmail}'`);
   if (people.length !== 1) {
-    throw new Error(`No account has the email ${adminEmail} in ${AUTH_DATABASE} (${where}). Sign up with it first, then run this again.`);
+    throw new Error(`No account has the email ${adminEmail} in ${AUTH_DATABASE} (${mode}). Sign up with it first, then run this again.`);
   }
   const now = new Date().toISOString();
   const rows = await d1(`

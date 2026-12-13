@@ -3,3 +3,12 @@ src/widgets/bundles.generated.ts
 
 # Step 10: made by `npm run build:skills` (scripts/build-skills.ts) on every build.
 src/skills/shared-skills.generated.ts
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
+node_modules/

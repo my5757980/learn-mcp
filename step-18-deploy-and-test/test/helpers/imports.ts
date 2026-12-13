@@ -3,9 +3,9 @@ import { env } from "cloudflare:workers";
 import type pg from "pg";
 import { vi } from "vitest";
 import { type ImportRow, buildBatches } from "../../src/imports/message";
-import { ORDER_IMPORTS_QUEUE } from "../../src/imports/queue-names";
 import { saveImport } from "../../src/imports/store";
 import worker from "../../src/index";
+import { queueNames } from "../../src/shared/resource-names";
 import { type TenantScope, withTenant } from "../../src/tenancy/router";
 import { resolveTier } from "../../src/tenancy/tier";
 
@@ -46,7 +46,7 @@ export interface DeliverOptions {
 /** Delivers the bodies as one batch, as the queue would on the given try. */
 export async function deliver(bodies: unknown[], attempts = 1, options: DeliverOptions = {}) {
   const messages = bodies.map((body) => ({ id: crypto.randomUUID(), timestamp: new Date(), attempts, body }));
-  const batch = createMessageBatch(options.queue ?? ORDER_IMPORTS_QUEUE, messages);
+  const batch = createMessageBatch(options.queue ?? queueNames(env.WORKER_NAME).orderImports, messages);
   // Each message's retry() is watched, so a test can see the wait it asked for: the test queue
   // records which messages were retried, but not their delays. The real retry() still runs.
   const retries = batch.messages.map((message) => vi.spyOn(message, "retry"));

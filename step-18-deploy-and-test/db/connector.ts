@@ -18,10 +18,12 @@ export type OwnerVariable = "DATABASE_OWNER_URL" | "SAFFRON_DATABASE_OWNER_URL";
 
 /** One tenant database, as the connector script sees it. */
 export interface TenantTarget {
-  /** The Worker's binding for it, in wrangler.jsonc. */
+  /** The Worker's binding for it, in cloudflare.config.ts. */
   binding: "HYPERDRIVE" | "HYPERDRIVE_SAFFRON";
-  /** Its Hyperdrive configuration's name. */
-  configName: string;
+  /** Its key in an environment's hyperdrive IDs (environments.ts). */
+  key: "shared" | "saffron";
+  /** Its Hyperdrive configuration's name after the environment's Worker name (step 18). */
+  configSuffix: "" | "-saffron";
   /** The .env line for `npm run dev`. */
   localVariable: string;
   /** Where the script finds its owner's connection string. */
@@ -35,13 +37,15 @@ export interface TenantTarget {
 export const TENANT_TARGETS: readonly TenantTarget[] = [
   {
     binding: "HYPERDRIVE",
-    configName: "learn-mcp-step-18",
+    key: "shared",
+    configSuffix: "",
     localVariable: LOCAL_HYPERDRIVE_VARIABLE,
     ownerVariable: "DATABASE_OWNER_URL",
   },
   {
     binding: "HYPERDRIVE_SAFFRON",
-    configName: "learn-mcp-step-18-saffron",
+    key: "saffron",
+    configSuffix: "-saffron",
     localVariable: LOCAL_SAFFRON_VARIABLE,
     ownerVariable: "SAFFRON_DATABASE_OWNER_URL",
   },
@@ -111,48 +115,40 @@ export function withLocalLines(text: string, ownerUrls: Record<OwnerVariable, st
   return result;
 }
 
-/** The ID of `binding` in wrangler.jsonc's text, or undefined when it has no 32-character ID. */
-export function hyperdriveIdIn(config: string, binding: string): string | undefined {
-  // The closing quote after the name, so HYPERDRIVE never matches HYPERDRIVE_SAFFRON.
-  const pattern = new RegExp(`"binding"\\s*:\\s*"${binding}"\\s*,\\s*"id"\\s*:\\s*"([0-9a-f]{32})"`);
-  return pattern.exec(config)?.[1];
+/** A Hyperdrive configuration's name: the environment's Worker name, then the database's suffix. */
+export function hyperdriveConfigName(workerName: string, target: TenantTarget): string {
+  return `${workerName}${target.configSuffix}`;
 }
 
 /**
- * Wrangler's arguments to create the configuration for one tenant database: its direct host, never
- * -pooler, because Hyperdrive does the pooling itself, its own database, and caching off.
+ * Where one tenant database's Hyperdrive configuration connects: its direct host, never -pooler,
+ * because Hyperdrive does the pooling itself, its own database, and the connector role with the new
+ * password.
  */
-export function hyperdriveCreateArgs(configName: string, ownerUrl: string, password: string): string[] {
+function origin(ownerUrl: string, password: string) {
   const owner = new URL(ownerUrl);
-  return [
-    "hyperdrive",
-    "create",
-    configName,
-    "--origin-host",
-    owner.hostname,
-    "--origin-port",
-    "5432",
-    "--database",
-    decodeURIComponent(owner.pathname.slice(1)),
-    "--origin-user",
-    CONNECTOR_ROLE,
-    passwordArg(password),
-    "--caching-disabled",
-  ];
-}
-
-/** Wrangler's arguments to give an existing configuration the new password, keeping caching off. */
-export function hyperdriveUpdateArgs(id: string, password: string): string[] {
-  return ["hyperdrive", "update", id, passwordArg(password), "--caching-disabled"];
+  return {
+    scheme: "postgres",
+    host: owner.hostname,
+    port: 5432,
+    database: decodeURIComponent(owner.pathname.slice(1)),
+    user: CONNECTOR_ROLE,
+    password,
+  };
 }
 
 /**
- * The password as one argument joined with "=". A base64url password can start with "-", and as a
- * separate argument Wrangler then reads it as short flags and refuses the command (step 12's live
- * setup, 2026-12-09).
+ * The request body for `cf hyperdrive create --body` (docs/cloudflare-cli-with-your-agent.md,
+ * Hyperdrive section): the origin and query caching off, which cf sets only through the raw request.
+ * It holds the password, so it is passed straight to cf and never printed or saved.
  */
-function passwordArg(password: string): string {
-  return `--origin-password=${password}`;
+export function hyperdriveCreateBody(configName: string, ownerUrl: string, password: string): string {
+  return JSON.stringify({ name: configName, origin: origin(ownerUrl, password), caching: { disabled: true } });
+}
+
+/** The request body for `cf hyperdrive edit <id> --body`: the new password, with caching still off. */
+export function hyperdriveEditBody(ownerUrl: string, password: string): string {
+  return JSON.stringify({ origin: origin(ownerUrl, password), caching: { disabled: true } });
 }
 
 /** `text` with every copy of the password replaced by ***, before anything is shown. */

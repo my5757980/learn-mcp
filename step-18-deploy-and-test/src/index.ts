@@ -7,24 +7,24 @@ import { MCP_CORS, type McpServing, guardMcp, withMcpCors } from "./auth/mcp-gua
 import { servePage } from "./auth/page-routes";
 import { type StoreOf, handleDeadEvents, handleEventBatches } from "./events/consumer";
 import { refuseNameMismatch } from "./events/gate";
-import { EVENTS_DLQ, EVENTS_QUEUE, RELAY_CRON } from "./events/queue-names";
+import { RELAY_CRON } from "./events/queue-names";
 import { RELAY_ACTOR, runRelay } from "./events/relay";
 import { handleDeadBatches, handleImportBatches } from "./imports/consumer";
-import { ORDER_IMPORTS_DLQ, ORDER_IMPORTS_QUEUE } from "./imports/queue-names";
 import { recordAudit } from "./security/audit";
 import { allowedOriginHosts, refuseOrigin } from "./security/origin";
 import { refuseMissingScopes } from "./security/scope-gate";
 import { createServer } from "./server";
+import { queueNames } from "./shared/resource-names";
 import { userState } from "./state/user-state-client";
 import { refuseWithoutTasks } from "./tasks/gate";
 import { GENERATE_TOOL } from "./tasks/names";
 import { contextFrom } from "./tenant";
 
-// Step 11: the Durable Object class that wrangler.jsonc binds as USER_STATE. The runtime finds a
+// Step 11: the Durable Object class that cloudflare.config.ts binds as USER_STATE. The runtime finds a
 // class only among the Worker's exports, so it is exported here, beside the default handler.
 export { UserState } from "./state/user-state";
 
-// Step 13: the Workflow class that wrangler.jsonc binds as SALES_REPORT, exported for the same reason.
+// Step 13: the Workflow class that cloudflare.config.ts binds as SALES_REPORT, exported for the same reason.
 export { SalesReportWorkflow } from "./reports/workflow";
 
 // Created once, when the Worker loads, and reused for every request. That is safe because the
@@ -52,8 +52,8 @@ const handler = createMcpHandler((request) => createServer(contextFrom(request.a
 // from a client that didn't declare Tasks gets -32021 here, after the guard's checks and before the
 // MCP handler, with the same CORS headers as the guard's own answers (src/tasks/gate.ts). Every
 // other request goes on to the handler unchanged. It holds no request data, like the handler.
-// The answer logs the tool's own line, because the call never reaches the tool, and `wrangler tail`
-// is where a live check sees what each client declared (research R2).
+// The answer logs the tool's own line, because the call never reaches the tool, and
+// `cf observability tail` is where a live check sees what each client declared (research R2).
 // Step 15: before that, an events request whose Mcp-Name header doesn't repeat its params.name gets
 // HTTP 400 and -32020 (src/events/gate.ts), because the SDK checks the header only for its own methods.
 // Step 16: first of all, a tools/call whose token lacks the tool's scopes gets HTTP 403 insufficient_scope
@@ -188,7 +188,18 @@ function notFound(): Response {
   return new Response("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-export default {
+/**
+ * The Worker's handlers, typed by name rather than inferred. Step 18: cloudflare.config.ts takes this
+ * module's type for its entrypoint, and the generated Env comes from that config, so a type inferred
+ * here would depend on itself. Each handler is required, so the tests can call it directly.
+ */
+interface StockroomWorker {
+  fetch(request: Request<unknown, IncomingRequestCfProperties>, env: Env, ctx: ExecutionContext): Promise<Response>;
+  queue(batch: MessageBatch, env: Env): Promise<void>;
+  scheduled(controller: ScheduledController, env: Env): Promise<void>;
+}
+
+const worker: StockroomWorker = {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (!needsSignIn(path)) return notFound();
@@ -248,19 +259,20 @@ export default {
   // (contracts/order-import-queue.md). Step 15: and its events queue and that queue's dead-letter
   // queue (specs/step-15-events/contracts/event-delivery.md). Each person's subscriptions are in their
   // own object, named from the message's company and each current member, never from the message's
-  // other content.
+  // other content. Step 18: the queues' names start with this environment's Worker name (WORKER_NAME).
   async queue(batch, env) {
-    if (batch.queue === ORDER_IMPORTS_QUEUE) return handleImportBatches(batch, env);
-    if (batch.queue === ORDER_IMPORTS_DLQ) return handleDeadBatches(batch, env);
+    const queues = queueNames(env.WORKER_NAME);
+    if (batch.queue === queues.orderImports) return handleImportBatches(batch, env);
+    if (batch.queue === queues.orderImportsDlq) return handleDeadBatches(batch, env);
     const storeOf: StoreOf = (person) => userState(person, env.USER_STATE);
-    if (batch.queue === EVENTS_QUEUE) return handleEventBatches(batch, env, storeOf, env.EVENTS);
-    if (batch.queue === EVENTS_DLQ) return handleDeadEvents(batch, env, storeOf);
+    if (batch.queue === queues.events) return handleEventBatches(batch, env, storeOf, env.EVENTS);
+    if (batch.queue === queues.eventsDlq) return handleDeadEvents(batch, env, storeOf);
     // No other queue is bound to this Worker. Log it and leave the messages to be retried.
     console.error(JSON.stringify({ org: null, request: null, event: "queue.unknown", queue: batch.queue }));
     batch.retryAll();
   },
 
-  // Step 15: the outbox relay, at minute 7 of every hour (wrangler.jsonc "triggers"). No person is
+  // Step 15: the outbox relay, at minute 7 of every hour (the scheduled trigger in cloudflare.config.ts). No person is
   // behind it: it runs as service:outbox-relay (src/events/relay.ts).
   async scheduled(controller, env) {
     if (controller.cron !== RELAY_CRON) {
@@ -269,4 +281,6 @@ export default {
     }
     await runRelay(env, env.EVENTS);
   },
-} satisfies ExportedHandler<Env>;
+};
+
+export default worker satisfies ExportedHandler<Env>;

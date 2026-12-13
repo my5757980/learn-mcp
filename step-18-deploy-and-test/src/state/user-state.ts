@@ -39,7 +39,7 @@ import { newWebhookId } from "../events/webhook/sign";
 // one object, which handles them one at a time. That makes it the place for small state that must
 // be exact: the person's draft order, and the times of their recent changes for the change limit.
 //
-// It is a SQLite-backed object (wrangler.jsonc, migration v1). It keeps its values in its own
+// It is a SQLite-backed object (cloudflare.config.ts, exports.durableObject with SQLite storage; step 11 created it as migration v1). It keeps its values in its own
 // storage, never in a field of the class: the runtime may evict an idle object from memory at any
 // time, and only what is in storage survives.
 //

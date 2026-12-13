@@ -51,7 +51,7 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
    MCP, checking that each sees only its own company. Credentials come from a git-ignored file
    locally and from CI secrets.
 8. **The eval gate** reuses `scripts/evals.ts` with tokens from the same sign-in helper and compares
-   the choice-only pass rate with `evals/baseline.json` (28 of 30, the step 17 manual pass).
+   the choice-only pass rate with `evals/tool-choice-baseline.json` (28 of 30, the step 17 manual pass).
 9. **Releases.** `package.json`'s version is the release number and the server's `serverInfo`
    version; each production deploy carries `--tag v<version>` and a `--message`, CHANGELOG.md
    records it. Gradual rollout uses `cf workers versions create` and `cf workers deployments create
@@ -62,7 +62,7 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
 ## Files
 
 - New: `cloudflare.config.ts`, `vite.config.ts`, `scripts/set-secrets.ts`, `scripts/live-sign-in.ts`,
-  `scripts/isolation-live.ts`, `evals/baseline.json`, `TEST-PLAN.md`, `RELEASE.md`, `CHANGELOG.md`,
+  `scripts/isolation-live.ts`, `evals/tool-choice-baseline.json`, `TEST-PLAN.md`, `RELEASE.md`, `CHANGELOG.md`,
   `.github/workflows/step-18-release.yml`.
 - Changed: `package.json` (scripts, `cf`, the Vite plugin, no `wrangler`), `vitest.config.ts`,
   `tsconfig.json`, the queue and Workflow names, `scripts/connector-password.ts`,

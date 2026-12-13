@@ -1,6 +1,6 @@
 // npm run build:skills (specs/step-10-skills-over-mcp/research.md R8). Checks every skill folder in
 // src/skills/ as the SDK will serve it, then writes src/skills/shared-skills.generated.ts, which the
-// Worker imports. The skills reach the Worker as text in the same way under `wrangler deploy` and in
+// Worker imports. The skills reach the Worker as text in the same way under `cf deploy` and in
 // the tests. `dev`, `test`, `deploy` and `typecheck` run it first, as they run build:widgets.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

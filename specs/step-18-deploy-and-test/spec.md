@@ -71,7 +71,7 @@ and traces after each release, and it is the list followed for this step's own r
   secret fails its job with a clear message instead of skipping the gate.
 - **FR-006** The live cross-tenant check signs in made-up people of two companies on staging through
   the real OAuth flow and fails if either sees, changes or confirms anything of the other's.
-- **FR-007** The eval gate compares the choice-only pass rate with `evals/baseline.json` and fails
+- **FR-007** The eval gate compares the choice-only pass rate with `evals/tool-choice-baseline.json` and fails
   below it.
 - **FR-008** The practice rollback is recorded with the version IDs and what showed it worked.
 - **FR-009** NOTES.md starts with the live production `/mcp` URL and ends with the learner's

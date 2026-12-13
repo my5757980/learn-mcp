@@ -1,5 +1,5 @@
-// npm run db:seed -- <company id> (the step-18-dev branch) and npm run db:seed:live -- <company id>
-// (the step-18 branch).
+// npm run db:seed -- <company id> (the step-18-dev branch), and npm run db:seed:staging -- <company id>
+// or db:seed:production -- <company id> (the step-18-staging or step-18 branch).
 //
 // Copies the demo company's sales into the company you signed in with (db/seed.ts,
 // contracts/db-scripts.md). quickstart.md shows how to find your company's ID in the sign-in

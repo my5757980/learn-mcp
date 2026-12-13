@@ -6,7 +6,8 @@ import worker from "../../src/index";
 import { decodeCursor } from "../../src/events/cursor";
 import { ORDER_CREATED, THRESHOLD_REACHED } from "../../src/events/names";
 import { messagesFor } from "../../src/events/publish";
-import { EVENTS_DLQ, EVENTS_QUEUE, RETRY_DELAYS_SECONDS } from "../../src/events/queue-names";
+import { RETRY_DELAYS_SECONDS } from "../../src/events/queue-names";
+import { queueNames } from "../../src/shared/resource-names";
 import { transport } from "../../src/events/webhook/transport";
 import { SUBSCRIPTION_KEY_PREFIX, type StoredSubscription, subscriptionKey } from "../../src/state/subscriptions";
 import { userState } from "../../src/state/user-state-client";
@@ -16,6 +17,9 @@ import { ownerClient, saffronOwnerClient } from "../helpers/pg";
 import type { TestPerson } from "../helpers/seed";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "../helpers/tenancy";
 import { type WebhookFake, installWebhookFake, verifyStandardWebhook } from "../helpers/webhook-fake";
+
+/** This environment's events queues (step 18: the names start with WORKER_NAME). */
+const { events: EVENTS_QUEUE, eventsDlq: EVENTS_DLQ } = queueNames(env.WORKER_NAME);
 
 // Step 15: delivery to webhook subscribers, the happy path (specs/step-15-events/tasks.md T028;
 // contracts/event-delivery.md), in both tiers, against the fake network. An order placed through the

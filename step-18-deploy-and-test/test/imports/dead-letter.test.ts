@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildBatches } from "../../src/imports/message";
-import { ORDER_IMPORTS_DLQ } from "../../src/imports/queue-names";
 import { GAVE_UP } from "../../src/imports/rows";
+import { queueNames } from "../../src/shared/resource-names";
 import { markImportFailed } from "../../src/imports/store";
 import { withTenant } from "../../src/tenancy/router";
 import { tenantKey } from "../../src/tenant";
@@ -28,7 +28,7 @@ import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from
 const validRows = (count: number) =>
   Array.from({ length: count }, (_, i) => orderRow(i + 2, "2026-08-20", String((i % 3) + 1), `P-${(i % 3) + 1}`, "1"));
 
-const TO_DEAD_LETTERS = { queue: ORDER_IMPORTS_DLQ };
+const TO_DEAD_LETTERS = { queue: queueNames(env.WORKER_NAME).orderImportsDlq };
 
 describe.each([
   { tier: "a shared company", make: () => newSharedCompany(), connect: () => ownerClient(), binding: "HYPERDRIVE" as const },

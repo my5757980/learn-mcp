@@ -1,8 +1,8 @@
 // The sales-report Workflow's fixed names and limits (specs/step-13-cloudflare-workflows/
 // contracts/sales-report-workflow.md; research R1, R2, R5, R7, R8; step 14: the question for a report
-// over 12 months, specs/step-14-tasks/contracts/report-task-workflow.md). Tests use these names.
+// over 12 months, specs/step-14-tasks/contracts/report-task-workflow.md). Tests use these names. Step 18:
+// the Workflow's own name differs per environment (workflowName in src/shared/resource-names.ts).
 
-export const WORKFLOW_NAME = "learn-mcp-step-18-sales-report";
 export const WORKFLOW_BINDING = "SALES_REPORT";
 export const WORKFLOW_CLASS = "SalesReportWorkflow";
 

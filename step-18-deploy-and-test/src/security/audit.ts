@@ -4,7 +4,7 @@
 // Every tool call, read or write, leaves one row in public.audit_log (db/migrations/0020_audit_log.sql):
 // the company, the person's ID, the tool, the time, how it ended, how long it took and the request ID. Never
 // the arguments, the results, an email or a name, and never a token: a reviewer can read the log without
-// seeing anyone's data. The same fields go to one `tool.audit` log line, so `wrangler tail` shows them live.
+// seeing anyone's data. The same fields go to one `tool.audit` log line, so `cf observability tail` shows them live.
 // Step 17 (specs/step-17-testing-and-observability/spec.md US4, FR-006): a call that didn't succeed also
 // gets an `errorType` in that line: a fixed category, or a thrown error's class name, never its message.
 // The row is written under the company's row-level security, and the connector role may only add rows
