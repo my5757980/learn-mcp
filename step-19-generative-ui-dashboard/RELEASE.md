@@ -14,6 +14,11 @@ computer.
       `environments.ts`), the D1 auth migrations (`npm run db:auth:production`), the Neon branch
       `step-19` from `step-18` and its migrations (`npm run db:migrate:all:production`), the
       embeddings, and the made-up people (`npm run people:production`).
+- [ ] **The four queues**, before the first deploy (Claude runs these). The deploy doesn't create
+      them, and it fails while one is missing:
+      `cf queues create --queue-name learn-mcp-step-19-order-imports`, then the same for
+      `learn-mcp-step-19-order-imports-dlq`, `learn-mcp-step-19-events` and
+      `learn-mcp-step-19-events-dlq` (the names come from `src/shared/resource-names.ts`).
 - [ ] **By the learner, in their own terminal**, because each holds a password or a secret:
       `npm run db:connector:production` (the two Hyperdrive configurations) and
       `npm run secrets:production` (the first deploy, with this environment's own secrets).

@@ -11,7 +11,7 @@
 - [x] T003 Packages, typecheck, build tests and a first batch of tests.
 - [x] T004 Neon `step-19` (from `step-18`) and `step-19-dev` (from `step-19`); `.env` files written
   without printing; migrations.
-- [ ] T005 Account 3: D1 (migrations applied) and KV; IDs into `environments.ts`; the learner runs
+- [x] T005 Account 3: D1 (migrations applied) and KV; IDs into `environments.ts`; the learner runs
   `db:connector:production` and `secrets:production`; first deploy; made-up people; `/mcp` answers;
   `isolation:production` passes.
 
@@ -34,13 +34,13 @@
 
 ## Phase 5: US5, evaluation
 
-- [ ] T012 `evals/dashboard-intents.json` (20 prompts) and `scripts/evals.ts -- --set dashboard`
+- [x] T012 `evals/dashboard-intents.json` (20 prompts) and `scripts/evals.ts -- --set dashboard`
   (dry run without credits); TEST-PLAN.md section 6.
-- [ ] T013 Deploy 1.1.0; run the 20 prompts in claude.ai and ChatGPT; record the results;
+- [x] T013 Deploy 1.1.0; run the 20 prompts in claude.ai and ChatGPT; record the results;
   `claude.png` and `chatgpt.png` with two intents and two widgets each.
 
 ## Phase 6: US6 and wrap-up
 
 - [x] T014 `.github/workflows/step-19-tests.yml`, committed on its own.
-- [ ] T015 NOTES.md (URL first, the retrospective, Reflection last), scans, commit, tag
+- [x] T015 NOTES.md (URL first, the retrospective, Reflection last), scans, commit, tag
   `step-19-done`, push.
