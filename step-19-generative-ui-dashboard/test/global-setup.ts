@@ -38,7 +38,7 @@ if (existsSync(TEST_ENV_FILE)) process.loadEnvFile(TEST_ENV_FILE);
 /** The port of the test server. Set TEST_PG_PORT if 54339 is taken on your computer. */
 const PORT = Number(process.env.TEST_PG_PORT ?? "54339");
 /** The cluster folder, kept between runs so that initdb (about 25 s) runs only once. */
-const CLUSTER = join(tmpdir(), "learn-mcp-step-18-pg");
+const CLUSTER = join(tmpdir(), "learn-mcp-step-19-pg");
 /** The database every run makes fresh. vitest.config.ts points the tests' bindings at it. */
 const DATABASE = "stockroom_test";
 /**

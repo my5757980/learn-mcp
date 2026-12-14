@@ -1,4 +1,4 @@
-// npm run deploy:staging and npm run deploy:production (step 18, RELEASE.md): build and deploy one
+// npm run deploy:production (step 18, RELEASE.md; step 19 has no staging): build and deploy one
 // environment with `cf deploy --mode <mode>`, tagging the Worker version with the release number from
 // package.json (v1.0.0) and a message, so `npm run versions:<mode>` and a rollback can name it.
 //

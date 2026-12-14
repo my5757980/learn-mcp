@@ -16,7 +16,7 @@ const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "c
  * is left out on purpose: it is the same local configuration as test, plus the dev connection strings
  * from .env, which hold a password and must never appear in a test's output.
  */
-export const MODES = ["test", "staging", "production"] as const;
+export const MODES = ["test", "production"] as const;
 export type Mode = (typeof MODES)[number];
 
 /** A binding, trigger or export as the config describes it: its type and its options. */

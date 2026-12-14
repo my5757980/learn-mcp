@@ -1,6 +1,6 @@
 // Step 15: the events queue's consumers (specs/step-15-events/contracts/event-delivery.md "The consumer,
 // per message" and "The dead-letter consumer"; research R8 to R12). The same Worker that serves /mcp
-// consumes learn-mcp-step-18-events and its dead-letter queue, one message at a time. A message carries
+// consumes learn-mcp-step-19-events and its dead-letter queue, one message at a time. A message carries
 // only the tenant envelope and the event's ID: the company's database comes from its tier, the event
 // from the outbox, and the people to send it to from D1 at delivery time, so a person removed since the
 // event was raised gets nothing.

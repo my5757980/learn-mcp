@@ -1,7 +1,7 @@
 // The order-import consumers (specs/step-12-queues/contracts/order-import-queue.md; research R7, R10,
 // R11).
 //
-// The same Worker that serves /mcp consumes learn-mcp-step-18-order-imports and its dead-letter
+// The same Worker that serves /mcp consumes learn-mcp-step-19-order-imports and its dead-letter
 // queue. Each message is handled on its own, one at a time, and acknowledged or retried on its own,
 // so one failing batch never sends the others round again. A message carries only the envelope
 // (company, person, request), the import ID and the rows: the company's database comes from its

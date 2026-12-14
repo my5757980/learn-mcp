@@ -1,4 +1,4 @@
-// npm run version:staging and npm run version:production (step 18, RELEASE.md): which release answers
+// npm run version:production (step 18, RELEASE.md; step 19 has no staging): which release answers
 // an environment's /mcp, and how often. It signs in the made-up manager (scripts/live-sign-in.ts), asks
 // server/discover a number of times (20 by default: npm run version:production -- 50), and counts the
 // version in each answer's serverInfo. During a gradual rollout the counts show the split; after a

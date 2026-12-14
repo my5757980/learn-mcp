@@ -1,10 +1,10 @@
 // npm run evals (specs/step-17-testing-and-observability/spec.md US3, FR-004; plan.md, decision 4).
 //
 // Runs the tool-choice eval set (evals/tool-choice.json) through the Claude API, in two parts:
-// 1. Choice only. The tool definitions come from the staging server's tools/list, as the made-up
+// 1. Choice only. The tool definitions come from the production server's tools/list, as the made-up
 //    manager (an admin) and staff member each get it. Each prompt goes to Claude with them, and the
 //    first call of the expected tool (or else the first call) is scored. Nothing is run.
-// 2. The connector run. A few read-only prompts go to Claude with the staging server attached through
+// 2. The connector run. A few read-only prompts go to Claude with the production server attached through
 //    the Claude API's MCP connector, which really calls the tools Claude picks, as the asker.
 // It writes evals/results.md, with each prompt's chosen tool and whether it passed.
 //
@@ -14,9 +14,9 @@
 //   billed separately from a claude.ai plan. Without one the script stops and says so; the step then
 //   records the manual pass in both clients instead (NOTES.md).
 // - EVALS_MANAGER_TOKEN and EVALS_STAFF_TOKEN (optional): access tokens of a made-up admin and a made-up
-//   member of one company. Step 18: without them, the script signs in staging's made-up manager and
-//   staff member itself (scripts/live-sign-in.ts, from live-accounts.staging.json or LIVE_ACCOUNTS).
-// - EVALS_SERVER_URL (optional): the /mcp URL to test. Step 18: staging by default (environments.ts).
+//   member of one company. Step 19: without them, the script signs in production's made-up manager and
+//   staff member itself (scripts/live-sign-in.ts, from live-accounts.production.json or LIVE_ACCOUNTS).
+// - EVALS_SERVER_URL (optional): the /mcp URL to test. Step 19: production by default, as step 19 has no staging (environments.ts).
 //
 // Step 18, the release gate: `npm run evals -- --gate` also compares part 1's pass rate with
 // evals/tool-choice-baseline.json and exits with 1 when it is lower, so CI never offers a production
@@ -38,8 +38,8 @@ import { type Asker, type CallScore, type EvalPrompt, type ToolCall, scoreCalls,
 import { loadAccounts, signIn } from "./live-sign-in.ts";
 
 const MODEL = "claude-opus-5-5";
-/** Staging, where a release is checked before production (step 18). */
-const DEFAULT_SERVER_URL = `${ENVIRONMENTS.staging.betterAuthUrl}/mcp`;
+/** Production: step 19 has no staging, where step 18 checked a release first. */
+const DEFAULT_SERVER_URL = `${ENVIRONMENTS.production.betterAuthUrl}/mcp`;
 /** How many read-only prompts of each asker the connector run sends. */
 const CONNECTOR_PROMPTS_PER_ASKER = 3;
 /** The most times a connector request that paused is continued. */
@@ -75,9 +75,9 @@ if (!dryRun && !apiKey) {
 }
 const serverUrl = setting("EVALS_SERVER_URL") || DEFAULT_SERVER_URL;
 const tokens: Record<Asker, string | undefined> = { manager: setting("EVALS_MANAGER_TOKEN"), staff: setting("EVALS_STAFF_TOKEN") };
-// Step 18: on staging, the made-up manager and staff member sign in here when no token was given.
+// The made-up manager and staff member sign in here when no token was given (production in step 19).
 if ((!tokens.manager || !tokens.staff) && serverUrl === DEFAULT_SERVER_URL) {
-  const accounts = loadAccounts("staging");
+  const accounts = loadAccounts("production");
   tokens.manager ??= (await signIn(accounts.origin, accounts.people.manager)).accessToken;
   tokens.staff ??= (await signIn(accounts.origin, accounts.people.staff, { chooseOrgId: accounts.companies.a })).accessToken;
 }
@@ -110,7 +110,7 @@ async function listTools(token: string): Promise<McpTool[]> {
       params: {
         _meta: {
           "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-          "io.modelcontextprotocol/clientInfo": { name: "step-18-evals", version: "1.0.0" },
+          "io.modelcontextprotocol/clientInfo": { name: "step-19-evals", version: "1.0.0" },
           "io.modelcontextprotocol/clientCapabilities": {},
         },
       },

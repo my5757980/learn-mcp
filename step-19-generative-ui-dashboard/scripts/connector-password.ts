@@ -1,5 +1,5 @@
-// npm run db:connector (the step-18-dev branch: writes .env), and npm run db:connector:staging or
-// db:connector:production (the step-18-staging or step-18 branch: creates or updates that
+// npm run db:connector (the step-19-dev branch: writes .env), and npm run
+// db:connector:production (the step-19 branch: creates or updates that
 // environment's two Hyperdrive configurations through cf). contracts/db-scripts.md.
 //
 // Gives stockroom_app (migration 0007) a login with a new random password, then hands that
@@ -8,7 +8,7 @@
 // belongs to the Neon branch, so one password serves the shared database and tenant_saffron. Neither
 // the password nor a connection string is ever printed.
 //
-// Step 18: a Hyperdrive request holds the password, so the learner runs the staging and production
+// Step 18: a Hyperdrive request holds the password, so the learner runs the production
 // forms in their own terminal (docs/cloudflare-cli-with-your-agent.md, Hyperdrive section), and Claude
 // never sees it. The script prints only each configuration's ID, which Claude copies into
 // environments.ts. Query caching stays off, which cf sets only through the raw request (--body).
@@ -39,7 +39,7 @@ import { CfError, jsonIn, runCf } from "./run-cf.ts";
 
 const mode = process.argv[2];
 if (mode !== "--local-env" && mode !== "--hyperdrive") {
-  console.error("Say where the password goes: --local-env (.env) or --hyperdrive <staging|production> (that environment's Hyperdrive configurations).");
+  console.error("Say where the password goes: --local-env (.env) or --hyperdrive production (that environment's Hyperdrive configurations).");
   process.exit(1);
 }
 /** The environment whose Hyperdrive configurations change, for --hyperdrive; checked before anything changes. */

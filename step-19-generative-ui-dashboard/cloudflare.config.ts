@@ -1,9 +1,10 @@
 // Step 18: one Worker, three environments (specs/step-18-deploy-and-test/plan.md, decisions 2 to 4).
+// Step 19 deploys production only (environments.ts), so its modes are development, test and production.
 // `cf migrate` converted step 17's wrangler.jsonc into this file; the bindings, triggers and exports
 // below are its output, now built from environments.ts for each mode instead of written once.
 //
 // The mode comes from `--mode`: `cf dev` uses development, Vitest uses test, and the deploy scripts
-// pass staging or production (package.json). Each case returns one complete configuration, because
+// pass production (package.json). Each case returns one complete configuration, because
 // cloudflare.config.ts doesn't merge environments, and any other mode throws, so a typo can't deploy
 // somewhere unexpected. Secrets are declared with bindings.secret() and set outside this file: from
 // .dev.vars locally, and with `cf workers secrets update` from the learner's own terminal when
@@ -25,11 +26,11 @@ import { queueNames, workflowName } from "./src/shared/resource-names.ts";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 /** The day this step was created, in UTC (AGENTS.md). */
-const COMPATIBILITY_DATE = "2026-12-13";
+const COMPATIBILITY_DATE = "2026-12-14";
 
 /**
  * A Hyperdrive binding's local connection string. `cf dev` reads it from .env (`npm run db:connector`,
- * the step-18-dev branch). Vitest sets it itself, to the throwaway test server (vitest.config.ts), and
+ * the step-19-dev branch). Vitest sets it itself, to the throwaway test server (vitest.config.ts), and
  * never reads .env, so no test can reach Neon.
  */
 function localConnectionString(variable: string, mode: LocalMode): string | undefined {
@@ -117,11 +118,9 @@ export default defineConfig(({ mode }) => {
     // they deploy nothing, so they get the local configuration.
     case undefined:
       return { worker: worker(LOCAL) };
-    case "staging":
-      return { worker: worker(ENVIRONMENTS.staging) };
     case "production":
       return { worker: worker(ENVIRONMENTS.production) };
     default:
-      throw new Error(`Unknown mode "${mode}": use development, test, staging or production.`);
+      throw new Error(`Unknown mode "${mode}": use development, test or production.`);
   }
 });

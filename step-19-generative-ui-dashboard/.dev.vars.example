@@ -12,9 +12,9 @@ CONFIRM_STATE_KEY=change-me
 #
 # Step 18: BETTER_AUTH_URL isn't here any more. cloudflare.config.ts sets it in every mode, from
 # environments.ts (http://localhost:8787 for npm run dev), and cf dev takes only the secrets above from
-# this file. The deployed secrets are set per environment by npm run secrets:staging or
+# this file. The deployed secrets are set by npm run secrets:production or
 # secrets:production (scripts/set-secrets.ts), never from this file.
 #
 # There is no database line here. The Worker reaches Neon only through the HYPERDRIVE and
-# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-18-dev branch from .env
+# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-19-dev branch from .env
 # (see .env.example).

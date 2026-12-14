@@ -1,6 +1,6 @@
 // Step 18: the names of the Cloudflare resources each environment owns (specs/step-18-deploy-and-test/
-// plan.md, decision 3). Every name starts with the environment's Worker name (learn-mcp-step-18 for
-// production, learn-mcp-step-18-staging for staging), so no queue or Workflow is shared between
+// plan.md, decision 3). Every name starts with the environment's Worker name (learn-mcp-step-19 for
+// production, learn-mcp-step-19-dev for dev), so no queue or Workflow is shared between
 // environments or with earlier steps. A queue has one consumer, so a shared name would let one
 // environment take another's messages.
 //

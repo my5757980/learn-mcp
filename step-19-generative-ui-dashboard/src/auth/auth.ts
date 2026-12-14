@@ -27,7 +27,7 @@ import { SALES_SCOPE, TOOL_SCOPE_SET } from "../security/scopes";
 export interface AuthEnv {
   /** D1, used for auth data only: people, companies, memberships, apps, consents, signing keys. */
   DB: D1Database;
-  /** The server's public origin, such as https://learn-mcp-step-18.<subdomain>.workers.dev. */
+  /** The server's public origin, such as https://learn-mcp-step-19.<subdomain>.workers.dev. */
   BETTER_AUTH_URL: string;
   /** Signs sessions and encrypts the token-signing keys. At least 32 random characters. */
   BETTER_AUTH_SECRET: string;

@@ -1,4 +1,4 @@
-// npm run people:staging and npm run people:production (step 18, specs/step-18-deploy-and-test/
+// npm run people:production (step 18; step 19 has no staging, specs/step-18-deploy-and-test/
 // plan.md, decision 7): made-up people on a deployed environment, for the live isolation check
 // (scripts/isolation-live.ts) and the eval gate (scripts/evals.ts).
 //
@@ -302,7 +302,7 @@ export function mcpClient(origin: string, token: string) {
     if (typeof name === "string") headers["Mcp-Name"] = name;
     const _meta = {
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-      "io.modelcontextprotocol/clientInfo": { name: "step-18-live-check", version: "1.0.0" },
+      "io.modelcontextprotocol/clientInfo": { name: "step-19-live-check", version: "1.0.0" },
       "io.modelcontextprotocol/clientCapabilities": {},
     };
     const response = await fetch(`${origin}/mcp`, {
@@ -392,12 +392,12 @@ async function setup(mode: DeployedMode): Promise<void> {
   console.log(`Seed both companies next: npm run db:seed:${mode} -- ${manager.orgId}, then the same with ${other.orgId}.`);
 }
 
-// Run directly (`node scripts/live-sign-in.ts <staging|production> setup`), not when imported.
+// Run directly (`node scripts/live-sign-in.ts production setup`), not when imported.
 if (process.argv[1] !== undefined && import.meta.filename === resolve(process.argv[1])) {
   const mode = process.argv[2];
   const environment = deployedEnvironment(mode);
   if (process.argv[3] !== "setup") {
-    console.error("Usage: node scripts/live-sign-in.ts <staging|production> setup");
+    console.error("Usage: node scripts/live-sign-in.ts production setup");
     process.exit(1);
   }
   try {

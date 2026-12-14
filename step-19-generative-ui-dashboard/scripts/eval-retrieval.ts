@@ -1,4 +1,4 @@
-// npm run eval:retrieval [-- --embedder test] [--threshold <0 to 1>] [--codes] (the step-18-dev branch).
+// npm run eval:retrieval [-- --embedder test] [--threshold <0 to 1>] [--codes] (the step-19-dev branch).
 //
 // Runs the retrieval question set (evals/retrieval.json) the way search_sales_policy does
 // (contracts/scripts-and-ci.md, research R13): as stockroom_app, through the local connection strings

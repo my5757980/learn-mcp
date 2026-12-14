@@ -1,10 +1,10 @@
-// npm run secrets:staging and npm run secrets:production (step 18, specs/step-18-deploy-and-test/
+// npm run secrets:production (step 18; step 19 has no staging, specs/step-18-deploy-and-test/
 // spec.md US2): an environment's first deploy, carrying its two secrets. cloudflare.config.ts declares
 // BETTER_AUTH_SECRET and CONFIRM_STATE_KEY with bindings.secret(), so cf refuses to deploy a Worker
 // that lacks them, and the first deploy must bring them (`cf deploy --secrets-file`).
 //
-// Each value is 32 new random bytes, made here and different in every environment, so staging and
-// production never share a key. They go into a file in a new private temporary folder, which cf
+// Each value is 32 new random bytes, made here and different in every environment and step, so no two
+// share a key. They go into a file in a new private temporary folder, which cf
 // reads, and the folder is deleted when the deploy ends, whether it worked or not. Neither value is
 // ever printed: cf's output is masked before it is shown. The learner runs this in their own
 // terminal (docs/cloudflare-cli-with-your-agent.md), so no secret passes through a chat.

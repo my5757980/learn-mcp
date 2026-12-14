@@ -1,5 +1,5 @@
-// npm run db:tenant:saffron (step-18-dev, the local D1), db:tenant:saffron:staging (step-18-staging,
-// staging's D1) and db:tenant:saffron:production (step-18, production's D1). contracts/db-scripts.md;
+// npm run db:tenant:saffron (step-19-dev, the local D1) and db:tenant:saffron:production (step-19,
+// production's D1). contracts/db-scripts.md;
 // TENANCY.md.
 //
 // Sets up the dedicated company, Saffron Retail Group (made up, ID saffron-retail), in three parts,
@@ -40,8 +40,8 @@ function usage(problem: string): never {
 const args = process.argv.slice(2);
 /** Which environment's sign-in database: the first argument, which the npm scripts pass. */
 const mode = args[0];
-if (mode !== "development" && mode !== "staging" && mode !== "production") {
-  usage("Say which environment: development (npm run dev's local D1), staging or production.");
+if (mode !== "development" && mode !== "production") {
+  usage("Say which environment: development (npm run dev's local D1) or production.");
 }
 const environment = mode === "development" ? LOCAL : ENVIRONMENTS[mode];
 /** This environment's sign-in database, as cf names it: its ID, and --local for the local one. */

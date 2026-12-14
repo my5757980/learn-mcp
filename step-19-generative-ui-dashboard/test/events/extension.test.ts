@@ -31,7 +31,7 @@ describe("the Events extension", () => {
   /** A result without the _meta the SDK adds to every 2026-07-28 result: the server's name and version. */
   const withoutMeta = (result: Record<string, unknown> | undefined) => {
     const { _meta, ...rest } = result ?? {};
-    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-18", version: "1.0.0" } });
+    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-19", version: "1.0.0" } });
     return rest;
   };
 
