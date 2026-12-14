@@ -272,3 +272,77 @@ label {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Step 19: the widget library's dashboard pieces (widgets/lib/). A panel frames one part under its
+   heading; KPI cards and report facts are description lists that wrap to the width. A change says up
+   or down in words and with an arrow, so its colour is never the only sign. A forecast bar is hollow,
+   and its label says "forecast". */
+.dashboard-head {
+  display: grid;
+  gap: 2px;
+}
+.panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+}
+.kpis,
+.facts {
+  display: grid;
+  margin: 0;
+  min-width: 0;
+}
+.kpis {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.facts {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 12px;
+}
+.kpi {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--s-bg-alt);
+  border-radius: var(--s-radius);
+}
+.kpis dt,
+.facts dt {
+  color: var(--s-muted);
+}
+.kpis dd,
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.kpi-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-up {
+  color: var(--s-success);
+}
+.kpi-down {
+  color: var(--s-danger);
+}
+.kpi-flat {
+  color: var(--s-muted);
+}
+.report {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+progress {
+  width: 100%;
+}
+.chart .bar-forecast {
+  fill: none;
+  stroke: var(--s-bar);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}

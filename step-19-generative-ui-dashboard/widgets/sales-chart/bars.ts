@@ -1,4 +1,9 @@
+import { cents, shares, shortLabel } from "../lib/data";
 import { counted, money } from "../shared/format";
+
+// Step 19: shortLabel and the bar lengths moved to the widget library (widgets/lib/data.ts), which
+// every chart shares; shortLabel is re-exported here, so its importers didn't change.
+export { shortLabel };
 
 // The sales chart's bars (FR-011; contracts/screens-and-ci.md, "Sales chart"). Pure functions, so
 // test/widgets/bars.test.ts checks them in Node. Amounts arrive as text with two decimals, so bar
@@ -56,17 +61,6 @@ export interface Bar {
   share: number;
 }
 
-/** The longest label the chart draws; the table and the tooltip keep the full one. */
-const LABEL_LENGTH = 24;
-
-/** An amount such as "13800.00" in whole cents. Anything else counts as nothing, so it gets no bar. */
-function cents(amount: string): bigint {
-  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
-  if (match === null) return 0n;
-  const value = BigInt(match[2]) * 100n + BigInt((match[3] ?? "").padEnd(2, "0"));
-  return match[1] === "-" ? -value : value;
-}
-
 /** A group's name: the month, the product and its code, or the customer's number, name and city. */
 function groupLabel(group: SalesGroup): string {
   if ("month" in group) return group.month;
@@ -84,11 +78,6 @@ function groupKey(group: SalesGroup): string {
   return `customer:${group.customer_id}`;
 }
 
-/** A label short enough for the chart, ending in "…" when it was cut. */
-export function shortLabel(label: string): string {
-  return label.length <= LABEL_LENGTH ? label : `${label.slice(0, LABEL_LENGTH - 1).trimEnd()}…`;
-}
-
 /**
  * The bars, in the chart's order: months in calendar order, products and customers biggest first
  * (a stable sort, so a tie keeps the server's order). Each bar's length is its share of the
@@ -98,15 +87,15 @@ export function toBars(view: SalesSummaryView): Bar[] {
   const rows = view.groups.map((group) => ({ group, amount: cents(group.revenue), label: groupLabel(group) }));
   if (view.group_by === "month") rows.sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
   else rows.sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
-  const biggest = rows.reduce((most, row) => (row.amount > most ? row.amount : most), 0n);
-  return rows.map(({ group, amount, label }) => ({
+  const lengths = shares(rows.map(({ group }) => group.revenue));
+  return rows.map(({ group, label }, index) => ({
     key: groupKey(group),
     label,
     short: shortLabel(label),
     revenue: group.revenue,
     orders: group.orders,
     units: group.units,
-    share: biggest > 0n && amount > 0n ? Number((amount * 10_000n) / biggest) / 10_000 : 0,
+    share: lengths[index],
   }));
 }
 

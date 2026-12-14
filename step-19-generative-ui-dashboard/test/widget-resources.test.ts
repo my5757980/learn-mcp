@@ -11,7 +11,7 @@ import { COMPANY_NAMES, DEDICATED_ORG, SHARED_ORG, tokenFor } from "./helpers/te
 // a screen can't carry one company's data to another: its data comes only from tool calls, which
 // check the caller's company each time (research R6). Step 14 adds a fourth, the TaskStatus screen.
 
-const NAMES = ["order-form", "orders-table", "sales-chart", "task-status"] as const;
+const NAMES = ["dashboard", "order-form", "orders-table", "sales-chart", "task-status"] as const;
 
 /** The names and places that belong to one fixture company only, without the amounts. */
 const COMPANY_WORDS = [
@@ -90,6 +90,7 @@ describe("a client that shows no screens (FR-015, research R8)", () => {
     ["list_orders", {}],
     ["get_sales_summary", { group_by: "product" }],
     ["open_order_form", {}],
+    ["show_sales_dashboard", { parts: ["kpis", "top_products"], from_month: "2026-01", to_month: "2026-03" }],
   ] as const)("gets the same text and structured result from %s as a client that shows screens", async (name, args) => {
     const withScreens = await connectClient("modern", {
       token: sharedToken,

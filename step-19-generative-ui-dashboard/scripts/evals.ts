@@ -26,15 +26,22 @@
 // `npm run evals -- --dry-run` does everything except calling Claude: it fetches both tool lists and
 // checks that every prompt's tool is in its asker's list, so the server side can be checked for free.
 //
+// Step 19: `npm run evals -- --set dashboard` runs the dashboard set (evals/dashboard-intents.json)
+// the same way, scored by evals/dashboard-score.ts (the parts each screen needs, and a period by the
+// months it means), and writes evals/dashboard-results.md with the parts the model chose. Its system
+// prompt says today's date, as claude.ai and ChatGPT do, so "last quarter" means the same months to
+// the model and to the scorer. The gate is for the tool-choice set only.
+//
 // The model is Claude Opus 5.5 at medium effort, with the API's default fallback if a request is
-// declined. Tools are cached for each asker's prompts, so the 15 prompts after the first read them
-// from the cache.
+// declined. Tools are cached for each asker's prompts, so the prompts after the first read them from
+// the cache.
 import Anthropic from "@anthropic-ai/sdk";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { ENVIRONMENTS } from "../environments.ts";
-import { type Asker, type CallScore, type EvalPrompt, type ToolCall, scoreCalls, summarize } from "../evals/tool-choice-score.ts";
+import { type DashboardPrompt, scoreDashboardCalls } from "../evals/dashboard-score.ts";
+import { type Asker, type CallScore, type ToolCall, scoreCalls, summarize } from "../evals/tool-choice-score.ts";
 import { loadAccounts, signIn } from "./live-sign-in.ts";
 
 const MODEL = "claude-opus-5-5";
@@ -46,11 +53,29 @@ const CONNECTOR_PROMPTS_PER_ASKER = 3;
 const MAX_CONTINUATIONS = 3;
 /** The step's folder, wherever the script is started from. */
 const STEP = join(import.meta.dirname, "..");
-const RESULTS_FILE = join(STEP, "evals", "results.md");
+/** The eval sets: step 17's tool choice, the default, and step 19's dashboard intents. */
+const SETS = {
+  "tool-choice": { file: "tool-choice.json", results: "results.md", title: "Tool-choice eval results" },
+  dashboard: { file: "dashboard-intents.json", results: "dashboard-results.md", title: "Dashboard eval results" },
+} as const;
+const setName = process.argv.includes("--set") ? process.argv[process.argv.indexOf("--set") + 1] : "tool-choice";
+if (setName !== "tool-choice" && setName !== "dashboard") stop("Say which set to run: --set tool-choice (the default) or --set dashboard.");
+const set = SETS[setName];
+const dashboardRun = setName === "dashboard";
+const RESULTS_FILE = join(STEP, "evals", set.results);
+/** The run's date, so a preset such as last_quarter means the same months to the model and the scorer. */
+const RUN_DATE = new Date();
 
-const prompts = (JSON.parse(readFileSync(join(STEP, "evals", "tool-choice.json"), "utf8")) as { prompts: EvalPrompt[] }).prompts;
+// A tool-choice prompt is a dashboard prompt without parts, and it is scored as in step 17.
+const prompts = (JSON.parse(readFileSync(join(STEP, "evals", set.file), "utf8")) as { prompts: DashboardPrompt[] }).prompts;
 const dryRun = process.argv.includes("--dry-run");
 const gate = process.argv.includes("--gate");
+if (gate && dashboardRun) stop("The gate compares the tool-choice set with its baseline. Run it without --set dashboard.");
+
+/** Scores one prompt's calls by its set's rules. */
+function score(prompt: DashboardPrompt, calls: readonly ToolCall[]): CallScore {
+  return dashboardRun ? scoreDashboardCalls(prompt, calls, RUN_DATE) : scoreCalls(prompt, calls);
+}
 
 /** Stops with a plain message, without printing anything secret. */
 function stop(message: string): never {
@@ -141,7 +166,10 @@ function asClaudeTools(tools: McpTool[]): Anthropic.Beta.BetaTool[] {
 function systemFor(asker: Asker): string {
   return (
     `You are the sales assistant of a company that uses Stockroom, an AI-native back-office app. You are ` +
-    `helping the company's ${asker === "manager" ? "sales manager, an admin" : "sales staff member"}. Use a tool whenever one fits the request.`
+    `helping the company's ${asker === "manager" ? "sales manager, an admin" : "sales staff member"}. Use a tool whenever one fits the request.` +
+    // Step 19: the dashboard set says the date, as claude.ai and ChatGPT do. The tool-choice set's prompt is
+    // left as it was, so its runs still compare with the baseline.
+    (dashboardRun ? ` Today is ${RUN_DATE.toISOString().slice(0, 10)}.` : "")
   );
 }
 
@@ -150,6 +178,14 @@ interface Row extends CallScore {
   asker: Asker;
   expected: string;
   note: string;
+  /** Step 19: the parts the scored call chose, in its order, when it is the dashboard. */
+  parts?: string;
+}
+
+/** The parts of the scored call, when it is the dashboard. */
+function partsOf(chosen: string | null, calls: readonly ToolCall[]): string | undefined {
+  const parts = (calls.find((call) => call.name === chosen)?.input as { parts?: unknown } | undefined)?.parts;
+  return chosen === "show_sales_dashboard" && Array.isArray(parts) ? parts.join(", ") : undefined;
 }
 
 const usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
@@ -178,7 +214,8 @@ async function choiceOnly(client: Anthropic, toolsByAsker: Record<Asker, Anthrop
     addUsage(message);
     const calls: ToolCall[] = message.content.flatMap((block) => (block.type === "tool_use" ? [{ name: block.name, input: block.input }] : []));
     const note = message.stop_reason === "refusal" ? "declined" : calls.length === 0 ? "answered without a tool" : "";
-    rows.push({ id: prompt.id, asker: prompt.asker, expected: prompt.tool, note, ...scoreCalls(prompt, calls) });
+    const scored = score(prompt, calls);
+    rows.push({ id: prompt.id, asker: prompt.asker, expected: prompt.tool, note, ...scored, parts: partsOf(scored.chosen, calls) });
     console.log(`${prompt.id}: ${rows.at(-1)?.pass ? "pass" : "FAIL"} (${rows.at(-1)?.chosen ?? "no tool"})`);
   }
   return rows;
@@ -221,20 +258,24 @@ async function connectorRun(client: Anthropic): Promise<Row[]> {
       if (message.stop_reason !== "pause_turn") break;
       messages.push({ role: "assistant", content: message.content });
     }
-    const score = scoreCalls(prompt, calls);
-    const note = [stopReason === "refusal" ? "declined" : "", score.chosen && failedCalls.has(score.chosen) ? "the call failed" : ""].filter(Boolean).join("; ");
-    rows.push({ id: prompt.id, asker: prompt.asker, expected: prompt.tool, note, ...score, pass: score.pass && note === "" });
-    console.log(`${prompt.id} (connector): ${rows.at(-1)?.pass ? "pass" : "FAIL"} (${score.chosen ?? "no tool"})`);
+    const scored = score(prompt, calls);
+    const note = [stopReason === "refusal" ? "declined" : "", scored.chosen && failedCalls.has(scored.chosen) ? "the call failed" : ""].filter(Boolean).join("; ");
+    rows.push({ id: prompt.id, asker: prompt.asker, expected: prompt.tool, note, ...scored, parts: partsOf(scored.chosen, calls), pass: scored.pass && note === "" });
+    console.log(`${prompt.id} (connector): ${rows.at(-1)?.pass ? "pass" : "FAIL"} (${scored.chosen ?? "no tool"})`);
   }
   return rows;
 }
 
 function table(rows: Row[]): string {
-  const lines = ["| ID | Asker | Expected | Chosen | Arguments | Result |", "| --- | --- | --- | --- | --- | --- |"];
+  // Step 19: the dashboard set also shows the parts the model chose, since it designs the screen.
+  const lines = dashboardRun
+    ? ["| ID | Asker | Expected | Chosen | Parts chosen | Arguments | Result |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    : ["| ID | Asker | Expected | Chosen | Arguments | Result |", "| --- | --- | --- | --- | --- | --- |"];
   for (const row of rows) {
     const args = row.toolMatches ? (row.wrong.length === 0 ? "as expected" : `wrong: ${row.wrong.join(", ")}`) : "—";
     const result = (row.pass ? "pass" : "FAIL") + (row.note ? ` (${row.note})` : "");
-    lines.push(`| ${row.id} | ${row.asker} | \`${row.expected}\` | ${row.chosen ? `\`${row.chosen}\`` : "no tool"} | ${args} | ${result} |`);
+    const parts = dashboardRun ? ` ${row.parts ?? "—"} |` : "";
+    lines.push(`| ${row.id} | ${row.asker} | \`${row.expected}\` | ${row.chosen ? `\`${row.chosen}\`` : "no tool"} |${parts} ${args} | ${result} |`);
   }
   return lines.join("\n");
 }
@@ -246,7 +287,13 @@ function counts(rows: Row[]): string {
 
 const toolLists = { manager: await listTools(tokens.manager ?? ""), staff: await listTools(tokens.staff ?? "") };
 for (const prompt of prompts) {
-  if (!toolLists[prompt.asker].some((tool) => tool.name === prompt.tool)) stop(`${prompt.id}: ${prompt.tool} isn't in the ${prompt.asker}'s tools/list.`);
+  const listed = toolLists[prompt.asker].find((tool) => tool.name === prompt.tool);
+  if (!listed) stop(`${prompt.id}: ${prompt.tool} isn't in the ${prompt.asker}'s tools/list.`);
+  // Step 19: and every part a dashboard prompt needs is one the tool lists.
+  const listedParts = (listed.inputSchema["properties"] as { parts?: { items?: { enum?: unknown[] } } } | undefined)?.parts?.items?.enum ?? [];
+  for (const part of prompt.parts ?? []) {
+    if (!listedParts.includes(part)) stop(`${prompt.id}: the part ${part} isn't in ${prompt.tool}'s list of parts.`);
+  }
 }
 console.log(`tools/list: ${toolLists.manager.length} tools for the manager, ${toolLists.staff.length} for staff; all ${prompts.length} prompts' tools are listed.`);
 if (dryRun) {
@@ -260,9 +307,9 @@ const part2 = await connectorRun(client);
 writeFileSync(
   RESULTS_FILE,
   [
-    "# Tool-choice eval results",
+    `# ${set.title}`,
     "",
-    `Run on ${new Date().toISOString().slice(0, 10)} with ${MODEL} (medium effort) against ${serverUrl}, by \`npm run evals\`.`,
+    `Run on ${RUN_DATE.toISOString().slice(0, 10)} with ${MODEL} (medium effort) against ${serverUrl}, by \`npm run evals${dashboardRun ? " -- --set dashboard" : ""}\`.`,
     "",
     "## Part 1: choice only",
     "",
@@ -280,7 +327,7 @@ writeFileSync(
     "",
   ].join("\n"),
 );
-console.log(`Part 1: ${counts(part1)}\nPart 2: ${counts(part2)}\nWritten to evals/results.md.`);
+console.log(`Part 1: ${counts(part1)}\nPart 2: ${counts(part2)}\nWritten to evals/${set.results}.`);
 
 // Step 18, the release gate: part 1's pass rate against the baseline, compared without rounding.
 if (gate) {

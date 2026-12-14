@@ -56,4 +56,6 @@ export const VALID_ARGUMENTS: Record<string, Record<string, unknown>> = {
   generate_sales_report: { start_month: "2026-01", end_month: "2026-06" },
   // Step 15: it only reads the company's events of the last 30 days, so any test may call it.
   list_recent_events: { limit: 5 },
+  // Step 19: it only reads, so any test may call it.
+  show_sales_dashboard: { parts: ["kpis"] },
 };

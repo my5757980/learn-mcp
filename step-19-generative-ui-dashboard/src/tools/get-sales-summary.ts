@@ -101,13 +101,16 @@ export function registerGetSalesSummary(server: McpServer, ctx: TenantContext): 
       title: TITLE,
       // It starts with what appears and when it fits, so the model can pick the chart (research R7).
       // Step 17: in the manual eval (M03), claude.ai answered "which customers keep coming back?" with this
-      // chart and six order lists; the pointer to answer_business_question tells the two apart.
+      // chart and six order lists; the pointer to answer_business_question tells the two apart. Step 19:
+      // the pointer to show_sales_dashboard tells one view from several (DASHBOARD.md).
       description:
         "Shows a bar chart of this company's sales (revenue, orders and units) by month, by product or by customer, " +
         "with the same numbers in a table, and lets the person switch the grouping. Use it when someone asks how " +
         "sales went: sales by month or a trend, the best-selling products or the biggest customers. To look " +
         "through individual orders, use list_orders instead; for a fixed question that totals can't answer, such " +
-        "as which customers keep ordering again, use answer_business_question. It covers an optional range of " +
+        "as which customers keep ordering again, use answer_business_question. For several views on one screen " +
+        "(key figures beside a chart and the top products, say), a comparison with the months before or a " +
+        "forecast, use show_sales_dashboard. It covers an optional range of " +
         "months (`from_month` and `to_month`, `YYYY-MM`, both included). Months come in calendar order from the " +
         "start of the range; products and customers come biggest first. You get at most `limit` groups (1 to 50, " +
         "default 12), the overall total for the whole range, and how many groups were left out. For the latest " +

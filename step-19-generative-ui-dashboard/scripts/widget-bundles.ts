@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 export const BUDGET_BYTES = 500 * 1024;
 
 /** The screens: each is a folder of widgets/ with an index.html. Step 14 adds the TaskStatus screen. */
-export const SCREEN_NAMES = ["orders-table", "sales-chart", "order-form", "task-status"] as const;
+export const SCREEN_NAMES = ["orders-table", "sales-chart", "order-form", "task-status", "dashboard"] as const;
 export type ScreenName = (typeof SCREEN_NAMES)[number];
 
 /** Stops the build when a screen is over the budget, naming it and its size. */

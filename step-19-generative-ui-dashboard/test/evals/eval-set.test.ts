@@ -1,5 +1,6 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import dashboardSet from "../../evals/dashboard-intents.json";
 import evalSet from "../../evals/tool-choice.json";
 import type { EvalPrompt } from "../../evals/tool-choice-score";
 import { connectClient } from "../helpers/mcp-client";
@@ -47,9 +48,12 @@ describe("the eval set", () => {
     for (const prompt of prompts) expect(prompt.prompt.trim().length, prompt.id).toBeGreaterThan(10);
   });
 
-  it("names only tools the server lists, and reaches every one of them", () => {
+  it("names only tools the server lists, and with the dashboard set reaches every one of them", () => {
     for (const prompt of prompts) expect(tools.has(prompt.tool), `${prompt.id}: ${prompt.tool}`).toBe(true);
-    expect([...tools.keys()].filter((name) => !prompts.some((prompt) => prompt.tool === name))).toEqual([]);
+    // Step 19: show_sales_dashboard is reached by its own set (evals/dashboard-intents.json), so this set
+    // stays step 17's, and the release gate still compares it with the same baseline.
+    const reached = new Set([...prompts, ...dashboardSet.prompts].map((prompt) => prompt.tool));
+    expect([...tools.keys()].filter((name) => !reached.has(name))).toEqual([]);
   });
 
   it("gives each expected argument a name, type, choice and pattern the tool's schema accepts", () => {

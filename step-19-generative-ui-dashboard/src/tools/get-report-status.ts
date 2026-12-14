@@ -131,8 +131,11 @@ export function registerGetReportStatus(server: McpServer, ctx: TenantContext): 
   );
 }
 
-/** The states of a run still on its way, whose instance is asked how it is going (step 14 adds the question). */
-const ON_ITS_WAY: ReadonlySet<RunRecord["state"]> = new Set(["building", "awaiting_confirmation", "approved"]);
+/**
+ * The states of a run still on its way, whose instance is asked how it is going (step 14 adds the question).
+ * Step 19: show_sales_dashboard asks the same for its latest_report part.
+ */
+export const ON_ITS_WAY: ReadonlySet<RunRecord["state"]> = new Set(["building", "awaiting_confirmation", "approved"]);
 
 /** A time as the structured content gives it. */
 const iso = (time: Date | null) => (time === null ? null : time.toISOString());
@@ -198,7 +201,7 @@ export async function reportStatus(
 }
 
 /** Null if the instance is fine; otherwise why the run is shown as failed (research R10). */
-async function stoppedInstance(instances: ReportInstances, orgId: string, runId: string): Promise<string | null> {
+export async function stoppedInstance(instances: ReportInstances, orgId: string, runId: string): Promise<string | null> {
   try {
     // Step 17: a workflow.status span (src/observability/spans.ts).
     const status = await inSpan("workflow.status", { workflow: "sales-report", "tenant.org": orgId }, async () =>

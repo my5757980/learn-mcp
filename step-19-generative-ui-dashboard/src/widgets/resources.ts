@@ -3,7 +3,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { SCREENS } from "./bundles.generated";
 
 // The screens (FR-004, FR-020; research R3, contracts/mcp-tools.md "UI resources"); step 14 adds the
-// TaskStatus screen (specs/step-14-tasks/contracts/report-tools.md). Each is
+// TaskStatus screen (specs/step-14-tasks/contracts/report-tools.md), and step 19 the dashboard
+// (specs/step-19-generative-ui-dashboard/plan.md). Each is
 // one HTML file, built by `npm run build:widgets` and served exactly as built, the same to every
 // company and every person. A screen holds no data: it gets it from tool calls through the host,
 // and each call checks the caller's company again (research R6). No CSP domains are declared, so
@@ -29,6 +30,13 @@ const DETAILS: Record<ScreenName, { title: string; description: string }> = {
     description:
       "Shows a sales report's progress while it is built, asking get_report_status every 3 seconds, then the report: " +
       "its totals, each month, and the top products and customers.",
+  },
+  dashboard: {
+    title: "Sales dashboard",
+    description:
+      "Shows show_sales_dashboard's parts, in the order the model chose them: key figures as cards, charts with " +
+      "their numbers in a table, tables, and short reports on the person's draft, latest import and the latest " +
+      "sales report. The person can change the period from the screen.",
   },
 };
 

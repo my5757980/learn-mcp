@@ -105,14 +105,19 @@ describe("the shared skill's text", () => {
     for (const value of companyValues) expect(text, value).not.toContain(value);
   });
 
-  it("names only tools the server lists and their own arguments, and the company-playbook skill", async () => {
+  it("names only tools the server lists, their own arguments and values, and the company-playbook skill", async () => {
     const { tools } = await clientOf("shared-tier member").listTools();
     const toolNames = new Set(tools.map((tool) => tool.name));
-    const argumentNames = new Set(tools.flatMap((tool) => Object.keys(tool.inputSchema.properties ?? {})));
-    // Every snake_case word is a tool or one of the tools' arguments: a renamed tool fails here.
+    const properties = tools.flatMap((tool) => Object.entries(tool.inputSchema.properties ?? {}));
+    const argumentNames = new Set(properties.map(([name]) => name));
+    // Step 19: the dashboard's part names are values its `parts` argument lists, so they count too.
+    type Listed = { enum?: unknown[]; items?: { enum?: unknown[] } };
+    const listedValues = new Set(properties.flatMap(([, property]) => [...((property as Listed).enum ?? []), ...((property as Listed).items?.enum ?? [])]));
+    // Every snake_case word is a tool, one of the tools' arguments or a value one lists: a renamed tool fails here.
     const words = [...text.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)].map((match) => match[0]);
-    for (const word of words) expect(toolNames.has(word) || argumentNames.has(word), word).toBe(true);
-    expect(new Set(words.filter((word) => toolNames.has(word)))).toEqual(new Set(["get_sales_summary", "list_orders"]));
+    for (const word of words) expect(toolNames.has(word) || argumentNames.has(word) || listedValues.has(word), word).toBe(true);
+    // Step 19: the review opens the month's dashboard, then its orders.
+    expect(new Set(words.filter((word) => toolNames.has(word)))).toEqual(new Set(["show_sales_dashboard", "list_orders"]));
     // The only skill it names, in backticks, is the company playbook.
     const skillNames = [...text.matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`/g)].map((match) => match[1]);
     expect(new Set(skillNames)).toEqual(new Set(["company-playbook"]));

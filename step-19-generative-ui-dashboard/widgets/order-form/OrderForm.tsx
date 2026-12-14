@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { MAX_LINES, MAX_QUANTITY } from "../../src/shared/order-rules";
+import { Field, FieldError, errorAttributes } from "../lib/Field";
 import { groupDigits, money } from "../shared/format";
 import { Status } from "../shared/status";
 import {
@@ -22,19 +23,6 @@ export interface OrderFormProps {
   onSend: () => void;
   /** A line under the saved order: whether the chat was told its number. */
   note?: string;
-}
-
-/** The attributes that tie a field to its error, when it has one. */
-function errorAttributes(id: string, error: string | undefined) {
-  return error === undefined ? {} : { "aria-invalid": true, "aria-describedby": `${id}-error` };
-}
-
-function FieldError({ id, error }: { id: string; error: string | undefined }) {
-  return error === undefined ? null : (
-    <p id={`${id}-error`} className="field-error">
-      {error}
-    </p>
-  );
 }
 
 /**
@@ -85,8 +73,7 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
       >
         <fieldset className="form-body" disabled={locked}>
           <legend className="visually-hidden">New order</legend>
-          <div className="field">
-            <label htmlFor="customer">Customer</label>
+          <Field id="customer" label="Customer" error={errors.customer}>
             <select
               id="customer"
               value={draft.customer_id}
@@ -100,8 +87,7 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
                 </option>
               ))}
             </select>
-            <FieldError id="customer" error={errors.customer} />
-          </div>
+          </Field>
           <fieldset>
             <legend>Lines</legend>
             {draft.lines.map((line, index) => {
@@ -109,10 +95,15 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
               const quantityId = `quantity-${line.key}`;
               return (
                 <div className="row" key={line.key}>
-                  <div className="field">
-                    <label htmlFor={productId}>
-                      Product<span className="visually-hidden">{` on line ${index + 1}`}</span>
-                    </label>
+                  <Field
+                    id={productId}
+                    label={
+                      <>
+                        Product<span className="visually-hidden">{` on line ${index + 1}`}</span>
+                      </>
+                    }
+                    error={errors.product[line.key]}
+                  >
                     <select
                       id={productId}
                       value={line.product_code}
@@ -126,12 +117,17 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
                         </option>
                       ))}
                     </select>
-                    <FieldError id={productId} error={errors.product[line.key]} />
-                  </div>
-                  <div className="field narrow">
-                    <label htmlFor={quantityId}>
-                      Quantity<span className="visually-hidden">{` on line ${index + 1}`}</span>
-                    </label>
+                  </Field>
+                  <Field
+                    id={quantityId}
+                    label={
+                      <>
+                        Quantity<span className="visually-hidden">{` on line ${index + 1}`}</span>
+                      </>
+                    }
+                    error={errors.quantity[line.key]}
+                    narrow
+                  >
                     <input
                       id={quantityId}
                       type="number"
@@ -143,8 +139,7 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
                       {...errorAttributes(quantityId, errors.quantity[line.key])}
                       onChange={(event) => onEdit({ kind: "quantity", key: line.key, value: event.target.value })}
                     />
-                    <FieldError id={quantityId} error={errors.quantity[line.key]} />
-                  </div>
+                  </Field>
                   {draft.lines.length > 1 && (
                     <button type="button" onClick={() => onEdit({ kind: "remove-line", key: line.key })}>
                       Remove<span className="visually-hidden">{` line ${index + 1}`}</span>
@@ -162,8 +157,7 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
               <p className="muted">{`${MAX_LINES} lines is the most one order can have.`}</p>
             )}
           </fieldset>
-          <div className="field">
-            <label htmlFor="order-date">Order date</label>
+          <Field id="order-date" label="Order date" error={errors.date}>
             <input
               id="order-date"
               type="date"
@@ -172,8 +166,7 @@ export function OrderForm({ data, state, onEdit, onSend, note }: OrderFormProps)
               {...errorAttributes("order-date", errors.date)}
               onChange={(event) => onEdit({ kind: "date", value: event.target.value })}
             />
-            <FieldError id="order-date" error={errors.date} />
-          </div>
+          </Field>
         </fieldset>
         <button id="record" type="submit" disabled={locked} aria-describedby={hint === undefined ? undefined : "send-hint"}>
           {phase === "sending" ? "Recording…" : phase === "saved" ? "Recorded" : "Record the order"}

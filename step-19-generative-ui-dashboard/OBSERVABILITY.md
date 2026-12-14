@@ -33,6 +33,7 @@ error message, so a support question ("it said ref 1234…") leads straight to t
 | Imports (the queue) | `import.send_failed`, `import.dead.gave_up`, `import.dead.import_failed`, `import.dead.invalid` |
 | Reports (the Workflow) | `report.start_failed`, `report.step.error`, `report.step.done`, `report.terminate_failed` |
 | Events | `event.published`, `event.publish_failed`, `event.delivered`, `event.delivery_failed`, `event.budget_exhausted`, `outbox.relay`, `outbox.relay_failed` |
+| Dashboard (step 19) | `dashboard.shown`: the screen's design, never its data. `parts` in the order the model chose them, `period` (its months), `preset` (or null for months the model gave), and `monthsAhead` when there is a forecast. ChatGPT doesn't show a call's arguments, so this is how the manual pass sees what each client chose |
 
 ### 3. Traces
 

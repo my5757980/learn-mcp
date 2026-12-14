@@ -48,6 +48,7 @@ const ALL_TOOLS = [
   "open_order_form",
   "remove_member",
   "search_sales_policy",
+  "show_sales_dashboard",
   "start_sales_report",
   "submit_draft",
   "update_company_playbook",

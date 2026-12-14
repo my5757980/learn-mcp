@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
+import { DataTable } from "../lib/DataTable";
 import { money } from "../shared/format";
 import { Status, type Tone } from "../shared/status";
 import { type OrdersOutput, describeFilters } from "./paging";
+
+/** One order, as the table shows it. */
+type Row = OrdersOutput["orders"][number];
 
 export interface OrdersTableProps {
   /** The orders shown: every page so far, newest first. */
@@ -13,7 +17,8 @@ export interface OrdersTableProps {
 }
 
 /**
- * The orders table (contracts/screens-and-ci.md, "Orders table"). Names and cities are shown as
+ * The orders table (contracts/screens-and-ci.md, "Orders table"), built on the widget library's
+ * DataTable since step 19. Names and cities are shown as
  * React text, so a name with markup in it stays text. A large order says "large" in words, so bold
  * is never the only sign. The "more" button stays focusable while it loads (aria-disabled, not
  * disabled), so a keyboard user's focus doesn't jump away.
@@ -42,45 +47,37 @@ export function OrdersTable({ view, loading, status, onMore }: OrdersTableProps)
           <p className="table-title" aria-hidden="true">
             {title}
           </p>
-          <div ref={region} className="table-wrap" role="region" aria-label="Orders" tabIndex={0}>
-            <table>
-              <caption className="visually-hidden">{title}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Order</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col">City</th>
-                  <th scope="col" className="num">
-                    Lines
-                  </th>
-                  <th scope="col" className="num">
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.orders.map((row) => (
-                  <tr key={row.order_id} className={row.large ? "large" : undefined}>
-                    <th scope="row">{row.order_id}</th>
-                    <td className="nowrap">{row.order_date}</td>
-                    <td>{row.customer}</td>
-                    <td>{row.city}</td>
-                    <td className="num">{row.lines}</td>
-                    <td className="num">
-                      {money(row.total, view.currency)}
-                      {row.large && (
-                        <>
-                          {" "}
-                          <strong>large</strong>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption={title}
+            captionHidden
+            region="Orders"
+            boxRef={region}
+            columns={[
+              { label: "Order", cell: (row: Row) => row.order_id },
+              { label: "Date", nowrap: true, cell: (row: Row) => row.order_date },
+              { label: "Customer", cell: (row: Row) => row.customer },
+              { label: "City", cell: (row: Row) => row.city },
+              { label: "Lines", numeric: true, cell: (row: Row) => row.lines },
+              {
+                label: "Total",
+                numeric: true,
+                cell: (row: Row) => (
+                  <>
+                    {money(row.total, view.currency)}
+                    {row.large && (
+                      <>
+                        {" "}
+                        <strong>large</strong>
+                      </>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+            rows={view.orders}
+            rowKey={(row) => String(row.order_id)}
+            rowClass={(row) => (row.large ? "large" : undefined)}
+          />
         </>
       )}
       {view.sales_threshold !== null && view.orders.length > 0 && (

@@ -90,6 +90,8 @@ const ANNOTATIONS: Record<string, [boolean, boolean, boolean, boolean]> = {
   compare_designs: [true, false, true, false],
   list_orders: [true, false, true, false],
   get_sales_summary: [true, false, true, false],
+  // Step 19: the dashboard only reads.
+  show_sales_dashboard: [true, false, true, false],
   create_order: [false, false, false, false],
   list_my_companies: [true, false, true, false],
   get_company_settings: [true, false, true, false],
@@ -157,6 +159,7 @@ describe("tools/list matches the contract", () => {
       "open_order_form",
       "remove_member",
       "search_sales_policy",
+      "show_sales_dashboard",
       "start_sales_report",
       "submit_draft",
       "update_company_playbook",
@@ -366,7 +369,10 @@ describe("get_sales_summary matches the contract", () => {
         "sales went: sales by month or a trend, the best-selling products or the biggest customers. To look " +
         // Step 17: the pointer to answer_business_question comes from the manual eval (M03).
         "through individual orders, use list_orders instead; for a fixed question that totals can't answer, such " +
-        "as which customers keep ordering again, use answer_business_question. It covers an optional range of " +
+        "as which customers keep ordering again, use answer_business_question. For several views on one screen " +
+        // Step 19: the pointer to the dashboard (DASHBOARD.md).
+        "(key figures beside a chart and the top products, say), a comparison with the months before or a " +
+        "forecast, use show_sales_dashboard. It covers an optional range of " +
         "months (`from_month` and `to_month`, `YYYY-MM`, both included). Months come in calendar order from the " +
         "start of the range; products and customers come biggest first. You get at most `limit` groups (1 to 50, " +
         "default 12), the overall total for the whole range, and how many groups were left out. For the latest " +
@@ -801,6 +807,7 @@ describe("the screens' links match the contract (step 09)", () => {
       open_order_form: SCREENS["order-form"].uri,
       generate_sales_report: SCREENS["task-status"].uri,
       get_report_status: SCREENS["task-status"].uri,
+      show_sales_dashboard: SCREENS.dashboard.uri,
     });
   });
 });
@@ -927,6 +934,8 @@ describe("no tool takes query text, a company or a user (SC-007)", () => {
       generate_sales_report: ["end_month", "start_month"],
       // Step 15: an event type, a page marker and a page size; never a company or a person.
       list_recent_events: ["cursor", "limit", "name"],
+      // Step 19: part names, a preset, two months and a count; no free text, never a company or a person.
+      show_sales_dashboard: ["from_month", "months_ahead", "parts", "period", "to_month"],
     };
     for (const listed of tools) {
       for (const [name, property] of Object.entries(listed.inputSchema.properties ?? {})) {

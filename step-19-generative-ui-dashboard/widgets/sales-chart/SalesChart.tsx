@@ -1,6 +1,8 @@
+import { BarChart } from "../lib/BarChart";
+import { DataTable } from "../lib/DataTable";
 import { counted, groupDigits, money } from "../shared/format";
 import { Status, type Tone } from "../shared/status";
-import { GROUPINGS, type Grouping, type SalesSummaryView, chartLabel, leftOutText, periodText, toBars } from "./bars";
+import { type Bar, GROUPINGS, type Grouping, type SalesSummaryView, chartLabel, leftOutText, periodText, toBars } from "./bars";
 
 export interface SalesChartProps {
   /** The summary shown. */
@@ -15,11 +17,9 @@ export interface SalesChartProps {
 
 const CHOICES: Record<Grouping, string> = { month: "Month", product: "Product", customer: "Customer" };
 
-/** The height of one group in the chart: its label line, then its bar. */
-const ROW = 44;
-
 /**
- * The sales chart (contracts/screens-and-ci.md, "Sales chart"). The SVG is one image to a screen
+ * The sales chart (contracts/screens-and-ci.md, "Sales chart"), built from the widget library
+ * (widgets/lib/: BarChart and DataTable) since step 19. The SVG is one image to a screen
  * reader, named by its biggest group and its total; the table under it gives every number as
  * text. Sizes are in percent of the screen's width, not a scaled viewBox, so the text stays
  * readable at 320 pixels. Names are React text, so a name with markup in it stays text.
@@ -57,63 +57,27 @@ export function SalesChart({ view, selected, loading, status, onGroupBy }: Sales
             {`Sales by ${view.group_by}, ${period}: ${money(revenue, view.currency)} from ` +
               `${counted(orders, "order", "orders")}, ${counted(units, "unit", "units")}.`}
           </p>
-          <svg className="chart" role="img" aria-label={chartLabel(view)} width="100%" height={bars.length * ROW}>
-            {bars.map((bar, index) => {
-              const top = index * ROW;
-              return (
-                <g key={bar.key}>
-                  <title>{bar.label}</title>
-                  <text x="0" y={top + 16}>
-                    {bar.short}
-                  </text>
-                  <text x="100%" y={top + 16} textAnchor="end">
-                    {money(bar.revenue, view.currency)}
-                  </text>
-                  {bar.share > 0 && (
-                    <rect className="bar" x="0" y={top + 22} width={`${Math.round(bar.share * 1000) / 10}%`} height="14" rx="2" />
-                  )}
-                </g>
-              );
-            })}
-          </svg>
+          <BarChart
+            label={chartLabel(view)}
+            bars={bars.map((bar) => ({ key: bar.key, label: bar.label, short: bar.short, value: money(bar.revenue, view.currency), share: bar.share }))}
+          />
           {view.groups_left_out > 0 && <p className="muted">{leftOutText(view.groups_left_out)}</p>}
-          <div className="table-wrap" role="region" aria-label="Sales table" tabIndex={0}>
-            <table>
-              <caption>{`Revenue by ${view.group_by}, ${period}, in ${view.currency}.`}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{CHOICES[view.group_by]}</th>
-                  <th scope="col" className="num">
-                    Revenue
-                  </th>
-                  <th scope="col" className="num">
-                    Orders
-                  </th>
-                  <th scope="col" className="num">
-                    Units
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {bars.map((bar) => (
-                  <tr key={bar.key}>
-                    <th scope="row">{bar.label}</th>
-                    <td className="num">{money(bar.revenue, view.currency)}</td>
-                    <td className="num">{groupDigits(String(bar.orders))}</td>
-                    <td className="num">{groupDigits(String(bar.units))}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">{view.groups_left_out > 0 ? "Total, all groups" : "Total"}</th>
-                  <td className="num">{money(revenue, view.currency)}</td>
-                  <td className="num">{groupDigits(String(orders))}</td>
-                  <td className="num">{groupDigits(String(units))}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+          <DataTable
+            caption={`Revenue by ${view.group_by}, ${period}, in ${view.currency}.`}
+            region="Sales table"
+            columns={[
+              { label: CHOICES[view.group_by], cell: (bar: Bar) => bar.label },
+              { label: "Revenue", numeric: true, cell: (bar: Bar) => money(bar.revenue, view.currency) },
+              { label: "Orders", numeric: true, cell: (bar: Bar) => groupDigits(String(bar.orders)) },
+              { label: "Units", numeric: true, cell: (bar: Bar) => groupDigits(String(bar.units)) },
+            ]}
+            rows={bars}
+            rowKey={(bar) => bar.key}
+            footer={{
+              label: view.groups_left_out > 0 ? "Total, all groups" : "Total",
+              cells: [money(revenue, view.currency), groupDigits(String(orders)), groupDigits(String(units))],
+            }}
+          />
         </>
       )}
       <Status message={status.message} tone={status.tone} />

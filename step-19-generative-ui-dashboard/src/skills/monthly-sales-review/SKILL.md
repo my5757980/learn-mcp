@@ -1,8 +1,8 @@
 ---
 name: monthly-sales-review
-description: Prepare a monthly sales review for this company. Pull the month's and earlier months' sales and the month's orders with this server's tools, show the chart and the table, and write a short narrative with two or three recommendations. Use it when someone asks for a monthly review, a month-end report or how a month went.
+description: Prepare a monthly sales review for this company. Open the month's sales dashboard and its orders with this server's tools, and write a short narrative with two or three recommendations. Use it when someone asks for a monthly review, a month-end report or how a month went.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Monthly sales review
@@ -27,14 +27,14 @@ number comes from the tools, and the tools only ever see the signed-in company.
 
 ## 3. Pull the data
 
-1. Call `get_sales_summary` with `group_by: "month"`, `from_month` five months before the month and
-   `to_month` the month. Where the client shows screens, this brings up the sales chart. Take the
-   month's and the previous month's revenue and orders from it.
-2. Call `get_sales_summary` with `group_by: "product"`, with `from_month` and `to_month` both the
-   month, and `limit: 5`, for the month's top products.
-3. Call `get_sales_summary` with `group_by: "customer"` in the same way only when the person asks
-   about customers.
-4. Call `list_orders` with `from_date` the first day and `to_date` the last day of the month. Where
+1. Call `show_sales_dashboard` with `parts` `kpis`, `top_products` and `forecast`, in that order,
+   and `from_month` and `to_month` both the month. Where the client shows screens, this brings up
+   the month's dashboard: its key figures compared with the month before, its top five products, and
+   the last 12 months' revenue with a short forecast. Take the month's revenue, orders and change in
+   percent from the key figures.
+2. Add `top_customers` to those `parts`, after `top_products`, only when the person asks about
+   customers.
+3. Call `list_orders` with `from_date` the first day and `to_date` the last day of the month. Where
    the client shows screens, this brings up the orders table, with large orders marked when the
    company has a sales threshold. One page is enough for the review: say so when there are more.
 
@@ -47,6 +47,8 @@ number comes from the tools, and the tools only ever see the signed-in company.
   - the top one or two products.
 - **Recommendations**: two or three, each tied to a number the tools returned. For example: a
   product that grew, a drop to look into, or a large order to follow up.
+- **Outlook**: one sentence on the forecast, as a trend and not a promise, naming the method the
+  dashboard gives.
 - **Sign-off**: if a sign-off step in the playbook applies, for example to a large order, quote it.
 
 ## Rules

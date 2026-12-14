@@ -17,6 +17,7 @@ import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerGetCompanySettings } from "./tools/get-company-settings";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
+import { registerShowSalesDashboard } from "./tools/show-sales-dashboard";
 import { registerInviteMember } from "./tools/invite-member";
 import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListRecentEvents } from "./tools/list-recent-events";
@@ -93,6 +94,8 @@ export function createServer(ctx: TenantContext): McpServer {
   registerCompareDesigns(server, ctx);
   registerListOrders(server, ctx);
   registerGetSalesSummary(server, ctx);
+  // Step 19: the intent-driven dashboard, built from the parts the model chooses.
+  registerShowSalesDashboard(server, ctx);
   registerCreateOrder(server, ctx);
   // Step 09: the order form's tool; the form records the order through create_order.
   registerOpenOrderForm(server, ctx);
