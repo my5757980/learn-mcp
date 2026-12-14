@@ -41,6 +41,6 @@
 
 ## Phase 6: US6 and wrap-up
 
-- [ ] T014 `.github/workflows/step-19-tests.yml`, committed on its own.
+- [x] T014 `.github/workflows/step-19-tests.yml`, committed on its own.
 - [ ] T015 NOTES.md (URL first, the retrospective, Reflection last), scans, commit, tag
   `step-19-done`, push.
