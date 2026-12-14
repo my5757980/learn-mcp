@@ -40,9 +40,9 @@
 ## Phase 5: US5, cross-client test plan
 
 - [x] T015 `TEST-PLAN.md`: every tool and widget, claude.ai, Claude Desktop and ChatGPT.
-- [ ] T016 Run it against production in claude.ai and ChatGPT; `claude.png`, `chatgpt.png`.
+- [x] T016 Run it against production in claude.ai and ChatGPT; `claude.png`, `chatgpt.png`.
 
 ## Phase 6: Wrap-up
 
-- [ ] T017 NOTES.md (URL first, Reflection last), privacy and invisible-character scans, commit,
+- [x] T017 NOTES.md (URL first, Reflection last), privacy and invisible-character scans, commit,
   tag `step-18-done`, push.
