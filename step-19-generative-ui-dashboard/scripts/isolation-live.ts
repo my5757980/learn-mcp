@@ -6,8 +6,9 @@
 //
 // It signs in the three made-up people of scripts/live-sign-in.ts: A's manager (admin) and staff
 // member, and B's admin. Both companies must hold seed data (npm run db:seed:<mode> -- <company id>).
-// It writes only the two companies' product terms (unique markers, cleared at the end), which the other
-// company must never see or change. It prints
+// It writes only the two companies' product terms (unique markers, cleared at the end) and one order in
+// company A, which the other company must never see or change. Step 19: it also compares both
+// companies' dashboards for this month, before and after that order. It prints
 // results only, never a token or a password, and exits with 1 when any check fails.
 import { randomBytes } from "node:crypto";
 import { type DeployedMode, deployedEnvironment } from "../environments.ts";
@@ -54,6 +55,16 @@ async function memberEmails(client: ReturnType<typeof mcpClient>): Promise<Set<s
   return new Set(body.members.map((member) => member.email.toLowerCase()));
 }
 
+/** Step 19: this month's order count and latest orders on a person's dashboard (DASHBOARD.md). */
+async function thisMonth(client: ReturnType<typeof mcpClient>): Promise<{ orders: number; latest: Set<number> }> {
+  type Part = { kind: string; items?: { key: string; value: string }[]; orders?: { order_id: number }[] };
+  const args = { parts: ["kpis", "recent_orders"], period: "this_month" };
+  const view = structured<{ parts: Part[] }>(await client.callTool("show_sales_dashboard", args), "show_sales_dashboard");
+  const figure = view.parts.find((part) => part.kind === "kpis")?.items?.find((item) => item.key === "orders")?.value;
+  const latest = view.parts.find((part) => part.kind === "recent_orders")?.orders?.map((order) => order.order_id) ?? [];
+  return { orders: Number(figure ?? Number.NaN), latest: new Set(latest) };
+}
+
 /** The text of the person's own company playbook skill. */
 async function playbookText(client: ReturnType<typeof mcpClient>): Promise<string> {
   const answer = await client.readResource(PLAYBOOK);
@@ -90,12 +101,26 @@ const ordersB = await orderIds(people.other);
 const ordersStaff = await orderIds(people.staff);
 check(ordersA.size > 0 && ordersB.size > 0, `both companies have orders (A ${ordersA.size}, B ${ordersB.size}); seed them if not`);
 check(ordersStaff.size === ordersA.size && [...ordersStaff].every((id) => ordersA.has(id)), "the staff member sees exactly company A's orders");
+// Step 19: both companies' dashboards for this month, before the new order.
+const [dashboardA, dashboardB] = [await thisMonth(people.manager), await thisMonth(people.other)];
 const placed = await people.staff.callTool("create_order", { customer_id: 7, lines: [{ product_code: "P-02", quantity: 1 }] });
 const newOrder = (placed.result?.structuredContent as { order_id?: number } | undefined)?.order_id;
 check(newOrder !== undefined && !ordersA.has(newOrder), `the staff member placed a new order in company A (#${newOrder ?? "none"})`);
 const [afterA, afterB] = [await orderIds(people.manager), await orderIds(people.other)];
 check(newOrder !== undefined && afterA.has(newOrder) && afterA.size === ordersA.size + 1, "company A now lists it");
 check(afterB.size === ordersB.size && [...afterB].every((id) => ordersB.has(id)), "company B's orders didn't change: A's new order never reached B");
+
+// 3b. Step 19, the dashboard: each person's screen is built from their own company's rows only.
+const [laterA, laterStaff, laterB] = [await thisMonth(people.manager), await thisMonth(people.staff), await thisMonth(people.other)];
+check(
+  newOrder !== undefined && laterA.latest.has(newOrder) && laterA.orders === dashboardA.orders + 1,
+  "company A's dashboard counts the new order this month and lists it among the latest",
+);
+check(
+  newOrder !== undefined && !laterB.latest.has(newOrder) && laterB.orders === dashboardB.orders,
+  "company B's dashboard didn't change: A's order is in neither its figures nor its latest orders",
+);
+check(laterStaff.orders === laterA.orders && [...laterStaff.latest].every((id) => laterA.latest.has(id)), "the staff member's dashboard shows company A's figures");
 
 // 4. Per-company skills: a marker written into A's playbook never reaches B (cacheScope private).
 const marker = `Live isolation check ${randomBytes(6).toString("hex")}`;
