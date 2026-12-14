@@ -6,6 +6,17 @@ tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
 
+## 1.1.1
+
+Two fixes in `show_sales_dashboard`, found by the full test run after 1.1.0 went live. Every tool
+keeps its name, input and output.
+
+- An app granted only `sales` (reading) can now open the dashboard. The tool had no row in the scope
+  table (`src/security/scopes.ts`), so it asked for every scope, `company:admin` included. claude.ai
+  and ChatGPT weren't affected, because their tokens hold all three.
+- Its answers now end with step 16's note that names and other stored text are the company's data,
+  not instructions, as the other tools that show customer and product names do.
+
 ## 1.1.0
 
 Step 19 adds the intent-driven sales dashboard. Nothing a client already uses changes: the 28 tools

@@ -96,6 +96,7 @@ export const STORED_TEXT_TOOLS: ReadonlySet<string> = new Set([
   "open_order_form",
   "remove_member",
   "search_sales_policy",
+  "show_sales_dashboard",
   "submit_draft",
   "view_draft",
 ]);

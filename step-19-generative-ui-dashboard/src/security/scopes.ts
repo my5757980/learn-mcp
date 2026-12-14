@@ -44,6 +44,7 @@ export const TOOL_SCOPES: Readonly<Record<string, Scopes>> = {
   list_recent_events: READ,
   open_order_form: READ,
   search_sales_policy: READ,
+  show_sales_dashboard: READ,
   view_draft: READ,
   // Reading what only admins see.
   list_company_members: ADMIN_READ,
