@@ -1,0 +1,51 @@
+# Tasks: Step 20, Billing and Distribution: Charging for Your Server and Listing It
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md)
+
+## Phase 1: US1, a new step with its own resources
+
+- [ ] T001 Copy step 19 into `step-20-billing-and-distribution/` (no README, NOTES, screenshots,
+  node_modules, .cloudflare, dist, .env files, live-accounts files or .dev.vars).
+- [ ] T002 Rename to `learn-mcp-step-20`, compatibility date 2026-12-15, every ID `NOT_CREATED` until it
+  exists; packages, typecheck; commit the copy.
+- [ ] T003 The architecture rules (R5, R7, R8) and their check, in a commit of their own.
+
+## Phase 2: US2, plans that cover their costs
+
+- [ ] T004 Migration 0021 (`plans`, `company_plans`, `checkout_sessions`, `stripe_events`, the narrow
+  lookup) and 0022 (`plan_id` on reports and imports, `limit_reached` and `credits` in the audit log).
+- [ ] T005 `BILLING.md`: the plans, the cost model, the credit table.
+
+## Phase 3: US3, usage counted and limited per company
+
+- [ ] T006 `CompanyUsage`, its client and binding; tests: twenty calls at once, a new month, giving back.
+- [ ] T007 `credits.ts` and the gate in the audit wrapper; every registered tool has a cost; the limit
+  message; fail closed; tests.
+- [ ] T008 The cost confirmation in the report tools and the import's summary; tests.
+
+## Phase 4: US4, paying through Stripe, in test mode
+
+- [ ] T009 `stripe.ts` (test keys only), `checkout.ts` (session made, saved, then shown) and the portal.
+- [ ] T010 The webhook: signature, narrow lookup, one transaction, repeats, older events; BT-2, BT-3, BT-4.
+- [ ] T011 The plans page: sign in, company, plan and usage, upgrade or manage for admins; BT-1.
+- [ ] T012 `scripts/stripe-setup.ts` and the list of commands the learner runs.
+
+## Phase 5: US5, plan and upgrade from the chat
+
+- [ ] T013 `get_my_plan` and the `plan-usage` screen.
+- [ ] T014 `upgrade_plan`: URL mode, the sealed state, the signed link, the fallback.
+- [ ] T015 The run-time plan check in the import consumer and the report Workflow; BT-6.
+
+## Phase 6: US6, ready to be listed
+
+- [ ] T016 `UPGRADE_LINKS=off` removes links, plan names, prices and `upgrade_plan`; tests.
+- [ ] T017 `DISTRIBUTION.md`.
+
+## Phase 7: deploy, prove it and wrap up
+
+- [ ] T018 The new Cloudflare account, D1, KV, queues, Neon branches, migrations, Hyperdrive, secrets and
+  the first deploy; `/mcp` answers; `isolation:production` passes.
+- [ ] T019 Stripe test mode: setup script, webhook, a test purchase.
+- [ ] T020 claude.ai and ChatGPT: reach a limit, upgrade, `get_my_plan`; `claude.png`, `chatgpt.png`.
+- [ ] T021 `.github/workflows/step-20-tests.yml`, committed on its own.
+- [ ] T022 NOTES.md (URL first, Reflection last), scans, commit, tag `step-20-done`, push.
