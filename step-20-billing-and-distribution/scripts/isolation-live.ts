@@ -1,4 +1,4 @@
-// npm run isolation:production (step 19 has no staging): the cross-tenant checks
+// npm run isolation:production (step 20 has no staging): the cross-tenant checks
 // against a deployed environment (step 18, specs/step-18-deploy-and-test/spec.md US3, FR-005). The
 // full cross-tenant suite (test/tenancy/cross-tenant.test.ts) runs in the Workers runtime on every
 // push; this repeats its central promise against the real deployment, before each production release

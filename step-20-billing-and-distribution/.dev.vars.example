@@ -16,5 +16,5 @@ CONFIRM_STATE_KEY=change-me
 # secrets:production (scripts/set-secrets.ts), never from this file.
 #
 # There is no database line here. The Worker reaches Neon only through the HYPERDRIVE and
-# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-19-dev branch from .env
+# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-20-dev branch from .env
 # (see .env.example).

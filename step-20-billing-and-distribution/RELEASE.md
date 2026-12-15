@@ -2,9 +2,9 @@
 
 How a change reaches production, and how to undo it. Follow it for every release, including this
 step's own. The environment is in [environments.ts](environments.ts): production only
-(`learn-mcp-step-19`), because the Cloudflare account has room for two more Hyperdrive
-configurations and a staging environment would need two of its own (step 18 keeps its staging). CI
-([.github/workflows/step-19-tests.yml](../.github/workflows/step-19-tests.yml)) runs the tests, the
+(`learn-mcp-step-20`), on a Cloudflare account of its own, because the account of steps 16 to 19
+holds all 10 of its Hyperdrive configurations (step 18 keeps its staging). CI
+([.github/workflows/step-20-tests.yml](../.github/workflows/step-20-tests.yml)) runs the tests, the
 architecture check and the production build on every push; the deploys below are run from this
 computer.
 
@@ -12,13 +12,13 @@ computer.
 
 - [ ] **Resources** (Claude runs these): the D1 sign-in database and KV namespace (their IDs go into
       `environments.ts`), the D1 auth migrations (`npm run db:auth:production`), the Neon branch
-      `step-19` from `step-18` and its migrations (`npm run db:migrate:all:production`), the
+      `step-20` from `step-19` and its migrations (`npm run db:migrate:all:production`), the
       embeddings, and the made-up people (`npm run people:production`).
 - [ ] **The four queues**, before the first deploy (Claude runs these). The deploy doesn't create
       them, and it fails while one is missing:
-      `cf queues create --queue-name learn-mcp-step-19-order-imports`, then the same for
-      `learn-mcp-step-19-order-imports-dlq`, `learn-mcp-step-19-events` and
-      `learn-mcp-step-19-events-dlq` (the names come from `src/shared/resource-names.ts`).
+      `cf queues create --queue-name learn-mcp-step-20-order-imports`, then the same for
+      `learn-mcp-step-20-order-imports-dlq`, `learn-mcp-step-20-events` and
+      `learn-mcp-step-20-events-dlq` (the names come from `src/shared/resource-names.ts`).
 - [ ] **By the learner, in their own terminal**, because each holds a password or a secret:
       `npm run db:connector:production` (the two Hyperdrive configurations) and
       `npm run secrets:production` (the first deploy, with this environment's own secrets).
@@ -61,7 +61,7 @@ computer.
 For an hour after the release, and at each rollout step. [OBSERVABILITY.md](OBSERVABILITY.md) has
 the fields and queries.
 
-- [ ] **Live:** `cf observability tail --worker learn-mcp-step-19` while someone uses the server.
+- [ ] **Live:** `cf observability tail --worker learn-mcp-step-20` while someone uses the server.
 - [ ] **Errors:** `tool.audit` lines whose `outcome` isn't `ok`, compared with the day before, and any
       `tool_error`, `db_error`, `tenant_setup_error` or `audit.write_failed`.
 - [ ] **Sign-in:** 401 and 403 answers on `/mcp`, and `insufficient_scope`: a rise means tokens or

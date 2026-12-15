@@ -5,14 +5,14 @@ import { connectClient } from "./helpers/mcp-client";
 describe("worker entry", () => {
   it("serves MCP 2026-07-28 clients at /mcp", async () => {
     const client = await connectClient("modern");
-    expect(client.getServerVersion()?.name).toBe("learn-mcp-step-19");
+    expect(client.getServerVersion()?.name).toBe("learn-mcp-step-20");
     expect(client.getNegotiatedProtocolVersion()).toBe("2026-07-28");
     await client.close();
   });
 
   it("also serves stateless 2025-era clients at /mcp", async () => {
     const client = await connectClient("legacy");
-    expect(client.getServerVersion()?.name).toBe("learn-mcp-step-19");
+    expect(client.getServerVersion()?.name).toBe("learn-mcp-step-20");
     expect(client.getNegotiatedProtocolVersion()).toBe("2025-11-25");
     await client.close();
   });

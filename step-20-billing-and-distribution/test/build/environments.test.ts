@@ -1,6 +1,7 @@
 // Step 18: dev, staging and production share nothing (specs/step-18-deploy-and-test/spec.md, US1 and
-// FR-002 to FR-004), in Node. Step 19 has dev and production only, and reuses nothing of step 18's. Each mode of cloudflare.config.ts must bind only its own environment's
-// resources from environments.ts, no name or ID may appear in two environments or come from step 17,
+// FR-002 to FR-004), in Node. Step 20 has dev and production only, and reuses nothing of steps 17 to
+// 19's. Each mode of cloudflare.config.ts must bind only its own environment's resources from
+// environments.ts, no name or ID may appear in two environments or come from an earlier step,
 // and the secrets are declared in every mode but never given a value in the config.
 import { describe, expect, it } from "vitest";
 import { ENVIRONMENTS, type Environment, LOCAL, NOT_CREATED } from "../../environments.ts";
@@ -38,9 +39,9 @@ describe("the environments in environments.ts", () => {
     }
   });
 
-  it("reuse nothing of step 17's or step 18's", () => {
+  it("reuse nothing of steps 17 to 19's", () => {
     for (const [, environment] of all) {
-      for (const value of ownedBy(environment)) expect(value).not.toMatch(/step-1[78]|[123]01[78]/);
+      for (const value of ownedBy(environment)) expect(value).not.toMatch(/step-1[789]|[123]01[789]/);
     }
   });
 
@@ -52,7 +53,7 @@ describe("the environments in environments.ts", () => {
 
   it("serve production over HTTPS on its own Worker's address", () => {
     for (const [, environment] of deployed) {
-      expect(environment.betterAuthUrl).toBe(`https://${environment.workerName}.yaseen-fde3.workers.dev`);
+      expect(environment.betterAuthUrl).toBe(`https://${environment.workerName}.yaseen-fde4.workers.dev`);
     }
   });
 });

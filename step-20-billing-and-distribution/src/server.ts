@@ -73,7 +73,7 @@ import { SERVER_VERSION } from "./version";
  */
 export function createServer(ctx: TenantContext): McpServer {
   const server = new McpServer(
-    { name: "learn-mcp-step-19", version: SERVER_VERSION },
+    { name: "learn-mcp-step-20", version: SERVER_VERSION },
     {
       // Declare only what this server delivers. Step 07 had tools only, as steps 05 and 06 had: the notes,
       // their resources and their prompt went with step 04. Step 09 adds the screens as resources. Both

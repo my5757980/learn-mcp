@@ -1,5 +1,5 @@
 // Step 18: one Worker, three environments (specs/step-18-deploy-and-test/plan.md, decisions 2 to 4).
-// Step 19 deploys production only (environments.ts), so its modes are development, test and production.
+// Steps 19 and 20 deploy production only (environments.ts), so the modes are development, test and production.
 // `cf migrate` converted step 17's wrangler.jsonc into this file; the bindings, triggers and exports
 // below are its output, now built from environments.ts for each mode instead of written once.
 //
@@ -26,11 +26,11 @@ import { queueNames, workflowName } from "./src/shared/resource-names.ts";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 /** The day this step was created, in UTC (AGENTS.md). */
-const COMPATIBILITY_DATE = "2026-12-14";
+const COMPATIBILITY_DATE = "2026-12-15";
 
 /**
  * A Hyperdrive binding's local connection string. `cf dev` reads it from .env (`npm run db:connector`,
- * the step-19-dev branch). Vitest sets it itself, to the throwaway test server (vitest.config.ts), and
+ * the step-20-dev branch). Vitest sets it itself, to the throwaway test server (vitest.config.ts), and
  * never reads .env, so no test can reach Neon.
  */
 function localConnectionString(variable: string, mode: LocalMode): string | undefined {

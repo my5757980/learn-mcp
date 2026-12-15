@@ -16,7 +16,7 @@
 // - EVALS_MANAGER_TOKEN and EVALS_STAFF_TOKEN (optional): access tokens of a made-up admin and a made-up
 //   member of one company. Step 19: without them, the script signs in production's made-up manager and
 //   staff member itself (scripts/live-sign-in.ts, from live-accounts.production.json or LIVE_ACCOUNTS).
-// - EVALS_SERVER_URL (optional): the /mcp URL to test. Step 19: production by default, as step 19 has no staging (environments.ts).
+// - EVALS_SERVER_URL (optional): the /mcp URL to test. Since step 19: production by default, as step 20 has no staging (environments.ts).
 //
 // Step 18, the release gate: `npm run evals -- --gate` also compares part 1's pass rate with
 // evals/tool-choice-baseline.json and exits with 1 when it is lower, so CI never offers a production
@@ -45,7 +45,7 @@ import { type Asker, type CallScore, type ToolCall, scoreCalls, summarize } from
 import { loadAccounts, signIn } from "./live-sign-in.ts";
 
 const MODEL = "claude-opus-5-5";
-/** Production: step 19 has no staging, where step 18 checked a release first. */
+/** Production: step 20 has no staging, where step 18 checked a release first. */
 const DEFAULT_SERVER_URL = `${ENVIRONMENTS.production.betterAuthUrl}/mcp`;
 /** How many read-only prompts of each asker the connector run sends. */
 const CONNECTOR_PROMPTS_PER_ASKER = 3;
@@ -100,7 +100,7 @@ if (!dryRun && !apiKey) {
 }
 const serverUrl = setting("EVALS_SERVER_URL") || DEFAULT_SERVER_URL;
 const tokens: Record<Asker, string | undefined> = { manager: setting("EVALS_MANAGER_TOKEN"), staff: setting("EVALS_STAFF_TOKEN") };
-// The made-up manager and staff member sign in here when no token was given (production in step 19).
+// The made-up manager and staff member sign in here when no token was given (production since step 19).
 if ((!tokens.manager || !tokens.staff) && serverUrl === DEFAULT_SERVER_URL) {
   const accounts = loadAccounts("production");
   tokens.manager ??= (await signIn(accounts.origin, accounts.people.manager)).accessToken;
@@ -135,7 +135,7 @@ async function listTools(token: string): Promise<McpTool[]> {
       params: {
         _meta: {
           "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-          "io.modelcontextprotocol/clientInfo": { name: "step-19-evals", version: "1.0.0" },
+          "io.modelcontextprotocol/clientInfo": { name: "step-20-evals", version: "1.0.0" },
           "io.modelcontextprotocol/clientCapabilities": {},
         },
       },

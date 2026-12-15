@@ -58,7 +58,7 @@ delete them (step 16). Read it with the owner's connection, never through the se
 
 ## Where to find them
 
-- **Live:** `npx cf observability tail --worker learn-mcp-step-19`
+- **Live:** `npx cf observability tail --worker learn-mcp-step-20`
   prints each request's lines as they happen. It's good for watching a test call, but it keeps nothing.
 - **Workers Logs:** in the Cloudflare dashboard, **Workers & Pages**, then **Observability**. The Query
   Builder filters the JSON fields directly:

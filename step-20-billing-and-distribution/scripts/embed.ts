@@ -1,6 +1,6 @@
 // npm run embed -- --company <company id> --policies <standard|saffron> [--embedder test] [--all-products]
-// (the step-19-dev branch), and npm run embed:production -- … (the
-// step-19 branch).
+// (the step-20-dev branch), and npm run embed:production -- … (the
+// step-20 branch).
 //
 // Loads one company's policies (contracts/scripts-and-ci.md): splits each document in
 // policies/<set>/ into one passage per rule, embeds the rules with bge-m3 (or the test embedder), and

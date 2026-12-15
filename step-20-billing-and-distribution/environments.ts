@@ -2,9 +2,9 @@
 // decisions 2 and 4). cloudflare.config.ts builds each mode's complete configuration from this table,
 // and the scripts read it for names and IDs, so a name or an ID is written in one place only.
 //
-// Step 19 deploys production only (specs/step-19-generative-ui-dashboard/plan.md, decision 1): the
-// account holds 8 of its 10 Hyperdrive configurations, and a staging environment would need two more.
-// Steps 16 to 18 keep theirs, because they stay live while they are graded.
+// Step 20 deploys production only, as step 19 did, and to a Cloudflare account of its own: the account
+// of steps 16 to 19 holds 10 of its 10 Hyperdrive configurations, and those steps stay live while they
+// are graded (specs/step-20-billing-and-distribution/spec.md, Constraints).
 //
 // Every environment owns its resources: its own Worker, D1 sign-in database, KV namespace, queues,
 // Workflow, Neon branch, Hyperdrive configurations, secrets and call-limit counter. Nothing here is a
@@ -42,35 +42,35 @@ export const NOT_CREATED = "not-created-yet";
 /** Production, on its own workers.dev address (the learner has no custom domain). */
 export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
   production: {
-    workerName: "learn-mcp-step-19",
-    betterAuthUrl: "https://learn-mcp-step-19.yaseen-fde3.workers.dev",
-    d1: { name: "learn-mcp-step-19-auth", id: "8d637bcc-9720-4a69-8b9a-850b2a8b1796" },
-    cache: { name: "learn-mcp-step-19-cache", id: "77c02643a95e46a59f9c7c2ffe3d2bc5" },
-    hyperdrive: { shared: "f0324f28c7e54cb390cf9b74757bc100", saffron: "863368206b9f48f49d1f614fa1510cf3" },
-    callLimitNamespace: "1019",
-    neonBranch: "step-19",
+    workerName: "learn-mcp-step-20",
+    betterAuthUrl: "https://learn-mcp-step-20.yaseen-fde4.workers.dev",
+    d1: { name: "learn-mcp-step-20-auth", id: NOT_CREATED },
+    cache: { name: "learn-mcp-step-20-cache", id: NOT_CREATED },
+    hyperdrive: { shared: NOT_CREATED, saffron: NOT_CREATED },
+    callLimitNamespace: "1020",
+    neonBranch: "step-20",
   },
 };
 
 /**
  * Dev and the tests: everything runs locally (D1, KV, queues, the Workflow and the Durable Object
  * are simulated), and Hyperdrive's local connection strings come from .env (`npm run db:connector`),
- * pointing at the step-19-dev branch. The IDs are only local names.
+ * pointing at the step-20-dev branch. The IDs are only local names.
  */
 export const LOCAL: Environment = {
-  workerName: "learn-mcp-step-19-dev",
+  workerName: "learn-mcp-step-20-dev",
   betterAuthUrl: "http://localhost:8787",
   // cf's D1 commands take only an ID shaped like a real one, even for --local, so the local
   // database has a made-up UUID that no remote database has.
-  d1: { name: "learn-mcp-step-19-dev-auth", id: "00000000-0000-4000-8000-000000003019" },
-  cache: { name: "learn-mcp-step-19-dev-cache", id: "learn-mcp-step-19-dev-cache" },
-  hyperdrive: { shared: "learn-mcp-step-19-dev", saffron: "learn-mcp-step-19-dev-saffron" },
-  callLimitNamespace: "3019",
-  neonBranch: "step-19-dev",
+  d1: { name: "learn-mcp-step-20-dev-auth", id: "00000000-0000-4000-8000-000000003020" },
+  cache: { name: "learn-mcp-step-20-dev-cache", id: "learn-mcp-step-20-dev-cache" },
+  hyperdrive: { shared: "learn-mcp-step-20-dev", saffron: "learn-mcp-step-20-dev-saffron" },
+  callLimitNamespace: "3020",
+  neonBranch: "step-20-dev",
 };
 
 /** The environment for a deployed mode, or an error for anything else, so a typo can't deploy. */
 export function deployedEnvironment(mode: string | undefined): Environment {
   if (mode === "production") return ENVIRONMENTS[mode];
-  throw new Error(`Unknown mode "${mode}": use production (step 19 has no staging).`);
+  throw new Error(`Unknown mode "${mode}": use production (step 20 has no staging).`);
 }

@@ -1,9 +1,9 @@
 {
-  "name": "learn-mcp-step-19",
+  "name": "learn-mcp-step-20",
   "version": "1.1.1",
   "private": true,
   "type": "module",
-  "description": "Step 19: Stockroom's sales server with an intent-driven sales dashboard (generative UI), in dev and production (modes of cloudflare.config.ts, built and deployed with the Cloudflare CLI)",
+  "description": "Step 20: Stockroom's sales server with plans, monthly usage limits and Stripe test-mode billing, in dev and production (modes of cloudflare.config.ts, built and deployed with the Cloudflare CLI)",
   "scripts": {
     "build:skills": "node scripts/build-skills.ts",
     "build:widgets": "node scripts/build-widgets.ts",
@@ -13,7 +13,7 @@
     "build:production": "npm run build:skills && npm run build:widgets && cf build --mode production",
     "deploy": "npm run deploy:production",
     "deploy:production": "npm run build:skills && npm run build:widgets && node scripts/deploy.ts production",
-    "versions:production": "cf workers versions list --worker learn-mcp-step-19",
+    "versions:production": "cf workers versions list --worker learn-mcp-step-20",
     "version:production": "node scripts/live-version.ts production",
     "rollout:production": "node scripts/rollout.ts production",
     "secrets:production": "npm run build:skills && npm run build:widgets && node scripts/set-secrets.ts production",
@@ -51,6 +51,7 @@
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "stripe": "23.3.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

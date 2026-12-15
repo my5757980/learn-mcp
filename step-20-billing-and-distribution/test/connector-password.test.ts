@@ -101,9 +101,9 @@ describe("every tenant database", () => {
       ["HYPERDRIVE_SAFFRON", "saffron", LOCAL_SAFFRON_VARIABLE],
     ]);
     // Step 18: each environment names its configurations after its own Worker.
-    expect(TENANT_TARGETS.map((target) => hyperdriveConfigName("learn-mcp-step-19", target))).toEqual([
-      "learn-mcp-step-19",
-      "learn-mcp-step-19-saffron",
+    expect(TENANT_TARGETS.map((target) => hyperdriveConfigName("learn-mcp-step-20", target))).toEqual([
+      "learn-mcp-step-20",
+      "learn-mcp-step-20-saffron",
     ]);
   });
 
@@ -127,7 +127,7 @@ describe("every tenant database", () => {
       [TENANT_TARGETS[0], OWNER_URL, "neondb"],
       [TENANT_TARGETS[1], SAFFRON_URL, "tenant_saffron"],
     ] as const) {
-      const name = hyperdriveConfigName("learn-mcp-step-19", target);
+      const name = hyperdriveConfigName("learn-mcp-step-20", target);
       const body = JSON.parse(hyperdriveCreateBody(name, url, "Pass_word-3"));
       expect(body).toEqual({
         name,

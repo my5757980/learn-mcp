@@ -1,5 +1,5 @@
-// npm run db:connector (the step-19-dev branch: writes .env), and npm run
-// db:connector:production (the step-19 branch: creates or updates that
+// npm run db:connector (the step-20-dev branch: writes .env), and npm run
+// db:connector:production (the step-20 branch: creates or updates that
 // environment's two Hyperdrive configurations through cf). contracts/db-scripts.md.
 //
 // Gives stockroom_app (migration 0007) a login with a new random password, then hands that

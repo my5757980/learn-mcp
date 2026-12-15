@@ -1,4 +1,4 @@
-// npm run rollout:production (step 18, RELEASE.md; step 19 has no staging): set which Worker
+// npm run rollout:production (step 18, RELEASE.md; step 20 has no staging): set which Worker
 // versions serve an environment's traffic, and how much each gets, with `cf workers deployments
 // create --strategy percentage`. The same command is the gradual rollout and the rollback:
 //

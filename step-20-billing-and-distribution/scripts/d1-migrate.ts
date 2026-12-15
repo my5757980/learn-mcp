@@ -1,4 +1,4 @@
-// npm run db:auth:local and db:auth:production (step 18; step 19 has no staging): applies the sign-in schema
+// npm run db:auth:local and db:auth:production (step 18; step 20 has no staging): applies the sign-in schema
 // in migrations/ to one environment's D1 database with `cf d1 migrations apply`, which takes the
 // database's ID, not its name, and writes to the remote database unless --local is given
 // (AGENTS.md, Working in a step). The ID comes from environments.ts, so a mode can only ever reach

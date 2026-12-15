@@ -1,6 +1,6 @@
 // The database owner's connection string, for the scripts that change the database
-// (contracts/db-scripts.md). `node --env-file=.env` (the step-19-dev branch) or
-// `--env-file=.env.production` (the step-19 branch; step 19 has no staging)
+// (contracts/db-scripts.md). `node --env-file=.env` (the step-20-dev branch) or
+// `--env-file=.env.production` (the step-20 branch; step 20 has no staging)
 // loads it from a git-ignored file. It is never printed,
 // and the Worker never sees it: the Worker reaches Neon only through Hyperdrive, as stockroom_app.
 import pg from "pg";
@@ -16,8 +16,8 @@ export function ownerUrl(variable: OwnerVariable = "DATABASE_OWNER_URL"): string
   const url = process.env[variable]?.trim();
   if (!url) {
     console.error(
-      `${variable} is missing. Write it into .env (the step-19-dev branch) or .env.production ` +
-        "(step-19) without printing it, as .env.example shows.",
+      `${variable} is missing. Write it into .env (the step-20-dev branch) or .env.production ` +
+        "(step-20) without printing it, as .env.example shows.",
     );
     process.exit(1);
   }

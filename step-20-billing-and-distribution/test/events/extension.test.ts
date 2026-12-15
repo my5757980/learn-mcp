@@ -33,7 +33,7 @@ describe("the Events extension", () => {
   const withoutMeta = (result: Record<string, unknown> | undefined) => {
     const { _meta, ...rest } = result ?? {};
     // Step 19: the release's own version, so a release bump (1.0.1, then 1.1.0) can't break this test.
-    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-19", version: SERVER_VERSION } });
+    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-20", version: SERVER_VERSION } });
     return rest;
   };
 

@@ -1,4 +1,4 @@
-// npm run people:production (step 18; step 19 has no staging, specs/step-18-deploy-and-test/
+// npm run people:production (step 18; step 20 has no staging, specs/step-18-deploy-and-test/
 // plan.md, decision 7): made-up people on a deployed environment, for the live isolation check
 // (scripts/isolation-live.ts) and the eval gate (scripts/evals.ts).
 //
@@ -302,7 +302,7 @@ export function mcpClient(origin: string, token: string) {
     if (typeof name === "string") headers["Mcp-Name"] = name;
     const _meta = {
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-      "io.modelcontextprotocol/clientInfo": { name: "step-19-live-check", version: "1.0.0" },
+      "io.modelcontextprotocol/clientInfo": { name: "step-20-live-check", version: "1.0.0" },
       "io.modelcontextprotocol/clientCapabilities": {},
     };
     const response = await fetch(`${origin}/mcp`, {

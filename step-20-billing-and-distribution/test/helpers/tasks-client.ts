@@ -115,7 +115,7 @@ export async function tasksClient(options: TasksClientOptions = {}): Promise<Tas
     const id = nextId++;
     const meta = {
       [PROTOCOL_VERSION_META_KEY]: VERSION,
-      [CLIENT_INFO_META_KEY]: { name: "step-19-tasks-tests", version: "1.0.0" },
+      [CLIENT_INFO_META_KEY]: { name: "step-20-tasks-tests", version: "1.0.0" },
       [CLIENT_CAPABILITIES_META_KEY]: request.capabilities ?? declared,
     };
     const field = NAME_FIELD[method];

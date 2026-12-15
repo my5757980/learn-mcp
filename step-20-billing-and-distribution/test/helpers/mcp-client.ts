@@ -46,7 +46,7 @@ export async function connectClient(era: Era = "modern", options: ConnectClientO
     },
   });
   const client = new Client(
-    { name: "step-19-tests", version: "1.0.0" },
+    { name: "step-20-tests", version: "1.0.0" },
     // The SDK client defaults to the 2025 sequence, so the modern era is pinned explicitly.
     {
       versionNegotiation: { mode: era === "modern" ? { pin: "2026-07-28" } : "legacy" },

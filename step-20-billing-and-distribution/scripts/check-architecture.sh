@@ -6,7 +6,7 @@
 # It searches the Worker's code (src/) for every rule in ARCHITECTURE.md that a search can check, and
 # prints "R<n> <rule>: <file>:<line>: <the line>" for each place that crosses one. It exits 1 if any
 # rule is crossed, and 2 if a folder or an allowed file it needs is missing or a search fails, so a
-# broken check never passes quietly. CI runs it on every push (.github/workflows/step-19-tests.yml).
+# broken check never passes quietly. CI runs it on every push (.github/workflows/step-20-tests.yml).
 #
 # What it can't catch, because it reads text and doesn't understand the code:
 # - code that reaches the same thing another way: a dynamic import, a renamed re-export of `pg`, a

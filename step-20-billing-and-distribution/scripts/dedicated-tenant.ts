@@ -1,4 +1,4 @@
-// npm run db:tenant:saffron (step-19-dev, the local D1) and db:tenant:saffron:production (step-19,
+// npm run db:tenant:saffron (step-20-dev, the local D1) and db:tenant:saffron:production (step-20,
 // production's D1). contracts/db-scripts.md;
 // TENANCY.md.
 //

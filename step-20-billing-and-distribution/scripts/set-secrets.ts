@@ -1,4 +1,4 @@
-// npm run secrets:production (step 18; step 19 has no staging, specs/step-18-deploy-and-test/
+// npm run secrets:production (step 18; step 20 has no staging, specs/step-18-deploy-and-test/
 // spec.md US2): an environment's first deploy, carrying its two secrets. cloudflare.config.ts declares
 // BETTER_AUTH_SECRET and CONFIRM_STATE_KEY with bindings.secret(), so cf refuses to deploy a Worker
 // that lacks them, and the first deploy must bring them (`cf deploy --secrets-file`).
