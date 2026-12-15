@@ -1,0 +1,5 @@
+{
+  "about": "The pass rate the release gate must not drop below (npm run evals -- --gate, scripts/evals.ts; specs/step-18-deploy-and-test/spec.md FR-007). It is step 17's final manual pass of evals/tool-choice.json: 28 of 30 in claude.ai (Haiku 5.5) and 29 of 30 in ChatGPT (step-17-testing-and-observability/evals/manual-pass.md). The lower of the two is the floor until an automated run against staging sets its own.",
+  "passed": 28,
+  "total": 30
+}

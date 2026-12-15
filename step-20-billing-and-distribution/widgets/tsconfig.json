@@ -1,0 +1,21 @@
+{
+  // The screens run in the host's sandboxed iframe, so they get the DOM's types and React's JSX, not
+  // the Workers runtime's. Their tests (test/widgets) run in Node, so Node's types are here too.
+  // `npm run typecheck` runs `tsc -p widgets` after the server's own check.
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    // vite/client declares the stylesheet imports that Vite inlines.
+    "types": ["node", "vite/client"]
+  },
+  "include": [".", "../test/widgets", "../src/shared"],
+  "exclude": ["dist"]
+}

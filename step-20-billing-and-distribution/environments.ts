@@ -1,0 +1,76 @@
+// Step 18: what differs between dev and the deployed environments (specs/step-18-deploy-and-test/plan.md,
+// decisions 2 and 4). cloudflare.config.ts builds each mode's complete configuration from this table,
+// and the scripts read it for names and IDs, so a name or an ID is written in one place only.
+//
+// Step 19 deploys production only (specs/step-19-generative-ui-dashboard/plan.md, decision 1): the
+// account holds 8 of its 10 Hyperdrive configurations, and a staging environment would need two more.
+// Steps 16 to 18 keep theirs, because they stay live while they are graded.
+//
+// Every environment owns its resources: its own Worker, D1 sign-in database, KV namespace, queues,
+// Workflow, Neon branch, Hyperdrive configurations, secrets and call-limit counter. Nothing here is a
+// secret: the IDs only name resources in the account, and the secrets themselves are set with
+// `cf workers secrets update` from the learner's own terminal (scripts/set-secrets.ts). Node 26 runs
+// the scripts that import this file directly, so it uses no TypeScript-only syntax beyond types.
+
+/** The modes that deploy to Cloudflare. */
+export type DeployedMode = "production";
+
+/** The modes that run on the learner's computer: `cf dev` (development) and Vitest (test). */
+export type LocalMode = "development" | "test";
+
+/** One environment's names and IDs. */
+export interface Environment {
+  /** The Worker's name. Queue and Workflow names start with it (src/shared/resource-names.ts). */
+  workerName: string;
+  /** The server's public origin: Better Auth's base URL and the token audience's origin. */
+  betterAuthUrl: string;
+  /** The D1 sign-in database. */
+  d1: { name: string; id: string };
+  /** The KV namespace for company settings and other small cached values. */
+  cache: { name: string; id: string };
+  /** The Hyperdrive configurations: the shared database and the dedicated company's (tenant_saffron). */
+  hyperdrive: { shared: string; saffron: string };
+  /** The call limit's namespace: a number unique in the account, so no two environments share a counter. */
+  callLimitNamespace: string;
+  /** The Neon branch in the learn-mcp-2 project that the Hyperdrive configurations reach. */
+  neonBranch: string;
+}
+
+/** A resource that hasn't been created yet; deploying with one fails instead of reaching another's. */
+export const NOT_CREATED = "not-created-yet";
+
+/** Production, on its own workers.dev address (the learner has no custom domain). */
+export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
+  production: {
+    workerName: "learn-mcp-step-19",
+    betterAuthUrl: "https://learn-mcp-step-19.yaseen-fde3.workers.dev",
+    d1: { name: "learn-mcp-step-19-auth", id: "8d637bcc-9720-4a69-8b9a-850b2a8b1796" },
+    cache: { name: "learn-mcp-step-19-cache", id: "77c02643a95e46a59f9c7c2ffe3d2bc5" },
+    hyperdrive: { shared: "f0324f28c7e54cb390cf9b74757bc100", saffron: "863368206b9f48f49d1f614fa1510cf3" },
+    callLimitNamespace: "1019",
+    neonBranch: "step-19",
+  },
+};
+
+/**
+ * Dev and the tests: everything runs locally (D1, KV, queues, the Workflow and the Durable Object
+ * are simulated), and Hyperdrive's local connection strings come from .env (`npm run db:connector`),
+ * pointing at the step-19-dev branch. The IDs are only local names.
+ */
+export const LOCAL: Environment = {
+  workerName: "learn-mcp-step-19-dev",
+  betterAuthUrl: "http://localhost:8787",
+  // cf's D1 commands take only an ID shaped like a real one, even for --local, so the local
+  // database has a made-up UUID that no remote database has.
+  d1: { name: "learn-mcp-step-19-dev-auth", id: "00000000-0000-4000-8000-000000003019" },
+  cache: { name: "learn-mcp-step-19-dev-cache", id: "learn-mcp-step-19-dev-cache" },
+  hyperdrive: { shared: "learn-mcp-step-19-dev", saffron: "learn-mcp-step-19-dev-saffron" },
+  callLimitNamespace: "3019",
+  neonBranch: "step-19-dev",
+};
+
+/** The environment for a deployed mode, or an error for anything else, so a typo can't deploy. */
+export function deployedEnvironment(mode: string | undefined): Environment {
+  if (mode === "production") return ENVIRONMENTS[mode];
+  throw new Error(`Unknown mode "${mode}": use production (step 19 has no staging).`);
+}
