@@ -25,6 +25,11 @@ cd "$(dirname "$0")/.."
 
 crossings=0
 
+# Files the rules already allow but nobody has written yet. A rule and the code it governs never change
+# in the same commit, so step 20's rules came first. Each one moves to the list of needed files below
+# once it exists.
+coming="src/billing/usage-client.ts src/billing/upgrade-link.ts src/billing/stripe.ts src/billing/store.ts src/billing/webhook.ts"
+
 # Stops the check: something it needs isn't there, so it can't say the code is fine.
 broken() {
   echo "check-architecture: $1" >&2
@@ -38,6 +43,10 @@ for file in src/sales/db.ts db/tenant.ts src/tenancy/router.ts src/state/user-st
   src/tenancy/settings.ts src/tenancy/tier.ts src/auth/auth.ts src/auth/page-routes.ts src/index.ts \
   src/sales/page-marker.ts src/security/confirm.ts; do
   [ -f "$file" ] || broken "$file is missing, so a rule's allowed list is out of date. Update ARCHITECTURE.md first."
+done
+
+for file in $coming; do
+  [ -f "$file" ] || echo "check-architecture: $file isn't written yet; the rules already cover it."
 done
 
 # Prints every "file:line:text" in the code under the given paths that matches the pattern, skipping
@@ -83,10 +92,12 @@ check() {
 check "R1 database-driver" "(from|require\(|import\()[[:space:]]*['\"]pg(/[^'\"]*)?['\"]" "src" src/sales/db.ts
 
 # R2: in the Worker, only src/sales/db.ts starts a transaction and calls setCompany, and only
-# db/tenant.ts (which db.ts imports) calls set_config. The owner's scripts in db/ may do both.
+# db/tenant.ts (which db.ts imports) calls set_config. The owner's scripts in db/ may do both. Only db.ts
+# asks company_for_checkout, the one question that has no company yet.
 check "R2 transactions" "['\"\`][[:space:]]*(BEGIN|START TRANSACTION)\b" "src" src/sales/db.ts
 check "R2 transactions" "\bsetCompany[[:space:]]*\(" "src" src/sales/db.ts
 check "R2 transactions" "set_config[[:space:]]*\(" "src db" db/tenant.ts
+check "R2 transactions" "\bcompany_for_checkout\b" "src" src/sales/db.ts
 
 # R3: only the tenant router reads a Hyperdrive binding.
 check "R3 hyperdrive" "\bHYPERDRIVE(_[A-Z0-9]+)?\b" "src" src/tenancy/router.ts
@@ -94,16 +105,20 @@ check "R3 hyperdrive" "\bHYPERDRIVE(_[A-Z0-9]+)?\b" "src" src/tenancy/router.ts
 # R4: no tool's input names a company or a person; both come from the verified token.
 check "R4 tool-inputs" "\b(org|user|company|tenant)_?[iI]d[[:space:]]*:[[:space:]]*z\." "src/tools"
 
-# R5: only the user-state client names a Durable Object, and only with tenantObjectName.
-check "R5 object-names" "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "src" src/state/user-state-client.ts
-named=$(search "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" src/state/user-state-client.ts)
-[ -n "$named" ] || broken "src/state/user-state-client.ts no longer names a Durable Object. Update ARCHITECTURE.md first."
-while IFS= read -r line; do
-  case "$line" in
-    *"tenantObjectName("*) ;;
-    *) echo "R5 object-names: $line (the name must come from tenantObjectName)"; crossings=$((crossings + 1)) ;;
-  esac
-done <<< "$named"
+# R5: only the two object clients name a Durable Object, and only with tenantObjectName.
+check "R5 object-names" "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "src" \
+  src/state/user-state-client.ts src/billing/usage-client.ts
+for file in src/state/user-state-client.ts src/billing/usage-client.ts; do
+  [ -f "$file" ] || continue # only a file in the "coming" list can be missing here
+  named=$(search "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "$file")
+  [ -n "$named" ] || broken "$file doesn't name a Durable Object. Update ARCHITECTURE.md first."
+  while IFS= read -r line; do
+    case "$line" in
+      *"tenantObjectName("*) ;;
+      *) echo "R5 object-names: $line (the name must come from tenantObjectName)"; crossings=$((crossings + 1)) ;;
+    esac
+  done <<< "$named"
+done
 
 # R6: only settings.ts and tier.ts use the KV namespace, and there every key comes from tenantKey.
 check "R6 kv-keys" "\bCACHE\b" "src" src/tenancy/settings.ts src/tenancy/tier.ts
@@ -126,12 +141,24 @@ for file in src/tenancy/settings.ts src/tenancy/tier.ts; do
   fi
 done
 
-# R7: the two secrets are read only where they are needed.
+# R7: each secret is read only where it is needed.
 check "R7 secrets" "\b(BETTER_AUTH_SECRET|CONFIRM_STATE_KEY)\b" "src" \
-  src/auth/auth.ts src/auth/page-routes.ts src/index.ts src/sales/page-marker.ts src/security/confirm.ts
+  src/auth/auth.ts src/auth/page-routes.ts src/index.ts src/sales/page-marker.ts src/security/confirm.ts \
+  src/billing/upgrade-link.ts
+check "R7 secrets" "\b(STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)\b" "src" src/billing/stripe.ts
+
+# R8: only Stripe's webhook changes a company's plan. The statements live in the billing store, the one
+# function that changes a plan is called only by the webhook, and nothing in the server writes the plans.
+writes="(INSERT INTO|UPDATE|DELETE FROM)[[:space:]]+(public\.)?"
+check "R8 plan-changes" "${writes}(company_plans|checkout_sessions|stripe_events)\b" "src" src/billing/store.ts
+check "R8 plan-changes" "${writes}plans\b" "src"
+check "R8 plan-changes" "\bapplyPlanEvent[[:space:]]*(<[^>]*>)?\(" "src" src/billing/store.ts src/billing/webhook.ts
+
+# R9: only the Stripe client file imports Stripe's library.
+check "R9 stripe-client" "(from|require\(|import\()[[:space:]]*['\"]stripe(/[^'\"]*)?['\"]" "src" src/billing/stripe.ts
 
 if [ "$crossings" -gt 0 ]; then
   echo "check-architecture: $crossings place(s) cross a rule in ARCHITECTURE.md." >&2
   exit 1
 fi
-echo "check-architecture: all 7 rules hold."
+echo "check-architecture: all 9 rules hold."
