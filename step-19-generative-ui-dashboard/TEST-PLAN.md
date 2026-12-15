@@ -137,6 +137,8 @@ arguments: then judge by the screen's parts and its period label.
 **Step 19's pass, 14 December 2026, production 1.1.0:** claude.ai 15 of 20, ChatGPT 17 of 20 (13 and
 15 if D18 and D19 must also show the task status screen). Claude Desktop wasn't run. Each call was
 checked in the server's log (`tool.audit` and `dashboard.shown`), because ChatGPT hides arguments.
+1.1.1, live since 15 December, adds only the dashboard's scope row and the stored-text note, so it was
+checked with the tests and the live cross-tenant checks (23 of 23), not with this pass.
 
 - ¹ D18: both clients called `generate_sales_report` first (server log 07:42:16 and 08:27:19 UTC),
   and the server refused it with `needs_tasks`, because neither client declares the Tasks extension.

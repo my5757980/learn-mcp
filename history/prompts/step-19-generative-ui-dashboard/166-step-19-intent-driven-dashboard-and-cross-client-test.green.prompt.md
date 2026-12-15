@@ -24,15 +24,19 @@ files:
  - step-19-generative-ui-dashboard/evals/dashboard-intents.json, evals/dashboard-score.ts (new); scripts/evals.ts (--set dashboard); scripts/check-architecture.sh; scripts/widget-bundles.ts
  - step-19-generative-ui-dashboard/scripts/isolation-live.ts (both companies' dashboards before and after the order)
  - step-19-generative-ui-dashboard/test/dashboard/, test/evals/dashboard-score.test.ts, dashboard-set.test.ts, test/widgets/dashboard.test.tsx (new); test/events/extension.test.ts (reads SERVER_VERSION) and other updated tests
+ - step-19-generative-ui-dashboard/src/security/scopes.ts, src/security/audit.ts, package.json, package-lock.json, src/version.ts, test/dashboard/show-sales-dashboard.test.ts (1.1.1)
  - .github/workflows/step-19-tests.yml (new)
- - step-19-generative-ui-dashboard/DASHBOARD.md (new), CHANGELOG.md (1.1.0), OBSERVABILITY.md, RELEASE.md (the four queues in the one-time setup), TEST-PLAN.md (sections 1, 4, 5, 6 and 7 filled)
+ - step-19-generative-ui-dashboard/DASHBOARD.md (new), CHANGELOG.md (1.1.0 and 1.1.1), OBSERVABILITY.md, RELEASE.md (the four queues in the one-time setup), TEST-PLAN.md (sections 1, 4, 5, 6 and 7 filled)
  - step-19-generative-ui-dashboard/NOTES.md, claude.png, chatgpt.png (new)
  - history/prompts/step-19-generative-ui-dashboard/166-step-19-intent-driven-dashboard-and-cross-client-test.green.prompt.md
 tests:
  - npm run typecheck: passes, including after the isolation-live.ts change
- - npm run isolation:production: 23 of 23 cross-tenant checks pass, 3 of them new for the dashboard (company A's dashboard counts and lists order #1201; company B's is unchanged; the staff member sees company A's figures)
+ - npm run isolation:production: 23 of 23 cross-tenant checks pass, 3 of them new for the dashboard (company A's dashboard counts and lists order #1201; company B's is unchanged; the staff member sees company A's figures); 23 of 23 again on 1.1.1 (order #1202)
+ - npm run version:production: 20 of 20 answers from 1.1.1
  - npm run evals -- --set dashboard --dry-run and npm run evals -- --dry-run: every prompt's tool is in production's list (29 tools for the manager and for staff); no API key, so no run through the Claude API
- - Workers tests three files at a time on this 4 GB computer (the 14 dashboard, eval and contract files first, then the rest of the 111 files in batches)
+ - Workers tests, all 125 files, three at a time on this 4 GB computer: one failure (the scope table had no row for show_sales_dashboard), fixed in 1.1.1
+ - On 1.1.1, one file at a time: scopes, hardening, dashboard, contract, widget-resources and cross-tenant (183 tests pass); the 19 widget and build files (189 tests pass)
+ - CI: GitHub started no run for this step's push (none on the fork since 13 December)
  - Manual pass on production 1.1.0: claude.ai 15 of 20 and ChatGPT 17 of 20 dashboard prompts; the dashboard screen rows (order of parts, arrows, tables, dashed forecast, period switch without a new message) and the text fallback pass in both; company B's dashboard shows only company B in both
  - Privacy, NUL and invisible-character scans before each commit
 ---
@@ -55,6 +59,12 @@ Verbatim, in order (the first two came between step 18's tag and the start of st
   yet, the second deployed (not reproduced here).
 - Reflection answers: "Approved parts, server data"; "ChatGPT hides arguments"; "Stripe billing
   (step 20)".
+- "short mayyy batoooooo"
+- "kar diaa haii band sab agayyy continueee karoooo" (after Claude asked for Chrome to be closed: the
+  fix's tests had been stopped because the computer ran low on memory)
+- On 15 December, after a restart: /model and /effort, then "continue".
+- "asan lafzoo mayyy batooo kia bol rahayyy hooooo"
+- "haaaaaa" (yes to closing Chrome's background processes and running step 19's tests)
 
 ## Response snapshot
 
@@ -73,17 +83,22 @@ Verbatim, in order (the first two came between step 18's tag and the start of st
 - Saved claude.png and chatgpt.png (two intents, two different dashboards each, cropped), filled
   TEST-PLAN.md, added the queues to RELEASE.md, and wrote NOTES.md (URL first, where generative UI
   helped and where a fixed screen was better, Reflection last).
+- Ran the whole Workers suite before tagging. It found `show_sales_dashboard` missing from step 16's
+  scope table, and the other per-tool lists showed it missing from the tools whose answers end with the
+  stored-text note. Released both as 1.1.1 with a test, deployed it, and passed the live cross-tenant
+  checks again.
 
 ## Outcome
 
 - ✅ Impact: Stockroom's sales assistant now builds a dashboard from the question in both clients, with
   live data for the caller's company only; ChatGPT chose it for 11 of the 13 dashboard intents,
   claude.ai for 8.
-- 🧪 Tests: typecheck, the Workers tests in batches, the live cross-tenant checks (23 of 23), the eval
-  dry runs, and the manual pass (15 and 17 of 20).
+- 🧪 Tests: typecheck, the whole Workers suite, the fix's tests on 1.1.1, the live cross-tenant checks
+  (23 of 23, twice), the eval dry runs, and the manual pass (15 and 17 of 20).
 - 📁 Files: the step 19 folder, its spec, the CI workflow, screenshots and NOTES.md.
-- 🔁 Next prompts: the learner adds the GitHub secrets (step 18's T012), records the defence videos
-  (steps 4, 8, 10, 15 and 18) and submits the form by 17 January 2027; then step 20.
+- 🔁 Next prompts: the learner checks the repository's Actions settings (no CI run since 13 December),
+  adds the GitHub secrets (step 18's T012), records the defence videos (steps 4, 8, 10, 15 and 18) and
+  submits the form by 17 January 2027; then step 20.
 - 🧠 Reflection: generative UI pays off for questions with several views; for one view, a fixed screen
   is as good and more predictable, and both models mostly knew the difference.
 
@@ -94,9 +109,11 @@ Verbatim, in order (the first two came between step 18's tag and the start of st
   answered D14 with `answer_business_question`; neither client declares Tasks, so D18 was refused with
   `needs_tasks`; ChatGPT showed "Network error" on its first D01 attempt although the server answered;
   the first deploy failed because the queues didn't exist; step 18's events test still expects
-  version 1.0.0.
+  version 1.0.0; the new tool was missing from two of step 16's per-tool lists, and only the full test
+  run caught it; a background test run was stopped when the computer ran low on memory.
 - Graders run and results (PASS/FAIL): manual pass on production, claude.ai 15 of 20 and ChatGPT 17 of
-  20; live cross-tenant checks PASS (23 of 23); eval dry runs PASS.
+  20; live cross-tenant checks PASS (23 of 23 on 1.1.0 and on 1.1.1); eval dry runs PASS; Workers suite
+  FAIL on 1.1.0 (1 test), the same test PASS on 1.1.1.
 - Prompt variant (if applicable): none.
 - Next experiment (smallest change to try): say in `show_sales_dashboard`'s description that "this
   month so far with the latest orders", "since we started" and "my draft and my import together" are

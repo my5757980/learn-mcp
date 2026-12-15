@@ -7,7 +7,7 @@ Step 19 isn't a milestone, so it has no defence video.
 ## What was built
 
 Step 19 is a copy of step 18 with one new tool and a fifth screen. It runs on production only and was
-released as 1.1.0 ([CHANGELOG.md](./CHANGELOG.md)).
+released as 1.1.0, then 1.1.1 with two fixes ([CHANGELOG.md](./CHANGELOG.md)).
 
 - **`show_sales_dashboard`**, read-only, for any member. The model picks 1 to 6 approved parts (key
   figures, sales by month, top products, top customers, the latest orders, a forecast, the person's own
@@ -146,7 +146,7 @@ If D18 and D19 also had to show the task status screen, the totals would be 13 a
   14 December, 3 of them new in this step. As the staff member, it placed order #1201 in company A
   (customer 7, one P-02, PKR 1,450). Company A's dashboard for this month then counted and listed it,
   company B's was unchanged and didn't list it, and the staff member's dashboard showed company A's
-  figures.
+  figures. All 23 passed again on 15 December, after 1.1.1 went live (order #1202).
 - **By hand, as company B's admin.** This month's dashboard in claude.ai (07:55 UTC) and in ChatGPT
   (08:51 UTC) showed revenue PKR 0.00, no orders and no #1201. Company A's, at 08:36 UTC (D09 in
   ChatGPT), showed #1201's PKR 1,450.
@@ -167,6 +167,17 @@ If D18 and D19 also had to show the task status screen, the totals would be 13 a
 - **A test pinned to a version.** Step 18's `test/events/extension.test.ts` expects version 1.0.0 in
   `serverInfo`, so it has failed since step 18 released 1.0.1. Step 19's copy reads `SERVER_VERSION`
   instead. I left step 18 as it was tagged.
+- **Two gaps the full test run found, fixed in 1.1.1.** Before tagging the step, all 125 Workers test
+  files ran, and one test failed: `show_sales_dashboard` had no row in step 16's scope table, so it
+  asked for every scope, `company:admin` included. The other lists kept per tool showed a second gap:
+  its answers didn't end with step 16's note that names and other stored text are data, not
+  instructions. 1.1.1 adds both, with a test of the note, and has been live since 15 December
+  (`npm run version:production`: 20 of 20 answers from 1.1.1). The 20 prompts above ran on 1.1.0. Both
+  clients' tokens hold all three scopes, so for them 1.1.1 only adds the note.
+- **No CI run.** GitHub has started no workflow run on this fork since 13 December, although step 19's
+  workflow is active: step 18's push on 14 December and step 19's got none. The tests ran on my
+  computer instead: the whole suite before the fix, then on 1.1.1 the files it touches, the contract
+  and cross-tenant tests, and the widget and build tests.
 - **The local test database.** The tests read the git-ignored `.env.test` (the local test Postgres's
   port and binaries), so it doesn't come with a copy of the code. I copied it from step 18 by hand.
   On this 4 GB computer the suite runs three files at a time.
