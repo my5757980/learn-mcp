@@ -49,9 +49,9 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
   production: {
     workerName: "learn-mcp-step-20",
     betterAuthUrl: "https://learn-mcp-step-20.yaseen-fde4.workers.dev",
-    d1: { name: "learn-mcp-step-20-auth", id: NOT_CREATED },
-    cache: { name: "learn-mcp-step-20-cache", id: NOT_CREATED },
-    hyperdrive: { shared: NOT_CREATED, saffron: NOT_CREATED },
+    d1: { name: "learn-mcp-step-20-auth", id: "8c93fdd1-4bd4-4ec1-a06f-11973637aacb" },
+    cache: { name: "learn-mcp-step-20-cache", id: "8b668c69131d46349c58233f4c317d12" },
+    hyperdrive: { shared: "63bdaa5286d241fbbf79294237f4602e", saffron: "facc18d9488f4e82877b2ed33e555f77" },
     callLimitNamespace: "1020",
     neonBranch: "step-20",
     upgradeLinks: "on",
