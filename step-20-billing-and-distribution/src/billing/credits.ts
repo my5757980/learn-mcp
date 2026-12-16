@@ -9,6 +9,7 @@
 // Free tools let a company at its limit still see its plan and upgrade, follow and approve work it has
 // already paid for, and manage its members. Taking someone's access away must never wait for a payment.
 
+import { csvLines } from "../imports/csv";
 import { choosePeriod, monthCount } from "../reports/period";
 
 /** A fixed cost, or one worked out from the call's checked arguments. */
@@ -35,12 +36,11 @@ function periodReport(input: Record<string, unknown>): number {
 }
 
 /**
- * 1 credit for every 50 lines after the header, rounded up. It only counts the lines, and leaves
- * reading them to the tool: a quoted value with a line break in it makes the file a little longer, never
- * cheaper.
+ * 1 credit for every 50 lines after the header, rounded up. The lines are the importer's own, so every
+ * row it would read is paid for, whichever line ending the file has.
  */
 function importLines(input: Record<string, unknown>): number {
-  const lines = (text(input.csv) ?? "").split("\n").filter((line) => line.trim() !== "").length;
+  const lines = csvLines(text(input.csv) ?? "").filter((line) => line.trim() !== "").length;
   return Math.max(1, Math.ceil((lines - 1) / IMPORT_LINES_PER_CREDIT));
 }
 

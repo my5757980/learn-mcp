@@ -19,6 +19,9 @@
 // its arguments in canonical JSON. A state replayed by anyone else, for another call, or after 5 minutes
 // is refused. The state is signed, not encrypted: it holds the tool's name and nothing secret.
 //
+// Each confirmation works once (step 20). It carries an ID of its own, and the person's own Durable Object
+// remembers the ones they used, so a confirmed call that is sent again never does the thing twice.
+//
 // Step 20 uses the same seal to ask the person to open a page outside the chat (URL-mode elicitation):
 // `askToOpen` and `answerToOpen`, at the end of this file.
 
@@ -32,8 +35,10 @@ import {
 } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { userState } from "../state/user-state-client";
 import { declaresForms, declaresLinks } from "../tasks/declared";
 import type { TenantContext } from "../tenant";
+import { draftUnreachableResult } from "../tools/draft-view";
 import { errorResult } from "../tools/results";
 import { canonicalJson } from "./canonical";
 
@@ -49,8 +54,11 @@ export const CONFIRM_INPUT = "confirm";
 /** Marks the binding as this server's, version 1, so no other use of the key can produce it. */
 const BIND_PREFIX = "stockroom.confirm.v1";
 
-/** What the sealed state holds: the tool's name, for the person reading it. Nothing secret. */
-type Sealed = { tool: string };
+/**
+ * What the sealed state holds: the tool's name, for the person reading it, and a confirmation's own ID, by
+ * which it is used once. Nothing secret.
+ */
+type Sealed = { tool: string; id?: string };
 
 /**
  * The optional argument of every confirmed tool, for clients without forms. Its description tells the
@@ -119,20 +127,18 @@ function codecFor(key: string, ctx: TenantContext, request: BoundCall, ttlSecond
   });
 }
 
-/** Undefined when `sealed` is good for this call, or the reason it isn't. */
-async function check(
-  codec: ReturnType<typeof codecFor>,
-  sealed: string,
-  extra: ServerContext,
-  tool: string,
-): Promise<string | undefined> {
+/** What a sealed state turned out to be: good for this call, with its ID, or the reason it isn't. */
+type Checked = { good: true; id: string | undefined } | { good: false; reason: string };
+
+/** Checks the seal, the expiry and the binding. */
+async function check(codec: ReturnType<typeof codecFor>, sealed: string, extra: ServerContext, tool: string): Promise<Checked> {
   try {
     const payload = await codec.verify(sealed, extra);
-    return payload.tool === tool ? undefined : "bind";
+    return payload.tool === tool ? { good: true, id: payload.id } : { good: false, reason: "bind" };
   } catch (error) {
     // The codec throws a fixed reason code, never the payload or the binding.
     const reason = error instanceof Error ? error.message : "malformed";
-    return Object.hasOwn(REASONS, reason) ? reason : "malformed";
+    return { good: false, reason: Object.hasOwn(REASONS, reason) ? reason : "malformed" };
   }
 }
 
@@ -153,8 +159,43 @@ function refused(ctx: TenantContext, request: ConfirmRequest, reason: string): C
   };
 }
 
+/** The refusal of a confirmation that was used already. It never says that nothing was changed: the first call may have done it. */
+function usedAlready(ctx: TenantContext, request: ConfirmRequest): Confirmation {
+  logRefused(ctx, request.tool, "used");
+  return {
+    confirmed: false,
+    result: errorResult(
+      "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so check " +
+        `that first. To do it once more, call ${request.tool} again without a confirmation.`,
+    ),
+  };
+}
+
+/**
+ * The last check before a tool acts: a confirmation works once. Without it, one confirmed call that is sent
+ * again within its 5 minutes would start and charge a second report, or import the same orders twice. The
+ * person's own object decides, one call at a time; when it can't be reached, nothing is confirmed.
+ */
+async function useOnce(ctx: TenantContext, request: ConfirmRequest, id: string | undefined): Promise<Confirmation> {
+  // Every confirmation this version makes has an ID.
+  if (id === undefined) return refused(ctx, request, "malformed");
+  let first: boolean;
+  try {
+    first = await userState(ctx).useConfirmation(id);
+  } catch (error) {
+    const text = "Not done: the confirmation couldn't be checked just now. Nothing was changed. Try again in a few seconds.";
+    return { confirmed: false, result: draftUnreachableResult(request.tool, ctx, error, text) };
+  }
+  return first ? { confirmed: true } : usedAlready(ctx, request);
+}
+
 /** A typed word as the person meant it: spaces around it and capitals don't matter. */
 const normalize = (typed: string) => typed.trim().toUpperCase();
+
+/** Whether a call brings an answer to an earlier question, in either of the two ways. */
+export function bringsAnswer(extra: ServerContext, confirmation: string | undefined): boolean {
+  return confirmation !== undefined || extra.mcpReq.inputResponses !== undefined || extra.mcpReq.requestState() !== undefined;
+}
 
 /**
  * Asks for, or checks, the person's confirmation of `request`. Returns `{ confirmed: true }` only when
@@ -174,8 +215,8 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
 
   // 3, second call: a client without forms sends the sealed confirmation back as an argument.
   if (request.confirmation !== undefined) {
-    const problem = await check(codec, request.confirmation, extra, request.tool);
-    return problem === undefined ? { confirmed: true } : refused(ctx, request, problem);
+    const checked = await check(codec, request.confirmation, extra, request.tool);
+    return checked.good ? useOnce(ctx, request, checked.id) : refused(ctx, request, checked.reason);
   }
 
   // 2: a retry of an input_required answer carries the form's answer and the state.
@@ -183,8 +224,8 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
   const state = extra.mcpReq.requestState();
   if (responses !== undefined || state !== undefined) {
     if (typeof state !== "string") return refused(ctx, request, "missing");
-    const problem = await check(codec, state, extra, request.tool);
-    if (problem !== undefined) return refused(ctx, request, problem);
+    const checked = await check(codec, state, extra, request.tool);
+    if (!checked.good) return refused(ctx, request, checked.reason);
     const answer = TypedAnswer.safeParse(acceptedContent(responses, CONFIRM_INPUT));
     if (!answer.success) {
       return { confirmed: false, result: errorResult(`Not done: the person didn't confirm. Nothing was changed.`) };
@@ -195,11 +236,12 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
         result: errorResult(`Not done: the typed word didn't match ${request.word}. Nothing was changed.`),
       };
     }
-    return { confirmed: true };
+    // Only a yes uses it up: after a no or a wrong word the person may still answer the same form.
+    return useOnce(ctx, request, checked.id);
   }
 
   // 1: the first call. Seal this call's binding, then ask.
-  const sealed = await codec.mint({ tool: request.tool }, extra);
+  const sealed = await codec.mint({ tool: request.tool, id: crypto.randomUUID() }, extra);
   if (declaresForms(extra.mcpReq.envelope)) {
     return {
       confirmed: false,
@@ -286,14 +328,14 @@ export async function answerToOpen(extra: ServerContext, ctx: TenantContext, req
   if (responses === undefined && state === undefined) return { kind: "none" };
 
   const key = stateKey();
-  const problem =
+  const checked: Checked =
     key === null || typeof state !== "string"
-      ? "missing"
+      ? { good: false, reason: "missing" }
       : await check(codecFor(key, ctx, request, request.ttlSeconds), state, extra, request.tool);
-  if (problem !== undefined) {
-    logRefused(ctx, request.tool, problem);
+  if (!checked.good) {
+    logRefused(ctx, request.tool, checked.reason);
     // "has expired" without the 5 minutes: this answer had longer.
-    const why = problem === "expired" ? "has expired" : REASONS[problem];
+    const why = checked.reason === "expired" ? "has expired" : REASONS[checked.reason];
     return { kind: "refused", result: errorResult(`The answer ${why}. Nothing was changed. Call ${request.tool} again to start over.`) };
   }
   const answer = inputResponse(responses, OPEN_INPUT);

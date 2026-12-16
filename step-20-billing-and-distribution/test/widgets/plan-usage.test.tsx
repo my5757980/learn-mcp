@@ -24,7 +24,7 @@ const VIEW: MyPlanView = {
 };
 
 /** What the server sends with UPGRADE_LINKS off, for a directory that allows no plans in an app. */
-const LINKS_OFF: MyPlanView = { ...VIEW, plan: null, bigger_plans: [], can_upgrade: false, plans_page: null };
+const LINKS_OFF: MyPlanView = { period: VIEW.period, credits: VIEW.credits, resets_on: VIEW.resets_on };
 
 function render(view: MyPlanView, more: { loading?: boolean; message?: string } = {}): string {
   const status = more.message === undefined ? null : { message: more.message, tone: "info" as const };

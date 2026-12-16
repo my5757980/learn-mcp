@@ -1,8 +1,11 @@
 import { createRequestStateCodec } from "@modelcontextprotocol/server";
-import { env } from "cloudflare:workers";
+import { createExecutionContext } from "cloudflare:test";
+import { env, withEnv } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import worker from "../../src/index";
 import { bindValue } from "../../src/security/confirm";
-import { callOnce, confirmationIn, connectClient } from "../helpers/mcp-client";
+import type { UserState } from "../../src/state/user-state";
+import { type Send, callOnce, confirmationIn, connectClient } from "../helpers/mcp-client";
 import { type TasksClient, tasksClient } from "../helpers/tasks-client";
 import { newSharedCompany, personIn } from "../helpers/tenancy";
 import type { TestPerson } from "../helpers/seed";
@@ -113,6 +116,54 @@ describe("a two-call confirmation, for a client without forms", () => {
     const done = await callOnce(client, "remove_member", { ...args, confirmation });
     expect(done.isError, done.text).toBe(false);
     expect(await stillMember(first)).toBe(false);
+  });
+
+  it("does the thing once: the same confirmed call, sent again, changes nothing and says why", async () => {
+    const { orgId } = await newSharedCompany();
+    const client = await connectClient("modern", { token: (await personIn(orgId, "admin")).token });
+    const args = { sales_threshold: "4321" };
+    const confirmation = confirmationIn(await callOnce(client, "update_company_settings", args))!;
+    const first = await callOnce(client, "update_company_settings", { ...args, confirmation });
+    expect(first.isError, first.text).toBe(false);
+
+    const again = await callOnce(client, "update_company_settings", { ...args, confirmation });
+    expect(again.isError).toBe(true);
+    // Not "nothing was changed": the first call did change it.
+    expect(again.text).toBe(
+      "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so check that first. " +
+        "To do it once more, call update_company_settings again without a confirmation.",
+    );
+    // Asking again gives another confirmation, which works.
+    const next = confirmationIn(await callOnce(client, "update_company_settings", args))!;
+    expect(next).not.toBe(confirmation);
+    expect((await callOnce(client, "update_company_settings", { ...args, confirmation: next })).isError).toBe(false);
+  });
+
+  it("does nothing when the person's object can't say whether the confirmation was used", async () => {
+    const { orgId } = await newSharedCompany();
+    const { token } = await personIn(orgId, "admin");
+    const args = { sales_threshold: "5432" };
+    const confirmation = confirmationIn(await callOnce(await connectClient("modern", { token }), "update_company_settings", args))!;
+    // The object counts the change, then can't be reached for the confirmation.
+    const real = env.USER_STATE;
+    const failing = {
+      getByName: (name: string) => ({
+        takeWriteSlot: () => real.getByName(name).takeWriteSlot(),
+        useConfirmation: async () => {
+          throw new Error("the object couldn't be reached");
+        },
+      }),
+    } as unknown as DurableObjectNamespace<UserState>;
+    const send: Send = (request) =>
+      withEnv({ ...env, USER_STATE: failing }, () =>
+        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), env, createExecutionContext()),
+      ) as Promise<Response>;
+    const refused = await callOnce(await connectClient("modern", { token, send }), "update_company_settings", { ...args, confirmation });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toMatch(/^Not done: the confirmation couldn't be checked just now\. Nothing was changed\. Try again in a few seconds\. \(ref [0-9a-f-]{36}\)/);
+    // It wasn't used up, so the same confirmation works once the object answers.
+    const done = await callOnce(await connectClient("modern", { token }), "update_company_settings", { ...args, confirmation });
+    expect(done.isError, done.text).toBe(false);
   });
 
   it("refuses a changed confirmation, one for other arguments, and one from another person", async () => {

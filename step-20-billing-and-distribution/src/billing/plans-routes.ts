@@ -58,7 +58,17 @@ const REFUSALS: Record<Extract<PaymentStart, { kind: "refused" }>["why"], { stat
     status: 409,
     text: "A payment for this company was just made, and Stripe's confirmation is on its way. Open this page again in a minute.",
   },
+  payment_unconfirmed: {
+    status: 409,
+    text:
+      "This company has paid, but Stripe's confirmation never reached us, so no second payment was started. The people who run this " +
+      "server can see that in their log. The plan changes as soon as they have the confirmation sent again.",
+  },
   never_paid: { status: 409, text: "This company has no subscription yet, so there is nothing to change. Choose a plan here." },
+  not_known_to_stripe: {
+    status: 409,
+    text: "Stripe has no record of this company's subscription any more, so there is nothing to change. Choose a plan here to start a new one.",
+  },
 };
 
 const NOT_STARTED = "The payment page couldn't be opened just now. Nothing was charged and nothing was changed. Try again in a minute.";

@@ -2,9 +2,10 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { TOOL_CREDITS, creditsFor, creditsText } from "../../src/billing/credits";
 import { dayName, resetsOn } from "../../src/billing/month";
-import { PAID_PLAN_IDS, PLAN_IDS, listPlans, readCompanyPlan } from "../../src/billing/store";
+import { PAID_PLAN_IDS, PLAN_IDS, listPlans, planOfPrice, readCompanyPlan } from "../../src/billing/store";
 import { PRICE_PREFIX } from "../../src/billing/stripe";
 import { costText, creditsLeft, limitReached, priceText, shareText, statusText, usageText } from "../../src/billing/words";
+import { parseOrdersCsv } from "../../src/imports/csv";
 import { withSharedDatabase } from "../../src/tenancy/router";
 import { connectClient } from "../helpers/mcp-client";
 import { uniqueOrgId } from "../helpers/pg";
@@ -51,6 +52,17 @@ describe("the cost of a call", () => {
   ])("grows with an import's lines: %i lines", (lines, credits) => {
     const csv = `order_date,customer_id,product_code,quantity\n${"2026-11-02,1,P-2,1\n".repeat(lines)}\n\n`;
     expect(creditsFor("bulk_import_orders", { csv })).toBe(credits);
+    // The same file costs the same, however its lines end: the importer reads all three.
+    for (const ending of ["\r\n", "\r"]) expect(creditsFor("bulk_import_orders", { csv: csv.replaceAll("\n", ending) }), JSON.stringify(ending)).toBe(credits);
+  });
+
+  it("counts every row that an import would add", () => {
+    // Lines ended in all three ways, with a blank one, as a file that was edited on two computers has.
+    const rows = Array.from({ length: 120 }, (_, row) => `2026-11-02,1,P-2,1${["\n", "\r", "\r\n"][row % 3]}${row === 60 ? "\r" : ""}`);
+    const csv = `\uFEFForder_date,customer_id,product_code,quantity\r${rows.join("")}`;
+    const parsed = parseOrdersCsv(csv);
+    expect(parsed.ok && parsed.rows.length).toBe(120);
+    expect(creditsFor("bulk_import_orders", { csv })).toBe(3);
   });
 
   it("is unknown for a tool nobody priced, whatever its name", () => {
@@ -69,7 +81,10 @@ describe("the price list", () => {
     // Work in progress compares plans by their place in PLAN_IDS (src/billing/run-time-plan.ts).
     expect(plans.map((plan) => plan.id)).toEqual([...PLAN_IDS]);
     expect(plans.filter((plan) => plan.monthlyPriceCents > 0).map((plan) => plan.id)).toEqual([...PAID_PLAN_IDS]);
-    for (const plan of plans.slice(1)) expect(plan.priceLookupKey?.startsWith(PRICE_PREFIX)).toBe(true);
+    for (const plan of plans.slice(1)) {
+      expect(plan.priceLookupKey?.startsWith(PRICE_PREFIX)).toBe(true);
+      expect(planOfPrice(plan.priceLookupKey)).toBe(plan.id);
+    }
   });
 
   it("puts a company that never paid on the free plan, without a row of its own", async () => {

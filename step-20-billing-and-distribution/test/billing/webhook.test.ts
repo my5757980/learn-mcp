@@ -174,8 +174,8 @@ describe("an older event that arrives after a newer one", () => {
 
     await deliverEvent(priceChange(ids.subscription, "team", at + 30));
     await deliverEvent(priceChange(ids.subscription, "team", at + 60));
-    // Nor can the payment that started it, when Stripe sends a second event about the same session.
-    await deliverEvent({ ...paidEvent(ids, { created: at + 60 }), type: "checkout.session.async_payment_succeeded" });
+    // Nor can the payment that started it, should Stripe make a second event about the same session.
+    await deliverEvent(paidEvent(ids, { created: at + 60 }));
     expect(await planRow(orgId)).toMatchObject({ plan_id: "free", status: "ended" });
     expect(webhookLines().slice(2).map((line) => line.why ?? line.outcome)).toEqual(["already_ended", "already_ended", "already_ended"]);
   });
@@ -217,11 +217,24 @@ describe("a subscription's later events", () => {
 
   it("change nothing for a price that isn't one of our plans", async () => {
     const { orgId, ids, at } = await paidCompany("pro");
-    for (const [index, price] of [null, "someone_elses_price", "stockroom_gold_monthly"].entries()) {
+    for (const [index, price] of [null, "someone_elses_price", "stockroom_gold_monthly", "stockroom_professional"].entries()) {
       expect((await deliverEvent(subscriptionEvent({ id: ids.subscription, price }, { created: at + 10 + index }))).status).toBe(200);
     }
     expect(await planRow(orgId)).toMatchObject({ plan_id: "pro", status: "active" });
-    expect(webhookLines().slice(1).map((line) => line.why)).toEqual(["unknown_price", "unknown_price", "unknown_price"]);
+    expect(webhookLines().slice(1).map((line) => line.why)).toEqual(["unknown_price", "unknown_price", "unknown_price", "unknown_price"]);
+  });
+
+  it("keep the plan of a company that pays an older price of it, through a failed payment too", async () => {
+    const { orgId, ids, at } = await paidCompany("pro");
+    // The price list has another key for Pro by now. Stripe never changes the price a company already pays.
+    const now = (status: string, after: number) =>
+      deliverEvent(subscriptionEvent({ id: ids.subscription, status, price: "stockroom_pro_2025" }, { created: at + after }));
+    await now("active", 10);
+    expect(await planRow(orgId)).toMatchObject({ plan_id: "pro", status: "active" });
+    await now("unpaid", 20);
+    expect(await planRow(orgId)).toMatchObject({ plan_id: "free", status: "unpaid" });
+    await now("active", 30);
+    expect(await planRow(orgId)).toMatchObject({ plan_id: "pro", status: "active" });
   });
 
   it("change nothing for a subscription the company had before", async () => {

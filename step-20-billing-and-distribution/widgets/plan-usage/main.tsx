@@ -68,7 +68,7 @@ function PlanUsageScreen() {
       view={view}
       loading={loading}
       status={status}
-      onOpen={() => plans_page !== null && void openPlans(plans_page)}
+      onOpen={() => plans_page !== undefined && void openPlans(plans_page)}
       onCheck={() => void checkAgain()}
     />
   );

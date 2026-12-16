@@ -199,6 +199,16 @@ export class StripeFake {
   nextSession: string | undefined;
   /** True while Stripe can't be reached at all. */
   down = false;
+  /** What opening the portal answers, when a test wants something else than its page. */
+  portalAnswer: (() => Response) | undefined;
+  /** False once the server was moved here from another account: then every customer it names is unknown. */
+  private knowsCustomers = true;
+
+  /** What the server finds after a move to a new test account, as when a sandbox ended: none of its payments. */
+  moved(): void {
+    this.sessions.clear();
+    this.knowsCustomers = false;
+  }
 
   /** What was asked, in order, with each session's ID. */
   get asked(): string[] {
@@ -228,6 +238,7 @@ export class StripeFake {
       const data = this.prices.filter((price) => price.lookup_key === fields["lookup_keys[0]"]);
       return Response.json({ object: "list", data, has_more: false });
     }
+    if (what.startsWith("POST ") && fields.customer !== undefined && !this.knowsCustomers) return unknownId("customer");
     if (what === "POST /v1/checkout/sessions") {
       const id = this.nextSession ?? stripeId("cs_test");
       this.sessions.set(id, "open");
@@ -235,11 +246,12 @@ export class StripeFake {
     }
     if (what === "GET /v1/billing_portal/configurations") return Response.json({ object: "list", data: this.portals, has_more: false });
     if (what === "POST /v1/billing_portal/sessions") {
+      if (this.portalAnswer !== undefined) return this.portalAnswer();
       return Response.json({ id: "bps_test", object: "billing_portal.session", url: PORTAL_PAGE });
     }
     const [, id, expire] = /^(?:GET|POST) \/v1\/checkout\/sessions\/(cs_[A-Za-z0-9_]+)(\/expire)?$/.exec(what) ?? [];
     const status = id === undefined ? undefined : this.sessions.get(id);
-    if (id === undefined || status === undefined) return stripeError(404, "No such object.");
+    if (id === undefined || status === undefined) return unknownId("session", 404);
     if (expire === undefined) return Response.json({ id, object: "checkout.session", status });
     if (status !== "open") return stripeError(400, "Only open sessions can be expired.");
     this.sessions.set(id, "expired");
@@ -252,8 +264,13 @@ export const checkoutPage = (sessionId: string) => `https://checkout.stripe.com/
 /** The address of the fake's customer portal. */
 export const PORTAL_PAGE = "https://billing.stripe.com/p/session/test";
 
-function stripeError(status: number, message: string): Response {
-  return Response.json({ error: { type: "invalid_request_error", message } }, { status });
+function stripeError(status: number, message: string, more: { code?: string; param?: string } = {}): Response {
+  return Response.json({ error: { type: "invalid_request_error", message, ...more } }, { status });
+}
+
+/** Stripe's answer to an ID it doesn't have: 404 when the address names it, 400 when a field does. */
+function unknownId(param: string, status = 400): Response {
+  return stripeError(status, `No such ${param}.`, { code: "resource_missing", param });
 }
 
 /**

@@ -85,7 +85,8 @@ be read, the call is refused too: a limit that lets everything through when it i
 **Before a costly call** the person is asked. A report that would use 20% or more of the month says what
 it uses and what it leaves, and needs a typed word (a form where the client has forms, two calls where
 it doesn't; step 16's sealed `requestState` either way). On Free a year's report is 24%, so it asks. On
-Pro it is below 1%, so it doesn't. An import always asked; its question now states the cost too.
+Pro it is below 1%, so it doesn't. An import always asked; its question now states the cost too. Each yes
+counts once: the same confirmed call, sent again, starts nothing and costs nothing.
 
 ## Upgrading
 
@@ -145,29 +146,31 @@ left to do, 400 for an unsigned or live event, and 503 only when trying later ca
 
 Run these in **your own terminal**, from this folder. No key goes into a chat, a file or a commit.
 
-1. Get the secret key of a Stripe test account (a *sandbox*), in one of two ways:
-   - **With a Stripe account:** open your sandbox's **API keys** page in the dashboard and reveal the
-     secret key. It starts with `sk_test_`.
-   - **Without one,** for example where Stripe doesn't open accounts yet: Stripe's own tool makes a
-     sandbox at once. It prints a `secret_key` that starts with `rkcs_test_`:
+**With a Stripe account,** open your test account's (your *sandbox*'s) **API keys** page in the dashboard
+and reveal the secret key. It starts with `sk_test_`. Then run this, paste the key when it asks (it isn't
+shown) and press Enter:
 
-     ```text
-     npx -y @stripe/cli@1.56.4 sandbox create --email <your email>
-     ```
+```text
+npm run stripe:setup:production
+```
 
-     This sandbox ends after **7 days**, with everything in it. Until you make a new one and go on with
-     step 2, nobody can pay, and everything else keeps working. A company that paid in the old sandbox
-     keeps its plan, but can't change it any more, because the new one doesn't know its payments.
-2. Run:
+**Without one,** for example where Stripe doesn't open accounts yet, run this instead. Stripe's own tool
+makes a sandbox from your email address, and its key goes straight on without being shown:
 
-   ```text
-   npm run stripe:setup:production
-   ```
+```text
+npm run stripe:setup:production -- --new-sandbox <your email>
+```
 
-   Paste the key when it asks (it isn't shown) and press Enter. The script reads the plans from Neon and
-   makes what is missing in Stripe: two monthly prices, the customer portal's settings and the webhook
-   endpoint. Then it gives the Worker its two secrets. Running it again is safe, and is how you change
-   the key.
+Such a sandbox ends after **7 days**, with everything in it. Until you run the same command again, nobody
+can pay, and everything else keeps working. A company that paid in the old sandbox keeps its plan. The new
+one doesn't know its payments, so to move to another plan an admin pays anew, and there is nothing left to
+cancel.
+
+Either way the script reads the plans from Neon and makes what is missing in Stripe: two monthly prices,
+the customer portal's settings and the webhook endpoint. Then it gives the Worker its two secrets, checks
+that the server believes what Stripe signs, and sends it every event of the last 30 days that Stripe
+couldn't deliver. Running it again is safe. It is how you change the key, and how you put right a payment
+that the server never heard of.
 
 To put in one secret by hand instead, for example after rolling the webhook's secret in the dashboard,
 use these. Each one asks for the value without showing it:
@@ -178,8 +181,8 @@ npx cf workers secrets update STRIPE_WEBHOOK_SECRET --worker learn-mcp-step-20 -
 ```
 
 The endpoint's address is `https://learn-mcp-step-20.yaseen-fde4.workers.dev/stripe/webhook`, and it
-needs four events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-`customer.subscription.updated` and `customer.subscription.deleted`.
+needs three events: `checkout.session.completed`, `customer.subscription.updated` and
+`customer.subscription.deleted`.
 
 **Until that is done** the server runs with the placeholder `change-me` in both secrets. It counts,
 limits and shows the plan, and every way to pay answers that payments aren't set up.
@@ -188,7 +191,9 @@ limits and shows the plan, and every way to pay answers that payments aren't set
 `4000 0000 0000 0002` is always declined, so the plan must stay as it was.
 
 **Changing a price.** Stripe never changes a price's amount. Add a new lookup key and amount in a
-migration, then run the setup again. The companies on the old price keep it until they switch.
+migration, then run the setup again. The companies on the old price keep it, and their plan, until they
+switch. The new key must begin like the old one, with `stockroom_pro_` or `stockroom_team_`: that is how
+the server knows which plan a price is for.
 
 ## Watching it
 
@@ -198,6 +203,8 @@ migration, then run the setup again. The companies on the old price keep it unti
   the older subscription in Stripe and give the money back.
 - `checkout.failed` with `StripeSetupError`: a price or the portal settings are missing. Run the setup
   again.
+- `checkout.paid_unconfirmed`: a company paid more than an hour ago and Stripe's event never arrived, so
+  it is still on its old plan. Run the setup again, which sends the lost events.
 - `usage.unreachable`: calls are refused because the plan or the counter can't be read.
 
 Why is this company at its limit? As the owner:
@@ -210,6 +217,8 @@ GROUP BY tool ORDER BY 3 DESC;
 
 ## What it doesn't do
 
+- **Cards only.** A card is paid or refused at once. A bank payment can fail days after the payment page
+  is done, and then the plan would have to be taken back.
 - **No refunds or invoices of our own.** Stripe's dashboard and portal have them.
 - **Work that fails later keeps its credits.** A report or an import is charged when it starts. If it
   fails in the background the credits aren't given back, because the work was done.

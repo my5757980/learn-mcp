@@ -1,5 +1,7 @@
 import { RESOURCE_MIME_TYPE, registerAppResource } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { env } from "cloudflare:workers";
+import { plansPageUrl } from "../billing/links";
 import { SCREENS } from "./bundles.generated";
 
 // The screens (FR-004, FR-020; research R3, contracts/mcp-tools.md "UI resources"); step 14 adds the
@@ -12,7 +14,9 @@ import { SCREENS } from "./bundles.generated";
 
 type ScreenName = keyof typeof SCREENS;
 
-const DETAILS: Record<ScreenName, { title: string; description: string }> = {
+type Details = { title: string; description: string };
+
+const DETAILS: Record<ScreenName, Details> = {
   "orders-table": {
     title: "Orders table",
     description: "Shows list_orders' orders in a table, newest first, with a button that loads more.",
@@ -41,16 +45,26 @@ const DETAILS: Record<ScreenName, { title: string; description: string }> = {
   "plan-usage": {
     title: "Plan and usage",
     description:
-      "Shows get_my_plan's answer: this month's credits as a bar, the day they start again and, where the server " +
-      "shows plans, the company's plan with a button that opens the plans page in the browser. It takes no payment.",
+      "Shows get_my_plan's answer: the company's plan, this month's credits as a bar, the day they start again, and " +
+      "a button that opens the plans page in the browser. It takes no payment.",
   },
 };
+
+/** The same screen where plans may not be shown (src/billing/links.ts): its answer has the month alone. */
+const USAGE_ALONE: Details = {
+  title: "Usage this month",
+  description: "Shows get_my_plan's answer: this month's credits as a bar, and the day they start again.",
+};
+
+function detailsOf(name: ScreenName): Details {
+  return name === "plan-usage" && plansPageUrl(env) === null ? USAGE_ALONE : DETAILS[name];
+}
 
 /** Serves the screens as ui:// resources, each at its build's address. */
 export function registerScreens(server: McpServer): void {
   for (const name of Object.keys(SCREENS) as ScreenName[]) {
     const { uri, html } = SCREENS[name];
-    registerAppResource(server, name, uri, { ...DETAILS[name], mimeType: RESOURCE_MIME_TYPE }, async () => ({
+    registerAppResource(server, name, uri, { ...detailsOf(name), mimeType: RESOURCE_MIME_TYPE }, async () => ({
       contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: html }],
     }));
   }

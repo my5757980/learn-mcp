@@ -42,10 +42,18 @@ function tooManyRows(count: number): string {
   return `The CSV has ${count.toLocaleString("en-US")} rows; one import takes at most ${MAX_ROWS.toLocaleString("en-US")}. Split the file and import each part.`;
 }
 
+/**
+ * The CSV's lines, whichever line ending the file has. Step 20 prices an import by the same lines
+ * (src/billing/credits.ts), so no file can hold more rows than it pays for.
+ */
+export function csvLines(csv: string): string[] {
+  const text = csv.charCodeAt(0) === BYTE_ORDER_MARK ? csv.slice(1) : csv;
+  return text.split(/\r\n|\n|\r/);
+}
+
 /** Splits the CSV into rows, or refuses it. */
 export function parseOrdersCsv(csv: string): ParsedCsv {
-  const text = csv.charCodeAt(0) === BYTE_ORDER_MARK ? csv.slice(1) : csv;
-  const lines = text.split(/\r\n|\n|\r/);
+  const lines = csvLines(csv);
   const isBlank = (line: string) => line.trim() === "";
 
   const headerIndex = lines.findIndex((line) => !isBlank(line));

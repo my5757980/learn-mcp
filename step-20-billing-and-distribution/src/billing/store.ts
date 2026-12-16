@@ -16,6 +16,15 @@ export type PlanId = (typeof PLAN_IDS)[number];
 export const PAID_PLAN_IDS = ["pro", "team"] as const;
 export type PaidPlanId = (typeof PAID_PLAN_IDS)[number];
 
+/**
+ * The plan that a price is for, from the price's lookup key: every key is stockroom_<plan>_ and then anything
+ * (migration 0021). When a plan gets a new price the old one keeps its key, so a company that still pays it
+ * stays on its plan (BILLING.md, "Changing a price").
+ */
+export function planOfPrice(lookupKey: string | null): PaidPlanId | null {
+  return PAID_PLAN_IDS.find((id) => lookupKey?.startsWith(`stockroom_${id}_`)) ?? null;
+}
+
 /** One plan, as the price list has it. */
 export interface Plan {
   id: PlanId;
@@ -116,13 +125,14 @@ export async function saveCheckout(db: TenantDb, checkout: NewCheckout): Promise
  * have been paid without Stripe's event reaching us, and only Stripe can say.
  */
 const OPEN_SESSIONS = sql`
-  SELECT session_id FROM public.checkout_sessions
+  SELECT session_id, expires_at < now() AS past_its_time FROM public.checkout_sessions
   WHERE org_id = $1 AND state = 'open'
   ORDER BY created_at, session_id`;
 
 /** The company's Checkout sessions to end before a new one is made. */
-export async function openCheckouts(db: TenantDb): Promise<string[]> {
-  return (await db.query<{ session_id: string }>(OPEN_SESSIONS)).map((row) => row.session_id);
+export async function openCheckouts(db: TenantDb): Promise<{ sessionId: string; pastItsTime: boolean }[]> {
+  const rows = await db.query<{ session_id: string; past_its_time: boolean }>(OPEN_SESSIONS);
+  return rows.map((row) => ({ sessionId: row.session_id, pastItsTime: row.past_its_time }));
 }
 
 /** $2 the session. A session that was paid meanwhile stays paid. */
@@ -257,9 +267,9 @@ async function decide(db: TenantDb, row: LockedRow, event: PlanEvent): Promise<E
 
   let plan: PlanId = "free";
   if (event.status === "active" || event.status === "past_due") {
-    const priced = (await listPlans(db)).find((one) => one.priceLookupKey !== null && one.priceLookupKey === event.priceLookupKey);
-    if (priced === undefined) return { outcome: "ignored", why: "unknown_price" };
-    plan = priced.id;
+    const paid = planOfPrice(event.priceLookupKey);
+    if (paid === null) return { outcome: "ignored", why: "unknown_price" };
+    plan = paid;
   }
   await db.query(CHANGE_PLAN, plan, event.status, null, event.subscriptionId, event.status === "ended" ? null : event.endsAt, event.createdAt);
   return { outcome: "applied", plan, status: event.status };

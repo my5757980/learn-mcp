@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { DashboardOutput } from "../../src/dashboard/schema";
 import type { CreatedOrderOutput } from "../../src/tools/create-order";
-import type { GetMyPlanOutput } from "../../src/tools/get-my-plan";
+import type { GetMyPlanOutput, MyUsageOutput } from "../../src/tools/get-my-plan";
 import type { GetReportStatusOutput } from "../../src/tools/get-report-status";
 import type { SalesSummaryOutput } from "../../src/tools/get-sales-summary";
 import type { ListOrdersOutput } from "../../src/tools/list-orders";
@@ -28,5 +28,6 @@ export type SavedOrderFits = Fits<SavedOrder, z.infer<typeof CreatedOrderOutput>
 export type TaskStatusFits = Fits<ReportStatusView, z.infer<typeof GetReportStatusOutput>>;
 // Step 19: the dashboard screen reads show_sales_dashboard's parts.
 export type DashboardFits = Fits<DashboardView, z.infer<typeof DashboardOutput>>;
-// Step 20: the plan and usage screen reads get_my_plan's answer.
+// Step 20: the plan and usage screen reads get_my_plan's answer, with the plan or with the month alone.
 export type PlanUsageFits = Fits<MyPlanView, z.infer<typeof GetMyPlanOutput>>;
+export type UsageAloneFits = Fits<MyPlanView, z.infer<typeof MyUsageOutput>>;

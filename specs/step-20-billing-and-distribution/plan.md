@@ -73,10 +73,13 @@
    a tie the event is applied, except that an ended subscription stays ended.
 8. **The customer portal for changes.** A company with a running subscription is sent to Stripe's portal
    instead of a second Checkout. Before a new Checkout session is made, the company's other open ones are
-   ended.
+   ended. Cards only, so a session that is done is one that is paid. When Stripe doesn't know the company
+   (a new test account), it pays anew.
 9. **Costly actions ask first, once.** The two report tools gain a confirmation when the report needs 20%
    or more of the month's credits. The import already asks for IMPORT to be typed, so its message gains
-   the credits and the share instead of a second question.
+   the credits and the share instead of a second question. Each yes works once, for every confirmed tool:
+   it carries an ID, which the person's own object (`UserState`) remembers, so a call that is sent again
+   isn't charged again.
 10. **Plans are checked again at run time**, beside the role: the import consumer before it writes, the
     Workflow before each page and before it publishes. Each run and import keeps the plan it began on,
     and stops when the company's plan ranks lower.
@@ -89,13 +92,18 @@
     a new rule says only the billing store writes a company's plan (R8), and another that only
     `src/billing/stripe.ts` loads Stripe's library (R9).
 14. **Version 1.2.0**: two new tools, one new screen, an optional argument on two tools, nothing renamed.
+    Version 1.2.1 fixes what a review of it found (`CHANGELOG.md`).
+15. **A lost event is sent again, not worked around.** Only the webhook changes a plan (the README, rule
+    R8), so a payment whose event never came is not applied from Stripe's API. The company is told, the
+    log names it, and the setup script posts every event that Stripe couldn't deliver to the webhook,
+    signed.
 
 ## Interfaces
 
 - **`get_my_plan`** (read): no input. Output: `period` (`YYYY-MM`), `credits` (`used`, `limit`, `left`),
   `resets_on`, `plan` (`id`, `name`, `monthly_price_usd`, `monthly_credits`), `note` (a failed payment, or
-  the day a cancelled plan ends), `bigger_plans`, `can_upgrade` and `plans_page`. With links off, only the
-  period, the credits and the reset date say anything.
+  the day a cancelled plan ends), `bigger_plans`, `can_upgrade` and `plans_page`. With links off, the output
+  is only the period, the credits and the reset date, and the tool and its screen describe nothing else.
 - **`upgrade_plan`** (change, admins): `plan` (`pro` or `team`). Output: `state` (`open_link`,
   `already_on_plan`), `current_plan`, `link`. After the person agreed to open the page, and before Stripe
   confirms the payment: an error that says what is missing, as Claude's guide for links asks.
@@ -105,6 +113,7 @@
   signature, a live event or a body that is too large; 503 before Stripe is set up, when the database
   can't be reached or when the subscription isn't known yet, so Stripe sends the event again.
 - **Durable Object `CompanyUsage`**: `spend(credits, limit)`, `giveBack(credits, period)`, `read()`.
+- **Durable Object `UserState`** (step 11) gains `useConfirmation(id)`: true the first time only.
 
 ## Data (migrations 0021 and 0022)
 
@@ -131,8 +140,10 @@ policy, no TRUNCATE, and column-level UPDATE for the connector role.
 - Changed: `src/security/audit.ts`, `scopes.ts`, `src/sales/db.ts`, `src/tenancy/router.ts`,
   `src/index.ts`, `src/server.ts`, the report and import tools, their stores, the consumer and the
   Workflow, `cloudflare.config.ts`, `environments.ts`.
-- `scripts/stripe-setup.ts` and `scripts/stripe-objects.ts` (the part that talks only to Stripe);
-  `scripts/set-secrets.ts` (placeholders for the two Stripe secrets).
+- `scripts/stripe-setup.ts` with its parts: `stripe-objects.ts` (what it makes in Stripe),
+  `stripe-events.ts` (checks the webhook and sends the lost events) and `stripe-sandbox.ts` (a test account
+  for somebody who has none); `private-file.ts` (secrets for cf); `set-secrets.ts` (placeholders for the two
+  Stripe secrets).
 - `BILLING.md` (plans, costs, the flow, the setup, the limits of it), `DISTRIBUTION.md`, `NOTES.md`,
   `CHANGELOG.md`, `TEST-PLAN.md`, `ARCHITECTURE.md`.
 - `.github/workflows/step-20-tests.yml`, committed on its own.
@@ -140,6 +151,7 @@ policy, no TRUNCATE, and column-level UPDATE for the connector role.
 ## Risks
 
 - **No Stripe account for Pakistan.** A Stripe sandbox made from the command line lasts 7 days unless it
-  is claimed. The setup is one script that finds prices by name, so a new sandbox needs only new keys.
+  is claimed. The setup is one script that finds prices by name and can make the sandbox itself, so a new
+  one takes one command.
 - **Clients differ on URL mode.** The plain link is always there, and both ways are tested.
 - **A new Cloudflare account.** Every ID stays in `environments.ts`, so nothing else changes.

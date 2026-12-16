@@ -29,6 +29,7 @@
 - [x] T010 The webhook: signature, narrow lookup, one transaction, repeats, older events; BT-2, BT-3, BT-4.
 - [x] T011 The plans page: sign in, company, plan and usage, upgrade or manage for admins; BT-1.
 - [x] T012 `scripts/stripe-setup.ts` and the list of commands the learner runs.
+- [x] T012a The fixes from the review of 1.2.0, released as 1.2.1 (CHANGELOG.md), each with a test.
 
 ## Phase 5: US5, plan and upgrade from the chat
 
@@ -47,5 +48,5 @@
   the first deploy; `/mcp` answers; `isolation:production` passes.
 - [ ] T019 Stripe test mode: setup script, webhook, a test purchase.
 - [ ] T020 claude.ai and ChatGPT: reach a limit, upgrade, `get_my_plan`; `claude.png`, `chatgpt.png`.
-- [ ] T021 `.github/workflows/step-20-tests.yml`, committed on its own.
+- [x] T021 `.github/workflows/step-20-tests.yml`, committed on its own.
 - [ ] T022 NOTES.md (URL first, Reflection last), scans, commit, tag `step-20-done`, push.

@@ -141,6 +141,34 @@ describe("a year's report on the free plan", () => {
     expect(await runsOf(orgId)).toEqual([]);
   });
 
+  it("starts one report for one answer, however often the call is sent again", async () => {
+    const { orgId, client } = await freeCompany();
+    const asked = await client.callTool("start_sales_report", { year: YEAR });
+    const agree = () => retry(client, "start_sales_report", { year: YEAR }, "REPORT", asked.result?.requestState);
+
+    await using workflow = await introspectWorkflow(env.SALES_REPORT);
+    // Three at the same moment, as from a client that lost an answer, and one a little later.
+    const answers = [...(await Promise.all([agree(), agree(), agree()])), await agree()];
+    expect(answers.filter((answer) => answer.result?.structuredContent !== undefined)).toHaveLength(1);
+    expect(answers.map(textOf).filter((text) => text.startsWith("Not done again: this confirmation was used already"))).toHaveLength(3);
+    expect(await runsOf(orgId)).toHaveLength(1);
+    expect(await usedBy(orgId)).toBe(24);
+    const [instance] = await workflow.get();
+    await instance.waitForStepResult({ name: STEP.save });
+  });
+
+  it("starts nothing after a no, also when the company moved to a bigger plan in the meantime", async () => {
+    const { orgId, client } = await freeCompany();
+    const asked = await client.callTool("start_sales_report", { year: YEAR });
+    questionOf(asked);
+    // 24 credits are no large share of Pro's month any more, but the person was asked, and said no.
+    await putOnPlan(orgId, "pro");
+    const refused = await retry(client, "start_sales_report", { year: YEAR }, null, asked.result?.requestState);
+    expect(textOf(refused)).toBe("Not done: the person didn't confirm. Nothing was changed.");
+    expect(await runsOf(orgId)).toEqual([]);
+    expect(await usedBy(orgId)).toBe(0);
+  });
+
   it("binds the year it chose, when the call left it out", async () => {
     const { client } = await freeCompany();
     const asked = await client.callTool("start_sales_report", {});

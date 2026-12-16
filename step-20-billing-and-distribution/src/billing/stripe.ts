@@ -19,12 +19,7 @@ export interface StripeEnv {
 export const WEBHOOK_PATH = "/stripe/webhook";
 
 /** The events readStripeMessage uses, and so the ones scripts/stripe-setup.ts asks Stripe to send. */
-export const PLAN_EVENTS = [
-  "checkout.session.completed",
-  "checkout.session.async_payment_succeeded",
-  "customer.subscription.updated",
-  "customer.subscription.deleted",
-] as const;
+export const PLAN_EVENTS = ["checkout.session.completed", "customer.subscription.updated", "customer.subscription.deleted"] as const;
 
 /**
  * A test-mode key: a whole one (sk), a restricted one (rk), or the one of a sandbox that Stripe's own
@@ -83,8 +78,11 @@ export interface Payments {
   createCheckout(order: CheckoutOrder): Promise<{ sessionId: string; url: string; expiresAt: Date }>;
   /** Closes a payment page, so it can't be paid any more; "paid" when somebody already did. */
   endCheckout(sessionId: string): Promise<"ended" | "paid">;
-  /** Opens the customer portal, where an admin changes or cancels the plan, and gives its address. */
-  openPortal(visit: PortalVisit): Promise<string>;
+  /**
+   * Opens the customer portal, where an admin changes or cancels the plan, and gives its address. Null when
+   * this Stripe account doesn't know the customer.
+   */
+  openPortal(visit: PortalVisit): Promise<string | null>;
 }
 
 /** Stripe isn't set up the way this server needs: run `npm run stripe:setup:production` again. */
@@ -101,21 +99,39 @@ export function paymentErrorKind(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
+/**
+ * Whether Stripe has nothing with an ID it was given, in one of the request's fields when `field` says which.
+ * That happens when the server was moved to another test account, such as a new sandbox after the old one's 7
+ * days (BILLING.md): our records still name the old one's payments. What an account doesn't know, nobody can
+ * pay or change there.
+ */
+function isUnknown(error: unknown, field?: RegExp): boolean {
+  if (!(error instanceof Stripe.errors.StripeError) || error.code !== "resource_missing") return false;
+  return field === undefined || field.test(error.param ?? "");
+}
+
 /** The real thing. Call it only when paymentsReady. */
 export function stripePayments(env: StripeEnv): Payments {
   // The library's own API version is pinned with the package, and so is the webhook's (stripe-setup.ts).
   const stripe = new Stripe(env.STRIPE_SECRET_KEY, { timeout: 15_000, maxNetworkRetries: 1, telemetry: false });
   return {
     async createCheckout({ plan, companyName, customerId, returnUrl }) {
-      const session = await stripe.checkout.sessions.create({
+      const order = {
         mode: "subscription",
         line_items: [{ price: await priceOf(stripe, plan), quantity: 1 }],
+        // Cards only: a card is paid or refused at once. A bank payment can fail days after the page is done.
+        allowed_payment_method_types: ["card"],
         custom_text: { submit: { message: `Stockroom ${plan.name} plan for ${plainText(companyName)}.` } },
-        ...(customerId === null ? {} : { customer: customerId }),
         success_url: `${returnUrl}?paid=1`,
         cancel_url: returnUrl,
         expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60,
-      });
+      } satisfies Stripe.Checkout.SessionCreateParams;
+      const session = await (customerId === null
+        ? stripe.checkout.sessions.create(order)
+        : stripe.checkout.sessions.create({ ...order, customer: customerId }).catch((error: unknown) => {
+            if (isUnknown(error, /^customer$/)) return stripe.checkout.sessions.create(order);
+            throw error;
+          }));
       if (session.url === null) throw new Error("Stripe made a Checkout session without a page.");
       return { sessionId: session.id, url: session.url, expiresAt: new Date(session.expires_at * 1000) };
     },
@@ -125,6 +141,7 @@ export function stripePayments(env: StripeEnv): Payments {
         await stripe.checkout.sessions.expire(sessionId);
         return "ended";
       } catch (error) {
+        if (isUnknown(error)) return "ended";
         // Stripe ends only an open session. One that isn't was paid, or had ended by itself.
         const { status } = await stripe.checkout.sessions.retrieve(sessionId);
         if (status === "complete") return "paid";
@@ -134,15 +151,21 @@ export function stripePayments(env: StripeEnv): Payments {
     },
 
     async openPortal({ customerId, changeSubscription, returnUrl }) {
-      const session = await stripe.billingPortal.sessions.create({
-        customer: customerId,
-        configuration: await portalSettings(stripe),
-        return_url: returnUrl,
-        ...(changeSubscription === null
-          ? {}
-          : { flow_data: { type: "subscription_update" as const, subscription_update: { subscription: changeSubscription } } }),
-      });
-      return session.url;
+      const configuration = await portalSettings(stripe);
+      try {
+        const session = await stripe.billingPortal.sessions.create({
+          customer: customerId,
+          configuration,
+          return_url: returnUrl,
+          ...(changeSubscription === null
+            ? {}
+            : { flow_data: { type: "subscription_update" as const, subscription_update: { subscription: changeSubscription } } }),
+        });
+        return session.url;
+      } catch (error) {
+        if (isUnknown(error, /^(?:customer|flow_data)/)) return null;
+        throw error;
+      }
     },
   };
 }
@@ -205,9 +228,8 @@ export async function readStripeMessage(env: StripeEnv, body: string, signature:
   const unused: StripeMessage = { kind: "unused", id: event.id, type: event.type };
   const about = { id: event.id, type: event.type, createdAt: new Date(event.created * 1000) };
   switch (event.type) {
-    // Paid at once, or later for a way of paying that takes days.
-    case "checkout.session.completed":
-    case "checkout.session.async_payment_succeeded": {
+    // Cards only (createCheckout), so a session that is done is a session that is paid.
+    case "checkout.session.completed": {
       const session = event.data.object;
       const subscriptionId = idOf(session.subscription);
       const customerId = idOf(session.customer);

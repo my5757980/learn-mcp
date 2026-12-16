@@ -60,7 +60,7 @@ describe("get_my_plan", () => {
       plans_page: PLANS_PAGE,
     });
     expect(text).toBe(
-      `Your company is on the Free plan: Free, 100 credits a month. 0 of 100 credits used in ${monthName(period)} (0%), 100 left. ` +
+      `Your company is on the Free plan: 100 credits a month. 0 of 100 credits used in ${monthName(period)} (0%), 100 left. ` +
         `The credits start again on ${dayName(resetsOn(period))} (UTC). ` +
         "Bigger plans: Pro ($29 a month, 5,000 credits a month) and Team ($99 a month, 25,000 credits a month). " +
         `An admin of the company manages the plan on the plans page, outside this chat: ${PLANS_PAGE}`,

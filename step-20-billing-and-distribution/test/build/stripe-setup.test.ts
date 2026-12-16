@@ -1,9 +1,13 @@
-// Step 20: the part of `npm run stripe:setup:production` that talks to Stripe (scripts/stripe-objects.ts),
-// in Node. The real Stripe library runs against a made-up account: the fake below keeps what it was
-// asked to make, so a second run meets what the first one left, as it would at Stripe.
+// Step 20: what `npm run stripe:setup:production` does with Stripe (scripts/stripe-objects.ts) and then with
+// the deployed server (scripts/stripe-events.ts), in Node. The real Stripe library runs against a made-up
+// account: the fake below keeps what it was asked to make, so a second run meets what the first one left,
+// as it would at Stripe.
+import { existsSync, writeFileSync } from "node:fs";
 import Stripe from "stripe";
 import { beforeEach, describe, expect, it } from "vitest";
+import { type Server, believesSecret, sendMissedEvents } from "../../scripts/stripe-events.ts";
 import { type PaidPlan, removeEndpoints, setUpStripe } from "../../scripts/stripe-objects.ts";
+import { makeSandbox } from "../../scripts/stripe-sandbox.ts";
 import { PLAN_EVENTS, PORTAL_MARK, isTestKey } from "../../src/billing/stripe.ts";
 
 const ORIGIN = "https://stockroom.example.test";
@@ -21,6 +25,8 @@ class Account {
   prices: { id: string; product: string; lookup_key: string; unit_amount: number; currency: string; recurring: { interval: string } }[] = [];
   portals: { id: string; metadata: Record<string, string>; fields?: Fields }[] = [{ id: "bpc_default", metadata: {} }];
   endpoints: { id: string; url: string; fields?: Fields }[] = [{ id: "we_elsewhere", url: "https://another.example.test/hook" }];
+  /** Stripe's events, the newest first as Stripe lists them, and whether each was delivered. */
+  events: { id: string; type: string; delivered: boolean }[] = [];
   /** Everything that changed something, such as "POST /v1/prices". */
   changes: string[] = [];
   private made = 0;
@@ -60,6 +66,14 @@ class Account {
         this.portals.push(settings);
         return Response.json(settings);
       }
+      case "GET /v1/events": {
+        // Two to a page, so reading them all takes more than one request.
+        const asked = Object.entries(fields).filter(([name]) => name.startsWith("types")).map(([, type]) => type);
+        const missed = this.events.filter((event) => asked.includes(event.type) && String(event.delivered) === fields.delivery_success);
+        const from = missed.findIndex((event) => event.id === fields.starting_after) + 1;
+        const data = missed.slice(from, from + 2).map(({ id: eventId, type }) => ({ id: eventId, object: "event", type, livemode: false }));
+        return Response.json({ object: "list", data, has_more: from + 2 < missed.length });
+      }
       case "GET /v1/webhook_endpoints":
         return list(this.endpoints.map(({ id: endpointId, url }) => ({ id: endpointId, url })));
       case "POST /v1/webhook_endpoints": {
@@ -96,7 +110,7 @@ describe("setting up a Stripe test account", () => {
       "Pro: $29 a month, made now.",
       "Team: $99 a month, made now.",
       "Customer portal: settings made now.",
-      `Webhook: ${ORIGIN}/stripe/webhook, for 4 kinds of event.`,
+      `Webhook: ${ORIGIN}/stripe/webhook, for 3 kinds of event.`,
     ]);
   });
 
@@ -155,6 +169,116 @@ describe("setting up a Stripe test account", () => {
     account.prices.push({ id: "price_old", product: "prod_old", lookup_key: "stockroom_team_monthly", unit_amount: 7900, currency: "usd", recurring: { interval: "month" } });
     await expect(setUpStripe(account.stripe, PLANS, ORIGIN)).rejects.toThrow("stockroom_team_monthly that isn't $99 a month, so nothing was changed");
     expect(account.changes).toEqual([]);
+  });
+});
+
+describe("the events Stripe couldn't deliver", () => {
+  const SECRET = ["whsec", "bmV3"].join("_");
+
+  /** The deployed server, which believes the new secret only after it was asked `slow` times. */
+  function deployed(slow = 0): Server & { got: string[]; waited: number[]; answers: Record<string, number> } {
+    const got: string[] = [];
+    const waited: number[] = [];
+    const answers: Record<string, number> = {};
+    let asked = 0;
+    return {
+      origin: ORIGIN,
+      signingSecret: SECRET,
+      got,
+      waited,
+      answers,
+      wait: async (milliseconds) => void waited.push(milliseconds),
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        expect(`${request.method} ${request.url}`).toBe(`POST ${ORIGIN}/stripe/webhook`);
+        asked += 1;
+        if (asked <= slow) return new Response("Not a signed event.", { status: 400 });
+        // The same check the Worker makes: Stripe's library, over the raw body.
+        const event = Stripe.webhooks.constructEvent(await request.text(), request.headers.get("Stripe-Signature") ?? "", SECRET);
+        got.push(event.id);
+        return new Response("Handled.", { status: answers[event.id] ?? 200 });
+      }) as typeof fetch,
+    };
+  }
+
+  it("are sent once the server believes the new secret, which can take it a few seconds", async () => {
+    const server = deployed(3);
+    expect(await believesSecret(server)).toBe(true);
+    expect(server.waited).toEqual([3_000, 3_000, 3_000]);
+    // What it was asked with is no kind of event the server acts on.
+    expect(server.got).toEqual(["evt_stockroom_setup_check"]);
+  });
+
+  it("stay where they are when the server doesn't believe the secret after a minute", async () => {
+    const server = deployed(1_000);
+    expect(await believesSecret(server)).toBe(false);
+    expect(server.waited.reduce((total, one) => total + one, 0)).toBeLessThanOrEqual(60_000);
+    expect(server.got).toEqual([]);
+  });
+
+  it("are all sent to the webhook, the oldest first, and no others", async () => {
+    account.events = [
+      { id: "evt_cancelled", type: "customer.subscription.deleted", delivered: false },
+      { id: "evt_changed", type: "customer.subscription.updated", delivered: false },
+      { id: "evt_arrived", type: "customer.subscription.updated", delivered: true },
+      { id: "evt_invoice", type: "invoice.paid", delivered: false },
+      { id: "evt_paid", type: "checkout.session.completed", delivered: false },
+    ];
+    const server = deployed();
+    expect(await sendMissedEvents(account.stripe, server)).toEqual({ taken: 3, refused: 0 });
+    expect(server.got).toEqual(["evt_paid", "evt_changed", "evt_cancelled"]);
+    expect(account.changes).toEqual([]);
+  });
+
+  it("are counted when the server doesn't take them, so the run can say that it must be run again", async () => {
+    account.events = [
+      { id: "evt_second", type: "customer.subscription.updated", delivered: false },
+      { id: "evt_first", type: "checkout.session.completed", delivered: false },
+    ];
+    const server = deployed();
+    server.answers.evt_second = 503;
+    expect(await sendMissedEvents(account.stripe, server)).toEqual({ taken: 1, refused: 1 });
+    expect(await sendMissedEvents(new Account().stripe, server)).toEqual({ taken: 0, refused: 0 });
+  });
+});
+
+describe("a test account for somebody who has none", () => {
+  const KEY = ["rkcs", "test", "madeup"].join("_");
+  const made = { secret_key: KEY, publishable_key: "pk", claim_url: "https://dashboard.example.test/claim", account_id: "acct_madeup", expires_at: "2026-12-23" };
+  /** What Stripe's tool prints around its answer. */
+  const printed = (answer: object) => `Setting up your sandbox... done.\n${JSON.stringify(answer, null, 2)}\n\nUse the keys above to start building your integration.\n`;
+
+  it("is made by Stripe's tool from an email address, with a settings file that doesn't stay", async () => {
+    const runs: string[][] = [];
+    const sandbox = await makeSandbox("learner+stripe@example.com", async (args) => {
+      runs.push(args);
+      writeFileSync(args.at(-1) ?? "", KEY);
+      return printed(made);
+    });
+    expect(sandbox).toEqual({ secretKey: KEY, endsOn: "2026-12-23" });
+    expect(runs).toEqual([["sandbox", "create", "--non-interactive", "--email", "learner+stripe@example.com", "--config", expect.stringMatching(/config\.toml$/)]]);
+    expect(existsSync(runs[0].at(-1) ?? "")).toBe(false);
+  });
+
+  it("isn't asked for with anything that isn't an email address", async () => {
+    for (const email of ["", "learner", "a@b", "a@example.com & calc", "%PATH%@example.com", "a@example.com\"", "--from-git@example.com", "a b@example.com"]) {
+      await expect(makeSandbox(email, async () => printed(made)), email).rejects.toThrow("isn't an email address");
+    }
+  });
+
+  it("isn't there when the tool gives no test key, and the error says why without a key, a link or an address", async () => {
+    const said = async (output: string) => {
+      const refused = await makeSandbox("learner@example.com", async () => output).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(Error);
+      return (refused as Error).message;
+    };
+    const start = "Stripe's tool made no test account. Try again in a few minutes. It said: ";
+    expect(await said("")).toBe(start);
+    expect(await said("Too many sandboxes\n for learner@example.com.\n Sign in at https://dashboard.example.test/x?token=1 instead.")).toBe(
+      `${start}Too many sandboxes for *** Sign in at *** instead.`,
+    );
+    const live = ["sk", "live", "madeup"].join("_");
+    expect(await said(printed({ ...made, secret_key: live }))).not.toMatch(/madeup|claim\b.*http/);
   });
 });
 

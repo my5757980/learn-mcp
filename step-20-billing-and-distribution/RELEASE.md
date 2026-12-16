@@ -23,9 +23,9 @@ computer.
       `npm run db:connector:production` (the two Hyperdrive configurations) and
       `npm run secrets:production` (the first deploy, with this environment's own secrets).
 - [ ] **Payments**, after the first deploy, also in the learner's own terminal:
-      `npm run stripe:setup:production` asks for a Stripe **test** key and does the rest
-      ([BILLING.md](BILLING.md), "Setting up Stripe"). Until then the server counts and limits usage,
-      and says that payments aren't set up.
+      `npm run stripe:setup:production` asks for a Stripe **test** key, or makes a test account, and does
+      the rest ([BILLING.md](BILLING.md), "Setting up Stripe"). Until then the server counts and limits
+      usage, and says that payments aren't set up.
 
 ## 1. Prepare the release
 

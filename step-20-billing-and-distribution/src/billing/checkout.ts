@@ -5,7 +5,8 @@
 //
 // 1. Their role, read from D1 now: only an admin pays for the company. Nothing was asked of Stripe yet.
 // 2. A company that already has a subscription goes to Stripe's customer portal and changes it there, so
-//    it can never end up paying for two.
+//    it can never end up paying for two. If this Stripe account doesn't know the company (the server was
+//    moved to a new test account), nobody is paying there, and it starts anew.
 // 3. The company's other payment pages are closed first, so only the newest can be paid.
 // 4. The new session is saved against the company before anyone sees its address. That record, and
 //    nothing in Stripe's events, is how the webhook knows whose payment it was. If it can't be saved, the
@@ -31,7 +32,10 @@ export interface Buyer {
 /** Where a payment leads: to Stripe's page, or nowhere, with the reason. */
 export type PaymentStart =
   | { kind: "go"; url: string }
-  | { kind: "refused"; why: "not_admin" | "too_many" | "not_set_up" | "already_on_plan" | "payment_on_its_way" | "never_paid" };
+  | {
+      kind: "refused";
+      why: "not_admin" | "too_many" | "not_set_up" | "already_on_plan" | "payment_on_its_way" | "payment_unconfirmed" | "never_paid" | "not_known_to_stripe";
+    };
 
 /** What starting a payment needs from the Worker. */
 export interface CheckoutEnv extends SharedDatabaseEnv, StripeEnv {
@@ -75,12 +79,13 @@ export async function startPayment(
 
   if (hasSubscription(company)) {
     if (company.status === "active" && company.plan.id === plan.id) return { kind: "refused", why: "already_on_plan" };
-    return { kind: "go", url: await portal(payments, company, returnUrl, company.status === "active") };
+    const url = await portal(payments, company, returnUrl, company.status === "active");
+    if (url !== null) return { kind: "go", url };
   }
 
-  for (const sessionId of open) {
-    // Paid a moment ago, and Stripe's event is still on its way: a second payment would be a mistake.
-    if ((await payments.endCheckout(sessionId)) === "paid") return { kind: "refused", why: "payment_on_its_way" };
+  for (const { sessionId, pastItsTime } of open) {
+    // Paid, and Stripe's event isn't here yet: a second payment would be a mistake.
+    if ((await payments.endCheckout(sessionId)) === "paid") return unconfirmed(buyer, sessionId, pastItsTime);
     await withSharedDatabase(buyer, env, (db) => closeCheckout(db, sessionId), "write");
   }
 
@@ -96,6 +101,17 @@ export async function startPayment(
   return { kind: "go", url: session.url };
 }
 
+/**
+ * A session that was paid while our records still call it open. Stripe's event is usually a moment behind. If
+ * the page's whole hour has passed the event is lost, and waiting won't help: the log says so, and the setup
+ * sends lost events again (OBSERVABILITY.md). The plan isn't changed here, because only the webhook does that.
+ */
+function unconfirmed(buyer: Buyer, sessionId: string, pastItsTime: boolean): PaymentStart {
+  if (!pastItsTime) return { kind: "refused", why: "payment_on_its_way" };
+  console.error(JSON.stringify({ org: buyer.orgId, request: buyer.requestId, event: "checkout.paid_unconfirmed", session: sessionId }));
+  return { kind: "refused", why: "payment_unconfirmed" };
+}
+
 /** Opens Stripe's customer portal, where an admin changes the plan or the card, or cancels. */
 export async function openPortal(
   env: CheckoutEnv,
@@ -107,11 +123,15 @@ export async function openPortal(
   if (refused !== null || payments === null) return refused ?? { kind: "refused", why: "not_set_up" };
   const company = await withSharedDatabase(buyer, env, readCompanyPlan);
   if (company.customerId === null) return { kind: "refused", why: "never_paid" };
-  return { kind: "go", url: await portal(payments, company, returnUrl, false) };
+  const url = await portal(payments, company, returnUrl, false);
+  return url === null ? { kind: "refused", why: "not_known_to_stripe" } : { kind: "go", url };
 }
 
-/** The portal's address for this company's own customer, straight on the plan change when one is wanted. */
-async function portal(payments: Payments, company: CompanyPlan, returnUrl: string, changePlan: boolean): Promise<string> {
+/**
+ * The portal's address for this company's own customer, straight on the plan change when one is wanted. Null
+ * when Stripe doesn't know the customer.
+ */
+async function portal(payments: Payments, company: CompanyPlan, returnUrl: string, changePlan: boolean): Promise<string | null> {
   if (company.customerId === null) throw new Error("A company with a subscription has no Stripe customer.");
   return payments.openPortal({ customerId: company.customerId, changeSubscription: changePlan ? company.subscriptionId : null, returnUrl });
 }

@@ -156,6 +156,7 @@ describe.each([
         const real = realObjects.getByName(name);
         return {
           takeWriteSlot: () => real.takeWriteSlot(),
+          useConfirmation: (id: string) => real.useConfirmation(id),
           clearSubscriptions: async () => {
             throw new Error("the object couldn't be reached");
           },

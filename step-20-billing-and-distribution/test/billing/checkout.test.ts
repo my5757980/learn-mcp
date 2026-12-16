@@ -11,7 +11,7 @@ import { type LogWatch, watchLogs } from "../helpers/events";
 import { ownerClient, uniqueOrgId } from "../helpers/pg";
 import { putOnPlan } from "../helpers/plans";
 import { addMembership, removeMembership, setRole } from "../helpers/seed";
-import { PORTAL_PAGE, checkoutPage, checkoutRows, deliverEvent, installStripeFake, paidEvent, planRow, stripeId } from "../helpers/stripe";
+import { PORTAL_PAGE, checkoutPage, checkoutRows, deliverEvent, installStripeFake, paidEvent, planRow, seconds, stripeId } from "../helpers/stripe";
 import { personIn } from "../helpers/tenancy";
 
 // Step 20: starting a payment (src/billing/checkout.ts; specs/step-20-billing-and-distribution/spec.md,
@@ -103,6 +103,8 @@ describe("a new payment", () => {
       mode: "subscription",
       "line_items[0][price]": "price_pro",
       "line_items[0][quantity]": "1",
+      // Cards only: a card is paid or refused at once, so a session that is done is one that is paid.
+      "allowed_payment_method_types[0]": "card",
       success_url: `${RETURN_TO}?paid=1`,
       cancel_url: RETURN_TO,
     });
@@ -148,6 +150,27 @@ describe("a new payment", () => {
     expect(stripe.asked.filter((what) => what === CREATE)).toHaveLength(1);
     // Still open in our records, so the event that is coming finds it.
     expect(await checkoutRows(buyer.orgId)).toMatchObject([{ session_id: paid, state: "open" }]);
+  });
+
+  it("isn't started either when Stripe's event about an earlier one never came, and the log says so", async () => {
+    const buyer = await buyerIn("admin");
+    await startPayment(env, buyer, "pro", RETURN_TO);
+    const [{ session_id: paid }] = await checkoutRows(buyer.orgId);
+    stripe.sessions.set(paid, "complete");
+    const owner = await ownerClient();
+    try {
+      await owner.query("UPDATE public.checkout_sessions SET expires_at = now() - interval '1 day' WHERE session_id = $1", [paid]);
+    } finally {
+      await owner.end();
+    }
+
+    expect(await startPayment(env, buyer, "pro", RETURN_TO)).toEqual({ kind: "refused", why: "payment_unconfirmed" });
+    expect(logs.lines()).toContainEqual({ org: buyer.orgId, request: "test-checkout", event: "checkout.paid_unconfirmed", session: paid });
+    // Asking Stripe changed no plan. The event, once it is sent again (scripts/stripe-events.ts), does.
+    expect(await planRow(buyer.orgId)).toBeUndefined();
+    const ids = { session: paid, subscription: stripeId("sub"), customer: stripeId("cus") };
+    expect((await deliverEvent(paidEvent(ids, { created: seconds(-86_400) }))).status).toBe(200);
+    expect(await planRow(buyer.orgId)).toMatchObject({ plan_id: "pro", status: "active" });
   });
 
   it("is closed again when it can't be recorded, so nobody can pay for something we can't place", async () => {
@@ -210,6 +233,57 @@ describe("a company that has a subscription", () => {
     await putOnPlan(buyer.orgId, "team");
     expect(await openPortal(env, buyer, RETURN_TO)).toEqual({ kind: "go", url: PORTAL_PAGE });
     expect(stripe.fieldsOf("POST /v1/billing_portal/sessions").customer).toBe(stripeIds(buyer.orgId).customer);
+  });
+});
+
+describe("after a move to another Stripe test account, which knows nothing of the payments in the old one", () => {
+  it("a payment page that was left open there is over, so a new payment starts", async () => {
+    const buyer = await buyerIn("admin");
+    await startPayment(env, buyer, "pro", RETURN_TO);
+    const [{ session_id: left }] = await checkoutRows(buyer.orgId);
+    stripe.moved();
+
+    expect(await startPayment(env, buyer, "team", RETURN_TO)).toMatchObject({ kind: "go" });
+    expect(await checkoutRows(buyer.orgId)).toMatchObject([
+      { session_id: left, state: "closed" },
+      { plan_id: "team", state: "open" },
+    ]);
+  });
+
+  it("a company whose plan there has ended pays as a new customer", async () => {
+    const buyer = await buyerIn("admin");
+    await putOnPlan(buyer.orgId, "pro");
+    await setStatus(buyer.orgId, "ended", "free");
+    stripe.moved();
+    expect(await startPayment(env, buyer, "pro", RETURN_TO)).toMatchObject({ kind: "go" });
+    const customers = stripe.calls.filter((call) => call.what === CREATE).map((call) => call.fields.customer);
+    expect(customers).toEqual([stripeIds(buyer.orgId).customer, undefined]);
+  });
+
+  it("a company still on a plan from there has nothing to manage, and moves to another plan by paying anew", async () => {
+    const buyer = await buyerIn("admin");
+    await putOnPlan(buyer.orgId, "pro");
+    stripe.moved();
+    expect(await openPortal(env, buyer, RETURN_TO)).toEqual({ kind: "refused", why: "not_known_to_stripe" });
+
+    const started = await startPayment(env, buyer, "team", RETURN_TO);
+    const [{ session_id: session }] = (await checkoutRows(buyer.orgId)).filter((row) => row.state === "open");
+    expect(started).toEqual({ kind: "go", url: checkoutPage(session) });
+    // Until it is paid, the company keeps the plan it has.
+    expect(await planRow(buyer.orgId)).toMatchObject({ plan_id: "pro", status: "active" });
+    const ids = { session, subscription: stripeId("sub"), customer: stripeId("cus") };
+    await deliverEvent(paidEvent(ids, { created: seconds(60) }));
+    expect(await planRow(buyer.orgId)).toMatchObject({ plan_id: "team", stripe_customer_id: ids.customer, stripe_subscription_id: ids.subscription });
+  });
+
+  it("but a customer Stripe does know never gets a second subscription because of some other mistake", async () => {
+    const buyer = await buyerIn("admin");
+    await putOnPlan(buyer.orgId, "pro");
+    // The portal's settings went missing between two requests: that says nothing about the customer.
+    const missing = { error: { type: "invalid_request_error", code: "resource_missing", param: "configuration", message: "No such configuration." } };
+    stripe.portalAnswer = () => Response.json(missing, { status: 400 });
+    await expect(startPayment(env, buyer, "team", RETURN_TO)).rejects.toThrow();
+    expect(stripe.asked).not.toContain(CREATE);
   });
 });
 

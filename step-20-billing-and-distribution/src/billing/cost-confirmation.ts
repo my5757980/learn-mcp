@@ -9,7 +9,7 @@
 // it is refused at the limit like any other call.
 
 import type { ServerContext } from "@modelcontextprotocol/server";
-import { type Confirmation, confirm } from "../security/confirm";
+import { type Confirmation, bringsAnswer, confirm } from "../security/confirm";
 import type { TenantContext } from "../tenant";
 import { type Charge, chargeOf } from "./gate";
 import { costText } from "./words";
@@ -43,10 +43,14 @@ export interface CostRequest {
   summary: string;
 }
 
-/** Asks the person, with the cost, when the call uses a large share of the month; otherwise lets it go on. */
+/**
+ * Asks the person, with the cost, when the call uses a large share of the month; otherwise lets it go on.
+ * An answer that comes with the call is always read, even when the share is small by then because the
+ * company moved to a bigger plan after the question: somebody who said no gets no report.
+ */
 export async function confirmCost(extra: ServerContext, ctx: TenantContext, request: CostRequest): Promise<CostApproval> {
   const charge = chargeOf(extra);
-  if (charge === undefined || !isLargeShare(charge)) return { confirmed: true, asked: false };
+  if (charge === undefined || (!isLargeShare(charge) && !bringsAnswer(extra, request.confirmation))) return { confirmed: true, asked: false };
   const { summary, ...rest } = request;
   const answer = await confirm(extra, ctx, { ...rest, summary: `${summary} ${chargeText(extra)}` });
   return answer.confirmed ? { confirmed: true, asked: true } : answer;

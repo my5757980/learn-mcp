@@ -1,6 +1,7 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { SEND_TIMEOUT_MS, UserState } from "../../src/state/user-state";
+import { CONFIRM_TTL_SECONDS } from "../../src/security/confirm";
+import { SEND_TIMEOUT_MS, USED_CONFIRMATION_MS, UserState } from "../../src/state/user-state";
 import { userState } from "../../src/state/user-state-client";
 import { pause } from "../helpers/mcp-client";
 
@@ -268,6 +269,43 @@ describe("the change limit in the object (contracts/user-state.md, User Story 4)
     expect(await state.takeWriteSlot()).toEqual({ allowed: true });
     const stored = await runInDurableObject(state, (_instance, objectState) => objectState.storage.kv.get<number[]>("recent_writes"));
     expect(stored).toHaveLength(1);
+  });
+});
+
+describe("the confirmations a person has used (step 20)", () => {
+  it("each works once, also when two calls bring it at the same moment, and another person's is another", async () => {
+    const person = newPerson();
+    const state = userState(person);
+    const id = crypto.randomUUID();
+    expect((await Promise.all([state.useConfirmation(id), state.useConfirmation(id)])).sort()).toEqual([false, true]);
+    expect(await state.useConfirmation(id)).toBe(false);
+    expect(await state.useConfirmation(crypto.randomUUID())).toBe(true);
+    expect(await userState(newPerson(person.orgId)).useConfirmation(id)).toBe(true);
+  });
+
+  it("are remembered for longer than a confirmation lasts, then forgotten by the alarm", async () => {
+    expect(USED_CONFIRMATION_MS).toBeGreaterThan(CONFIRM_TTL_SECONDS * 1000);
+    const state = userState(newPerson());
+    const [old, recent] = [crypto.randomUUID(), crypto.randomUUID()];
+    await state.useConfirmation(old);
+    await runInDurableObject(state, (_instance, objectState) => {
+      objectState.storage.kv.put("used_confirmations", [{ id: old, at: Date.now() - USED_CONFIRMATION_MS }]);
+    });
+    await state.useConfirmation(recent);
+    const inside = () =>
+      runInDurableObject(state, async (_instance, objectState) => ({
+        alarm: await objectState.storage.getAlarm(),
+        used: objectState.storage.kv.get<{ id: string; at: number }[]>("used_confirmations"),
+      }));
+    const before = await inside();
+    expect(before.used?.map((one) => one.id)).toEqual([recent]);
+    expect(before.alarm).toBe((before.used?.[0].at ?? 0) + USED_CONFIRMATION_MS);
+
+    await runInDurableObject(state, (_instance, objectState) => {
+      objectState.storage.kv.put("used_confirmations", [{ id: recent, at: Date.now() - USED_CONFIRMATION_MS }]);
+    });
+    expect(await runDurableObjectAlarm(state)).toBe(true);
+    expect(await inside()).toEqual({ alarm: null, used: undefined });
   });
 });
 

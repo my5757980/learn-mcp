@@ -17,10 +17,10 @@
 // that Better Auth keeps encrypted in D1 unreadable, so if the Worker already has its secrets, this
 // stops; a deliberate rotation is a separate decision (RELEASE.md).
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deployedEnvironment } from "../environments.ts";
+import { withPrivateFile } from "./private-file.ts";
 import { CfError, runCf } from "./run-cf.ts";
 
 const mode = process.argv[2];
@@ -56,25 +56,24 @@ const version = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "packag
 const values = { BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"), CONFIRM_STATE_KEY: randomBytes(32).toString("base64url") };
 /** Not secret: they say "not set up" to the server (paymentsReady in src/billing/stripe.ts). */
 const placeholders = { STRIPE_SECRET_KEY: "change-me", STRIPE_WEBHOOK_SECRET: "change-me" };
-const folder = mkdtempSync(join(tmpdir(), "stockroom-secrets-"));
-const file = join(folder, "secrets.json");
 try {
-  writeFileSync(file, JSON.stringify({ ...values, ...placeholders }), { mode: 0o600 });
   console.log(`Deploying ${environment.workerName} (${mode}) for the first time, with its two new secrets. This takes a minute.`);
-  const output = await runCf([
-    "deploy",
-    "--mode",
-    mode as string,
-    // Every resource is created beforehand and named in environments.ts, so a missing one fails the
-    // deploy instead of being created quietly.
-    "--no-provision",
-    "--secrets-file",
-    file,
-    "--tag",
-    `v${version}`,
-    "--message",
-    `v${version}: first deploy, with this environment's own secrets (scripts/set-secrets.ts)`,
-  ]);
+  const output = await withPrivateFile({ ...values, ...placeholders }, (file) =>
+    runCf([
+      "deploy",
+      "--mode",
+      mode as string,
+      // Every resource is created beforehand and named in environments.ts, so a missing one fails the
+      // deploy instead of being created quietly.
+      "--no-provision",
+      "--secrets-file",
+      file,
+      "--tag",
+      `v${version}`,
+      "--message",
+      `v${version}: first deploy, with this environment's own secrets (scripts/set-secrets.ts)`,
+    ]),
+  );
   console.log(masked(output, Object.values(values)));
   console.log(`Done: ${environment.workerName} is deployed with BETTER_AUTH_SECRET and CONFIRM_STATE_KEY set.`);
   console.log(`Payments aren't set up yet: npm run stripe:setup:${mode} does that (BILLING.md).`);
@@ -83,6 +82,4 @@ try {
   console.error(masked(output, Object.values(values)).slice(-2000));
   console.error("The deploy failed, so the secrets weren't set. Fix the cause above, then run this again.");
   process.exitCode = 1;
-} finally {
-  rmSync(folder, { recursive: true, force: true });
 }

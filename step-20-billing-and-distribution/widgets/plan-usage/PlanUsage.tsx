@@ -24,13 +24,13 @@ export function PlanUsage({ view, loading, status, onOpen, onCheck }: PlanUsageP
   return (
     <main className="screen">
       <h2>{titleOf(view)}</h2>
-      {view.note !== null && <p>{view.note}</p>}
+      {typeof view.note === "string" && <p>{view.note}</p>}
       <ReportSummary facts={factsOf(view)} progress={barOf(view)}>
         {limit !== null && <p className="status-error">{limit}</p>}
         {bigger !== null && <p className="muted">{bigger}</p>}
       </ReportSummary>
       <div className="row">
-        {view.plans_page !== null && (
+        {view.plans_page !== undefined && (
           <button type="button" onClick={onOpen}>
             Open the plans page
           </button>

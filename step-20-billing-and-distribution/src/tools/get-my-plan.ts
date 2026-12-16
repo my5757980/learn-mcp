@@ -21,7 +21,7 @@ import { type ToolResult, failedCallResult } from "./results";
 // because only Stripe's webhook writes it.
 //
 // Where this deployment may not show plans (UPGRADE_LINKS, src/billing/links.ts), the same tool answers
-// with the credits alone: no plan, no price and no link.
+// with the credits alone: no plan, no price and no link, in its answer or in what it says about itself.
 
 const NAME = "get_my_plan";
 
@@ -36,7 +36,8 @@ const PlanShape = z.object({
   monthly_credits: z.number().int(),
 });
 
-export const GetMyPlanOutput = z.object({
+/** The month alone: the whole answer where plans may not be shown. */
+export const MyUsageOutput = z.object({
   period: z.string().describe("The month that is counted, as YYYY-MM, in UTC."),
   credits: z.object({
     used: z.number().int().describe("What the whole company has used this month."),
@@ -44,11 +45,15 @@ export const GetMyPlanOutput = z.object({
     left: z.number().int().describe("What is left. Never below 0."),
   }),
   resets_on: z.string().describe("The day the credits start again, as YYYY-MM-DD, in UTC."),
-  plan: PlanShape.nullable().describe("The company's plan now, or null on a server that doesn't show plans."),
+});
+type MyUsage = z.infer<typeof MyUsageOutput>;
+
+export const GetMyPlanOutput = MyUsageOutput.extend({
+  plan: PlanShape.describe("The company's plan now."),
   note: z.string().nullable().describe("What to know about the subscription, such as a failed payment or the day it ends, or null."),
   bigger_plans: z.array(PlanShape).describe("The plans the company can move up to, smallest first."),
   can_upgrade: z.boolean().describe("True when the person asking is an admin and there is a bigger plan."),
-  plans_page: z.string().nullable().describe("The page where an admin changes the plan, outside the chat, or null."),
+  plans_page: z.string().describe("The page where an admin changes the plan, outside the chat."),
 });
 type MyPlan = z.infer<typeof GetMyPlanOutput>;
 
@@ -69,7 +74,7 @@ export function registerGetMyPlan(server: McpServer, ctx: TenantContext): void {
         : "Shows how many of this month's credits the company has used, how many are left, and the day they start again. " +
           "Use it when someone asks about their usage or a limit. Any member can ask, and it costs no credits.",
       inputSchema: GetMyPlanInput,
-      outputSchema: GetMyPlanOutput,
+      outputSchema: showsPlans ? GetMyPlanOutput : MyUsageOutput,
       annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: { ui: { resourceUri: SCREENS["plan-usage"].uri } },
     },
@@ -84,8 +89,10 @@ async function myPlan(ctx: TenantContext, planEnv: GateEnv): Promise<ToolResult>
       current: await readCompanyPlan(db),
       plans: await listPlans(db),
     }));
-    const usage = await companyUsage(ctx, planEnv.COMPANY_USAGE).read();
-    const view = viewOf(current, plans, usage, ctx.role, plansPageUrl(planEnv));
+    const month = monthOf(current, await companyUsage(ctx, planEnv.COMPANY_USAGE).read());
+    const plansUrl = plansPageUrl(planEnv);
+    if (plansUrl === null) return { content: [{ type: "text", text: monthText(month) }], structuredContent: month };
+    const view = planOf(current, plans, month, ctx.role, plansUrl);
     return { content: [{ type: "text", text: summarize(view, current) }], structuredContent: view };
   } catch (error) {
     return failedCallResult(NAME, ctx, error);
@@ -99,33 +106,41 @@ const shapeOf = ({ id, name, monthlyPriceCents, monthlyCredits }: Plan) => ({
   monthly_credits: monthlyCredits,
 });
 
-/** The structured answer. `plansUrl` is null where plans may not be shown, and then nothing about them is. */
-function viewOf(current: CompanyPlan, plans: Plan[], usage: Usage, role: Role, plansUrl: string | null): MyPlan {
-  const limit = current.plan.monthlyCredits;
-  const bigger = plansUrl === null ? [] : plans.filter((plan) => plan.rank > current.plan.rank);
+/** The company's month: what it has used of what its plan gives. */
+function monthOf({ plan }: CompanyPlan, usage: Usage): MyUsage {
+  const limit = plan.monthlyCredits;
   return {
     period: usage.period,
     credits: { used: usage.used, limit, left: creditsLeft({ used: usage.used, limit }) },
     resets_on: resetsOn(usage.period),
-    plan: plansUrl === null ? null : shapeOf(current.plan),
-    note: plansUrl === null ? null : statusText(current),
+  };
+}
+
+/** The month with the plan, and what can be done about it. */
+function planOf(current: CompanyPlan, plans: Plan[], month: MyUsage, role: Role, plansUrl: string): MyPlan {
+  const bigger = plans.filter((plan) => plan.rank > current.plan.rank);
+  return {
+    ...month,
+    plan: shapeOf(current.plan),
+    note: statusText(current),
     bigger_plans: bigger.map(shapeOf),
     can_upgrade: role === "admin" && bigger.length > 0,
     plans_page: plansUrl,
   };
 }
 
+const monthText = ({ period, credits }: MyUsage) => `${usageText({ period, ...credits })} ${startsAgain(period)}`;
+
 /** The text: the plan, the month, then the bigger plans and who can choose one. */
 function summarize(view: MyPlan, { plan }: CompanyPlan): string {
-  const month = `${usageText({ period: view.period, ...view.credits })} ${startsAgain(view.period)}`;
-  if (view.plan === null) return month;
+  const price = plan.monthlyPriceCents === 0 ? "" : `${priceText(plan)}, `;
   const bigger = view.bigger_plans.map(
     (one) => `${one.name} (${priceText({ monthlyPriceCents: Math.round(one.monthly_price_usd * 100) })}, ${creditsText(one.monthly_credits)} a month)`,
   );
   return [
-    `Your company is on the ${plan.name} plan: ${priceText(plan)}, ${creditsText(plan.monthlyCredits)} a month.`,
+    `Your company is on the ${plan.name} plan: ${price}${creditsText(plan.monthlyCredits)} a month.`,
     ...(view.note === null ? [] : [view.note]),
-    month,
+    monthText(view),
     ...(bigger.length === 0 ? [] : [`Bigger plans: ${bigger.join(" and ")}.`]),
     view.can_upgrade
       ? `An admin, like you, can upgrade with upgrade_plan or on the plans page, outside this chat: ${view.plans_page}`

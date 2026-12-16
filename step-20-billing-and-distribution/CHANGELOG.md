@@ -1,10 +1,30 @@
 # Changelog
 
 Every release of this server, newest first: step 18 released 1.0.0 and 1.0.1, step 19 released 1.1.0
-and 1.1.1, and step 20 carries on from there. The version is the one in `package.json` and in the
+and 1.1.1, and step 20 released 1.2.0 and 1.2.1. The version is the one in `package.json` and in the
 server's `serverInfo`, and each deploy tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
+
+## 1.2.1
+
+Fixes found in a review of 1.2.0, before anybody could pay. No tool's name or input changes.
+
+- A confirmation works once. The same confirmed call, sent again within its 5 minutes, used to start and
+  charge a second report, or import the same orders twice. This holds for every tool that asks first.
+- A "no" to a costly report is always obeyed, also when the company moved to a bigger plan while the
+  person was being asked.
+- An import costs the same whichever way its lines end. A file whose lines end with a lone carriage return
+  used to cost 1 credit, however long it was.
+- With `upgradeLinks: "off"`, `get_my_plan` leaves the plans out of its output schema and its screen's
+  description too, not only out of its answers.
+- Payments take cards only, because a bank payment can fail days later.
+- A payment whose confirmation from Stripe was lost no longer keeps the company from paying for good
+  without anyone knowing: the plans page says so, the log names the company, and
+  `npm run stripe:setup:production` sends every lost event again.
+- After a move to a new Stripe sandbox, companies that had paid or begun to pay in the old one can pay
+  again. They used to get "try again" for good.
+- A company on an older price of a plan keeps its plan when it pays again after a failed payment.
 
 ## 1.2.0
 

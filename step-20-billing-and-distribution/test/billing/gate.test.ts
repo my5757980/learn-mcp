@@ -261,15 +261,20 @@ describe("a deployment that may not show plans (UPGRADE_LINKS is off)", () => {
     expect(await usedBy(orgId)).toBe(FREE_CREDITS);
 
     const usage = await callOnce(client, "get_my_plan");
-    expect(usage.structured).toMatchObject({ credits: { used: 100, limit: 100, left: 0 }, plan: null, note: null, bigger_plans: [], can_upgrade: false, plans_page: null });
+    expect(usage.structured).toEqual({ period: expect.any(String), credits: { used: 100, limit: 100, left: 0 }, resets_on: expect.any(String) });
     expect(usage.text).not.toMatch(/plan|upgrade|\$|https?:/i);
   });
 
-  it("doesn't offer upgrade_plan at all, and its other tools say nothing about plans", async () => {
+  it("doesn't offer upgrade_plan, and what get_my_plan and its screen say about themselves names no plan either", async () => {
     const { admin } = await freeCompany();
-    const { tools } = await (await clientOf(admin, linksOff)).listTools();
+    const client = await clientOf(admin, linksOff);
+    const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).not.toContain("upgrade_plan");
-    const shown = tools.find((tool) => tool.name === "get_my_plan");
-    expect(`${shown?.title} ${shown?.description}`).not.toMatch(/plan|price|upgrade/i);
+    const { resources } = await client.listResources();
+    const shown = [tools.find((tool) => tool.name === "get_my_plan"), resources.find((resource) => resource.name === "plan-usage")];
+    expect(shown).not.toContain(undefined);
+    // Everything but the two identifiers: titles, descriptions, the output's fields and their values.
+    const said = JSON.stringify(shown).replaceAll("get_my_plan", "").replaceAll("plan-usage", "");
+    expect(said).not.toMatch(/plan|price|upgrade|\bpro\b|\bteam\b|dollar/i);
   });
 });

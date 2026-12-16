@@ -56,6 +56,18 @@ const SENDING = "sending";
 /** The storage key of the times of the person's recent accepted changes, oldest first (research R5). */
 const RECENT_WRITES = "recent_writes";
 
+/** The storage key of the confirmations the person has used, oldest first (step 20). */
+const USED_CONFIRMATIONS = "used_confirmations";
+
+/**
+ * How long a used confirmation is remembered: twice the 5 minutes it is good for (src/security/confirm.ts).
+ * After that its seal has expired, so it is refused without being remembered.
+ */
+export const USED_CONFIRMATION_MS = 10 * 60_000;
+
+/** A confirmation the person has used: its ID, and when. */
+type UsedConfirmation = { id: string; at: number };
+
 /** What takeWriteSlot returns: the change may go ahead, or the whole seconds to wait. */
 export type WriteSlot = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -106,6 +118,25 @@ export class UserState extends DurableObject<Env> {
     this.kv.put(RECENT_WRITES, slot.times);
     this.scheduleWake();
     return { allowed: true };
+  }
+
+  /**
+   * Step 20: uses up one confirmation the person gave, by its ID (src/security/confirm.ts). True the first
+   * time only. One object runs one call at a time, so of two calls with the same confirmation, at the same
+   * moment or minutes apart, only one can act.
+   */
+  useConfirmation(id: string): boolean {
+    const now = Date.now();
+    const used = this.usedConfirmations(now);
+    if (used.some((one) => one.id === id)) return false;
+    this.kv.put(USED_CONFIRMATIONS, [...used, { id, at: now }] satisfies UsedConfirmation[]);
+    this.scheduleWake();
+    return true;
+  }
+
+  /** The used confirmations that could still be sent again, oldest first. */
+  private usedConfirmations(now: number): UsedConfirmation[] {
+    return (this.kv.get<UsedConfirmation[]>(USED_CONFIRMATIONS) ?? []).filter((one) => now - one.at < USED_CONFIRMATION_MS);
   }
 
   /**
@@ -205,10 +236,10 @@ export class UserState extends DurableObject<Env> {
   }
 
   /**
-   * The object's one alarm (research R11). It drops change times older than a minute, and deletes a
-   * draft 24 hours after its last change, unless a send began less than a minute ago (that send's
-   * end decides). Then it sets itself for whatever goes stale next, or for nothing. It throws
-   * nothing, so the runtime has no failed cleanup to retry.
+   * The object's one alarm (research R11). It drops change times older than a minute, used confirmations
+   * that have expired (step 20), and deletes a draft 24 hours after its last change, unless a send began
+   * less than a minute ago (that send's end decides). Then it sets itself for whatever goes stale next, or
+   * for nothing. It throws nothing, so the runtime has no failed cleanup to retry.
    */
   override alarm(): void {
     const now = Date.now();
@@ -216,6 +247,10 @@ export class UserState extends DurableObject<Env> {
     const recent = writes.filter((time) => time > now - WINDOW_MS);
     if (recent.length === 0) this.kv.delete(RECENT_WRITES);
     else if (recent.length !== writes.length) this.kv.put(RECENT_WRITES, recent);
+
+    const used = this.usedConfirmations(now);
+    if (used.length === 0) this.kv.delete(USED_CONFIRMATIONS);
+    else this.kv.put(USED_CONFIRMATIONS, used);
 
     const draft = this.storedDraft();
     const dueOrGone = draft === null || now - draft.updated_at >= DRAFT_LIFETIME_MS;
@@ -229,14 +264,16 @@ export class UserState extends DurableObject<Env> {
 
   /**
    * Sets the one alarm for the next thing to go stale (research R11): the newest change time's
-   * minute, or the draft's 24 hours, whichever comes first. A draft that is due while a send began
-   * less than a minute ago waits for that send's minute. With nothing stored, there is no alarm, so
-   * an idle person's object costs nothing.
+   * minute, the newest used confirmation's 10 minutes, or the draft's 24 hours, whichever comes first. A
+   * draft that is due while a send began less than a minute ago waits for that send's minute. With nothing
+   * stored, there is no alarm, so an idle person's object costs nothing.
    */
   private scheduleWake(): void {
     const wakes: number[] = [];
     const writes = this.kv.get<number[]>(RECENT_WRITES);
     if (writes !== undefined && writes.length > 0) wakes.push(writes[writes.length - 1] + WINDOW_MS);
+    const newestUsed = this.kv.get<UsedConfirmation[]>(USED_CONFIRMATIONS)?.at(-1);
+    if (newestUsed !== undefined) wakes.push(newestUsed.at + USED_CONFIRMATION_MS);
     // The stored draft, even one past its 24 hours: the alarm must still come to delete it.
     const draft = this.storedDraft();
     if (draft !== null) {
