@@ -25,11 +25,6 @@ cd "$(dirname "$0")/.."
 
 crossings=0
 
-# Files the rules already allow but nobody has written yet. A rule and the code it governs never change
-# in the same commit, so step 20's rules came first. Each one moves to the list of needed files below
-# once it exists.
-coming="src/billing/usage-client.ts src/billing/upgrade-link.ts src/billing/stripe.ts src/billing/store.ts src/billing/webhook.ts"
-
 # Stops the check: something it needs isn't there, so it can't say the code is fine.
 broken() {
   echo "check-architecture: $1" >&2
@@ -41,12 +36,9 @@ for folder in src src/tools db; do
 done
 for file in src/sales/db.ts db/tenant.ts src/tenancy/router.ts src/state/user-state-client.ts \
   src/tenancy/settings.ts src/tenancy/tier.ts src/auth/auth.ts src/auth/page-routes.ts src/index.ts \
-  src/sales/page-marker.ts src/security/confirm.ts; do
+  src/sales/page-marker.ts src/security/confirm.ts src/billing/usage-client.ts src/billing/upgrade-link.ts \
+  src/billing/stripe.ts src/billing/store.ts src/billing/webhook.ts; do
   [ -f "$file" ] || broken "$file is missing, so a rule's allowed list is out of date. Update ARCHITECTURE.md first."
-done
-
-for file in $coming; do
-  [ -f "$file" ] || echo "check-architecture: $file isn't written yet; the rules already cover it."
 done
 
 # Prints every "file:line:text" in the code under the given paths that matches the pattern, skipping
@@ -109,7 +101,6 @@ check "R4 tool-inputs" "\b(org|user|company|tenant)_?[iI]d[[:space:]]*:[[:space:
 check "R5 object-names" "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "src" \
   src/state/user-state-client.ts src/billing/usage-client.ts
 for file in src/state/user-state-client.ts src/billing/usage-client.ts; do
-  [ -f "$file" ] || continue # only a file in the "coming" list can be missing here
   named=$(search "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "$file")
   [ -n "$named" ] || broken "$file doesn't name a Durable Object. Update ARCHITECTURE.md first."
   while IFS= read -r line; do
