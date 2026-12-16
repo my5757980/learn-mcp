@@ -22,7 +22,8 @@ const LIMIT_TEXT =
 
 /**
  * The tools that change something, whose readOnlyHint is false (research R6; step 12 adds
- * bulk_import_orders, step 13 start_sales_report and approve_report, step 14 generate_sales_report).
+ * bulk_import_orders, step 13 start_sales_report and approve_report, step 14 generate_sales_report,
+ * step 20 upgrade_plan).
  */
 const WRITE_TOOLS = [
   "add_policy_document",
@@ -38,6 +39,7 @@ const WRITE_TOOLS = [
   "submit_draft",
   "update_company_playbook",
   "update_company_settings",
+  "upgrade_plan",
 ];
 
 /** The wait a limit refusal gives, after checking its words: from 1 to 60, "second" for 1. */
@@ -157,7 +159,9 @@ describe.each([
       expect(result.isError, `${tool.name}: ${result.text}`).toBe(false);
     }
     expect((await call(client, "view_draft")).text).toBe("The draft is empty.");
-  });
+    // About 55 calls in a row. Since step 20 each paid one also reads the company's plan, on a database
+    // connection of its own, so on a slow laptop the whole test needs more than the usual 20 seconds.
+  }, 60_000);
 
   it("leaves another person in the company, and the same person in another company, free to change things", async () => {
     const userId = uniqueOrgId("limited");

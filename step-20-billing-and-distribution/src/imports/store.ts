@@ -7,6 +7,8 @@
 // finishes the import when its last row is recorded. If any statement fails, the transaction rolls
 // back and nothing of the batch is saved, so a retry starts from the same place.
 
+import { type PlanReader, planShrank } from "../billing/run-time-plan";
+import type { PlanId } from "../billing/store";
 import { recordThresholdEvent } from "../events/outbox";
 import { type TenantDb, sql } from "../sales/db";
 import { FIND_PRODUCTS, LOCK_ORDER_NUMBERS, NEXT_ORDER_NUMBER } from "../sales/orders";
@@ -18,14 +20,16 @@ import { type CheckedOrder, GAVE_UP, type ReasonCode, checkRow, unknownCustomer,
 /** The reason a `failed` import gives: its batches never reached the queue (FR-009). */
 export const FAILED_REASON = "The import couldn't be queued.";
 
-/** Why an import stops: its starter lost the right to import (AGENTS.md, authority at run time). */
+/** Why an import stops: its starter lost the right to import, or its company the plan (AGENTS.md, authority at run time). */
 export const NOT_A_MEMBER = "The person who started this import is no longer a member of this company.";
 export const NOT_AN_ADMIN = "The person who started this import is no longer an admin of this company.";
+/** Step 20: or its company no longer has the plan the import began on. */
+export const ON_SMALLER_PLAN = "The company moved to a smaller plan after this import started.";
 
-/** $2 the import ID, $3 the starter, $4 the request, $5 the rows, $6 the batches. */
+/** $2 the import ID, $3 the starter, $4 the request, $5 the rows, $6 the batches, $7 the plan. */
 const INSERT_IMPORT = sql`
-  INSERT INTO public.imports (org_id, import_id, created_by, request_id, status, rows_total, batches_total)
-  VALUES ($1, $2::uuid, $3, $4, 'queued', $5, $6)`;
+  INSERT INTO public.imports (org_id, import_id, created_by, request_id, status, rows_total, batches_total, plan_id)
+  VALUES ($1, $2::uuid, $3, $4, 'queued', $5, $6, $7)`;
 
 /** $2 the import ID, $3 the reason. An import that already finished or stopped keeps its state. */
 const MARK_FAILED = sql`
@@ -38,7 +42,7 @@ const MARK_FAILED = sql`
  * can wait in a circle.
  */
 const LOCK_IMPORT = sql`
-  SELECT created_by, status, stop_reason FROM public.imports
+  SELECT created_by, status, stop_reason, plan_id FROM public.imports
   WHERE org_id = $1 AND import_id = $2::uuid
   FOR UPDATE`;
 
@@ -108,11 +112,13 @@ export interface NewImport {
   requestId: string;
   rowsTotal: number;
   batchesTotal: number;
+  /** Step 20: the plan the company was on. The import stops if the company moves to a smaller one. */
+  planId: PlanId;
 }
 
 /** Saves the import as `queued`, so every batch finds it. */
 export async function saveImport(db: TenantDb, input: NewImport): Promise<void> {
-  await db.query(INSERT_IMPORT, input.importId, input.createdBy, input.requestId, input.rowsTotal, input.batchesTotal);
+  await db.query(INSERT_IMPORT, input.importId, input.createdBy, input.requestId, input.rowsTotal, input.batchesTotal, input.planId);
 }
 
 /** Marks an import whose batches couldn't be sent as `failed`; its batches then write nothing. */
@@ -151,13 +157,14 @@ const failure = (row: number, code: ReasonCode, reason: string): RowRecord => ({
  * envelope's company. `readRole` reads the starter's role from D1 (null when they are no longer a
  * member). It is called once the import's lock is held, right before anything is written, so a
  * demotion while the batch waited for the database or the lock is seen (Codex review, 2026-12-09).
- * If it fails, the transaction rolls back and the batch is tried again. `today` is the day in UTC
- * that every row is checked against.
+ * Step 20: `readPlan` reads the company's plan at the same point. If either fails, the transaction
+ * rolls back and the batch is tried again. `today` is the day in UTC that every row is checked against.
  */
 export async function applyBatch(
   db: TenantDb,
   batch: ImportBatch,
   readRole: () => Promise<Role | null>,
+  readPlan: PlanReader,
   today: string,
 ): Promise<BatchOutcome> {
   const importId = batch.import_id;
@@ -165,7 +172,7 @@ export async function applyBatch(
 
   // 1. The import, locked. Another company's import is hidden by the rules, so it looks the same as
   // one that doesn't exist; one started by someone else is treated the same way.
-  const [found] = await db.query<{ created_by: string; status: string; stop_reason: string | null }>(LOCK_IMPORT, importId);
+  const [found] = await db.query<{ created_by: string; status: string; stop_reason: string | null; plan_id: PlanId }>(LOCK_IMPORT, importId);
   if (found === undefined) return { ...nothing("unknown_import"), why: "not_found" };
   if (found.created_by !== batch.envelope.userId) return { ...nothing("unknown_import"), why: "starter_mismatch" };
   // 2. Its batches couldn't be queued: whatever arrives anyway writes nothing.
@@ -183,9 +190,9 @@ export async function applyBatch(
   }
 
   // 5. Authority at run time: the role read now, under the lock and before any write, decides,
-  // never the one the import began with.
-  const role = await readRole();
-  const refusal = role === null ? NOT_A_MEMBER : role !== "admin" ? NOT_AN_ADMIN : undefined;
+  // never the one the import began with. Step 20: so does the plan, and a company that cancelled
+  // meanwhile gets no more rows.
+  const refusal = await stopReason(await readRole(), found.plan_id, readPlan);
   if (refusal !== undefined) {
     await db.query(STOP_IMPORT, importId, refusal);
     await recordRows(db, importId, rows.map((row) => failure(row.row, "stopped", refusal)));
@@ -249,6 +256,13 @@ export async function applyBatch(
     finished: await finishCheck(db, importId),
     eventIds,
   };
+}
+
+/** Why an import must stop now, or undefined when its starter may still import on the company's plan. */
+async function stopReason(role: Role | null, startedOn: PlanId, readPlan: PlanReader): Promise<string | undefined> {
+  if (role === null) return NOT_A_MEMBER;
+  if (role !== "admin") return NOT_AN_ADMIN;
+  return (await planShrank(startedOn, readPlan)) ? ON_SMALLER_PLAN : undefined;
 }
 
 /**

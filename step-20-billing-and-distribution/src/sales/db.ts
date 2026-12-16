@@ -112,6 +112,11 @@ export class OrderOutcomeUnknownError extends Error {
 export async function forTenant<T>(ctx: TenantConnection, work: (db: TenantDb) => Promise<T>): Promise<T> {
   // An invalid company never reaches the database, not even as a connection.
   checkCompanyId(ctx.orgId);
+  return withClient(ctx, (client) => runInTenantTransaction(client, ctx, work));
+}
+
+/** Opens a connection, runs `work` on it and closes it, whatever happens. */
+async function withClient<T>(ctx: LogScope & { connectionString: string }, work: (client: pg.Client) => Promise<T>): Promise<T> {
   // No application_name: Neon then shows these connections as "Cloudflare Hyperdrive" (research
   // R17), which is how the live check tells that the Worker came through Hyperdrive.
   const client = new pg.Client({
@@ -128,10 +133,35 @@ export async function forTenant<T>(ctx: TenantConnection, work: (db: TenantDb) =
     } catch (error) {
       throw unavailable(error, ctx, "connect");
     }
-    return await runInTenantTransaction(client, ctx, work);
+    return await work(client);
   } finally {
     await client.end().catch(() => {});
   }
+}
+
+/** $1 a Checkout session's ID, or the ID of the subscription it started. */
+const COMPANY_FOR_CHECKOUT = sql`SELECT public.company_for_checkout($1) AS org_id`;
+
+/**
+ * Step 20: the one question asked with no company set (ARCHITECTURE.md, R2). A Stripe webhook names no
+ * company we can trust, so the company is looked up from our own record of the Checkout session, with
+ * the one function the database has for that (migration 0021). It gives back a company's ID, or null,
+ * and nothing else. The caller then opens an ordinary transaction for that company.
+ */
+export async function lookUpCheckoutCompany(
+  connection: Pick<TenantConnection, "connectionString" | "requestId">,
+  reference: string,
+): Promise<string | null> {
+  const scope = { orgId: null, requestId: connection.requestId, connectionString: connection.connectionString };
+  return withClient(scope, async (client) => {
+    try {
+      const { rows } = await client.query<{ org_id: string | null }>(COMPANY_FOR_CHECKOUT.text, [reference]);
+      return rows[0]?.org_id ?? null;
+    } catch (error) {
+      const kind = unavailableKind(error);
+      throw kind === undefined ? error : unavailable(error, scope, kind);
+    }
+  });
 }
 
 /**
@@ -202,8 +232,8 @@ function unavailableKind(error: unknown): UnavailableKind | undefined {
   return undefined;
 }
 
-/** Who a log line is about: the company, and the request when there is one. */
-type LogScope = Pick<TenantConnection, "orgId" | "requestId">;
+/** Who a log line is about: the company (null before it is known), and the request when there is one. */
+type LogScope = { orgId: string | null; requestId?: string };
 
 /** Logs the failure, with the company first and connection details masked, and wraps it. */
 function unavailable(error: unknown, scope: LogScope, kind: UnavailableKind): DatabaseUnavailableError {

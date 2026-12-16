@@ -14,7 +14,7 @@ import { ownerClient, uniqueOrgId } from "./helpers/pg";
  * The tables that hold company rows: step 06's eight, step 07's tenants (migration 0011) and
  * company_settings (migration 0012), step 08's policy tables (migration 0013), step 10's
  * playbook tables (migration 0015), step 12's import tables (migration 0016), step 13's report tables (migration 0017),
- * and step 15's event tables (migration 0019).
+ * step 15's event tables (migration 0019), and step 20's billing tables (migration 0021).
  */
 const COMPANY_TABLES = [
   "public.categories",
@@ -38,14 +38,17 @@ const COMPANY_TABLES = [
   "public.event_sequences",
   "public.event_outbox",
   "public.audit_log",
+  "public.company_plans",
+  "public.checkout_sessions",
+  "public.stripe_events",
 ];
 /**
  * The only tables a tool adds rows to: create_order's two, update_company_settings' one,
  * add_policy_document's two (step 08), update_company_playbook's two (step 10), and the import
  * tables, which bulk_import_orders and the queue consumer add to (step 12), the report
  * tables, which start_sales_report and the Workflow add to (step 13), the event tables, which
- * every change that raises an event adds to (step 15), and the audit log, which every tool call adds to
- * (step 16).
+ * every change that raises an event adds to (step 15), the audit log, which every tool call adds to
+ * (step 16), and the billing tables, which the plans page and Stripe's webhook add to (step 20).
  */
 const INSERT_TABLES = [
   "public.company_settings",
@@ -62,6 +65,9 @@ const INSERT_TABLES = [
   "public.event_sequences",
   "public.event_outbox",
   "public.audit_log",
+  "public.company_plans",
+  "public.checkout_sessions",
+  "public.stripe_events",
 ];
 /**
  * The only tables stockroom_app may remove rows from, by name: add_policy_document replaces a
@@ -372,6 +378,81 @@ describe("stockroom_app and the event outbox (step 15)", () => {
   });
 });
 
+describe("stockroom_app and the billing tables (step 20)", () => {
+  /** The columns of a table that the role may change. */
+  const changeable = (table: string) =>
+    list(
+      `SELECT a.attname::text AS item FROM pg_attribute a
+        WHERE a.attrelid = $1::regclass AND a.attnum > 0
+          AND has_column_privilege('stockroom_app', a.attrelid, a.attnum, 'UPDATE')
+        ORDER BY a.attname COLLATE "C"`,
+      [table],
+    );
+
+  it("reads the price list and can never change it", async () => {
+    const { rows } = await owner.query(
+      `SELECT has_table_privilege('stockroom_app', 'public.plans', 'SELECT') AS can_select,
+              has_table_privilege('stockroom_app', 'public.plans', 'INSERT, UPDATE, DELETE, TRUNCATE') AS can_change,
+              has_any_column_privilege('stockroom_app', 'public.plans', 'INSERT, UPDATE') AS can_change_a_column`,
+    );
+    expect(rows).toEqual([{ can_select: true, can_change: false, can_change_a_column: false }]);
+  });
+
+  it("may change what Stripe says about a plan and a Checkout session, never whose they are or what was bought", async () => {
+    expect(await changeable("public.company_plans")).toEqual([
+      "ends_at",
+      "last_event_at",
+      "plan_id",
+      "status",
+      "stripe_customer_id",
+      "stripe_subscription_id",
+      "updated_at",
+    ]);
+    expect(await changeable("public.checkout_sessions")).toEqual(["state", "subscription_id"]);
+    // A handled event is never changed, so it can't be made to count again.
+    expect(await changeable("public.stripe_events")).toEqual([]);
+  });
+
+  it.each([
+    ["raise a plan's limit", "UPDATE public.plans SET monthly_credits = 1000000"],
+    ["add a plan", "INSERT INTO public.plans (plan_id, rank, name, monthly_price_cents, monthly_credits) VALUES ('gift', 9, 'Gift', 0, 1000000)"],
+    ["move a plan to another company", "UPDATE public.company_plans SET org_id = 'fixture-a'"],
+    ["delete a company's plan", "DELETE FROM public.company_plans"],
+    ["move a Checkout session to another company", "UPDATE public.checkout_sessions SET org_id = 'fixture-a'"],
+    ["change what a Checkout session bought", "UPDATE public.checkout_sessions SET plan_id = 'team'"],
+    ["delete a Checkout session", "DELETE FROM public.checkout_sessions"],
+    ["change a handled event", "UPDATE public.stripe_events SET outcome = 'ignored'"],
+    ["forget a handled event", "DELETE FROM public.stripe_events"],
+    ["empty the handled events", "TRUNCATE public.stripe_events"],
+  ])("can't %s (42501)", async (_what, statement) => {
+    await app.query("BEGIN");
+    try {
+      const error = await app.query(statement).catch((caught: unknown) => caught);
+      expect((error as { code?: string }).code).toBe("42501");
+    } finally {
+      await app.query("ROLLBACK");
+    }
+  });
+
+  it("runs one function with its owner's rights, the webhook's narrow lookup, which no other role may run", async () => {
+    // A SECURITY DEFINER function sees past row-level security, so there is exactly one.
+    expect(
+      await list(
+        `SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS item
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')`,
+      ),
+    ).toEqual(["public.company_for_checkout(reference text)"]);
+    const { rows } = await owner.query(
+      `SELECT has_function_privilege('stockroom_app', oid, 'EXECUTE') AS the_connector,
+              has_function_privilege('public', oid, 'EXECUTE') AS everyone,
+              proconfig, prorettype::regtype::text AS returns
+         FROM pg_proc WHERE oid = 'public.company_for_checkout(text)'::regprocedure`,
+    );
+    expect(rows).toEqual([{ the_connector: true, everyone: false, proconfig: ["search_path=pg_catalog, pg_temp"], returns: "text" }]);
+  });
+});
+
 describe("as stockroom_app, through the binding", () => {
   it.each([
     ["create a table in public", "CREATE TABLE public.sneaky (id integer)"],
@@ -419,7 +500,7 @@ describe("stockroom_app's statement timeout", () => {
 });
 
 describe("the gaps from book lesson 19.10", () => {
-  it("leaves stockroom_app no SECURITY DEFINER function to run", async () => {
+  it("leaves stockroom_app one SECURITY DEFINER function to run: the webhook's narrow lookup (step 20)", async () => {
     expect(
       await list(
         `SELECT p.oid::regprocedure::text AS item
@@ -427,7 +508,7 @@ describe("the gaps from book lesson 19.10", () => {
           WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
             AND has_function_privilege('stockroom_app', p.oid, 'EXECUTE')`,
       ),
-    ).toEqual([]);
+    ).toEqual(["company_for_checkout(text)"]);
   });
 
   it("leaves stockroom_app no view that runs with its owner's rights, and no materialized view", async () => {

@@ -5,11 +5,13 @@
 // months, and these helpers take a year (its January to December) or a period.
 import { env } from "cloudflare:workers";
 import type pg from "pg";
+import type { ReportParams } from "../../src/reports/params";
 import { type Period, firstDay, yearPeriod } from "../../src/reports/period";
-import { type NewRun, saveReport, saveRun } from "../../src/reports/store";
+import { saveReport, saveRun } from "../../src/reports/store";
 import { mergePages } from "../../src/reports/totals";
 import { type TenantScope, withTenant } from "../../src/tenancy/router";
 import { resolveTier } from "../../src/tenancy/tier";
+import type { PlanId } from "../../src/billing/store";
 import type { Role, TenantContext } from "../../src/tenant";
 import type { SendApproval } from "../../src/tools/approve-report";
 import type { TestPerson } from "./seed";
@@ -141,13 +143,23 @@ export async function lineCount(owner: pg.Client, orgId: string, runId: string):
   return (rows[0] as { n: number }).n;
 }
 
-/** Saves a new `building` run for `userId` in `orgId`, as the report tools do, and gives its parts. */
-export async function saveTestRun(orgId: string, userId: string, span: YearOrPeriod) {
+/**
+ * Saves a new `building` run for `userId` in `orgId`, as the report tools do, and gives its parts. It
+ * began on the free plan unless given, which no plan is smaller than, so the run-time plan check never
+ * stops it; and its starter hasn't confirmed anything yet, unless given.
+ */
+export async function saveTestRun(
+  orgId: string,
+  userId: string,
+  span: YearOrPeriod,
+  { planId = "free", confirmed = false }: { planId?: PlanId; confirmed?: boolean } = {},
+) {
   const runId = crypto.randomUUID();
   const requestId = `test-${crypto.randomUUID()}`;
   const scope: TenantScope = { orgId, requestId, tier: await resolveTier(env, { orgId, requestId }) };
-  const run: NewRun = { runId, period: periodOf(span), envelope: { orgId, userId, requestId } };
-  await withTenant(scope, env, "write", (db) => saveRun(db, run));
+  // What the Workflow is given. The plan and the confirmation are in the saved run, and nowhere else.
+  const run: ReportParams = { runId, period: periodOf(span), envelope: { orgId, userId, requestId } };
+  await withTenant(scope, env, "write", (db) => saveRun(db, { ...run, planId, confirmed }));
   return { runId, scope, run };
 }
 

@@ -14,7 +14,7 @@
 // which company, which tier, read or write, and the request, so a trace shows every trip to Neon.
 
 import { inSpan } from "../observability/spans";
-import { DatabaseUnavailableError, type TenantDb, forTenant } from "../sales/db";
+import { DatabaseUnavailableError, type TenantDb, forTenant, lookUpCheckoutCompany } from "../sales/db";
 import type { TenantContext } from "../tenant";
 
 /**
@@ -108,18 +108,28 @@ export async function withTenant<T>(
 }
 
 /**
- * Runs `work` read-only on the shared database, with the company set. Only the tier lookup uses
- * it: the tenants table is read only there, because the tier says which database to use.
+ * Runs `work` on the shared database, with the company set, whatever the company's tier is. Two things
+ * live only there: the tenants table, which the tier lookup reads to learn which database to use, and,
+ * from step 20, the plans and each company's plan (src/billing/). "write" is for billing alone.
  */
 export async function withSharedDatabase<T>(
   scope: Pick<TenantContext, "orgId" | "requestId">,
   env: SharedDatabaseEnv,
   work: (db: TenantDb) => Promise<T>,
+  mode: "read" | "write" = "read",
 ): Promise<T> {
-  return inSpan("neon.transaction", { "tenant.org": scope.orgId, "tenant.tier": "shared", "db.mode": "read", "request.id": scope.requestId }, () =>
-    forTenant(
-      { connectionString: env.HYPERDRIVE.connectionString, orgId: scope.orgId, mode: "read", requestId: scope.requestId },
-      work,
-    ),
+  return inSpan("neon.transaction", { "tenant.org": scope.orgId, "tenant.tier": "shared", "db.mode": mode, "request.id": scope.requestId }, () =>
+    forTenant({ connectionString: env.HYPERDRIVE.connectionString, orgId: scope.orgId, mode, requestId: scope.requestId }, work),
+  );
+}
+
+/**
+ * Step 20: the company that a Checkout session we made (or the subscription it started) belongs to, or
+ * null. Only Stripe's webhook calls it, and it is the webhook's only source for the company
+ * (src/billing/webhook.ts). The answer is a company's ID and nothing more.
+ */
+export async function companyForCheckout(env: SharedDatabaseEnv, reference: string, requestId: string): Promise<string | null> {
+  return inSpan("neon.lookup", { "tenant.tier": "shared", "db.mode": "read", "request.id": requestId }, () =>
+    lookUpCheckoutCompany({ connectionString: env.HYPERDRIVE.connectionString, requestId }, reference),
   );
 }

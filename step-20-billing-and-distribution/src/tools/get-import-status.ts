@@ -53,7 +53,7 @@ export const GetImportStatusOutput = z.object({
     .enum(IMPORT_STATES)
     .describe(
       "queued: no row recorded yet; running: some rows recorded; finished: every row recorded; stopped: refused part " +
-        "way because its starter lost the right to import; failed: it couldn't be queued.",
+        "way because its starter lost the right to import, or the company moved to a smaller plan; failed: it couldn't be queued.",
     ),
   started_at: z.iso.datetime().describe("When it was started, ISO 8601 in UTC."),
   finished_at: z.iso.datetime().nullable().describe("When its last row was recorded, or when it failed. Null until then."),

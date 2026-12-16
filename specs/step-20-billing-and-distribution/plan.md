@@ -16,7 +16,7 @@
 
 ## The plans and what they cost
 
-| Plan | Price a month | Credits a month | Worst month for us | Left after Stripe's fees |
+| Plan | Price a month | Credits a month | Worst month for us | Price after Stripe's fees |
 | --- | --- | --- | --- | --- |
 | Free | $0 | 100 | $0.22 | $0 |
 | Pro | $29 | 5,000 | $11.04 | $27.66 |
@@ -78,32 +78,35 @@
    or more of the month's credits. The import already asks for IMPORT to be typed, so its message gains
    the credits and the share instead of a second question.
 10. **Plans are checked again at run time**, beside the role: the import consumer before it writes, the
-    Workflow before each page, when it takes the answer, and before it publishes. Each run and import
-    keeps the plan it began on, and stops when the company's plan ranks lower.
+    Workflow before each page and before it publishes. Each run and import keeps the plan it began on,
+    and stops when the company's plan ranks lower.
 11. **Stripe can come later.** The first deploy has placeholder secrets. Until real test keys are set,
     the limits and `get_my_plan` work, and paying says it isn't set up. Nothing else depends on Stripe.
 12. **`UPGRADE_LINKS`, one setting per deployment.** With `off`, for a ChatGPT listing, no link, no plan
     name and no price appears anywhere, and `upgrade_plan` isn't offered. The limits stay.
 13. **Architecture rules first.** `ARCHITECTURE.md` and its check change in a commit of their own before
     the code: the usage client may name a Durable Object (R5), the Stripe secrets have one file each (R7),
-    and a new rule says only the billing store writes a company's plan (R8).
+    a new rule says only the billing store writes a company's plan (R8), and another that only
+    `src/billing/stripe.ts` loads Stripe's library (R9).
 14. **Version 1.2.0**: two new tools, one new screen, an optional argument on two tools, nothing renamed.
 
 ## Interfaces
 
-- **`get_my_plan`** (read): no input. Output: `plan` (`id`, `name`, `monthly_price_usd`), `status`,
-  `period` (`YYYY-MM`), `credits` (`used`, `limit`, `left`), `resets_on`, `ends_on`, `can_upgrade`,
-  `plans` (the list) and `upgrade_url`. With links off, only the period, the credits and the reset date.
-- **`upgrade_plan`** (change, admins): `plan` (`pro` or `team`). Output: `status` (`open_link`,
-  `waiting_for_payment`, `already_on_plan`), `plan`, `upgrade_url`.
+- **`get_my_plan`** (read): no input. Output: `period` (`YYYY-MM`), `credits` (`used`, `limit`, `left`),
+  `resets_on`, `plan` (`id`, `name`, `monthly_price_usd`, `monthly_credits`), `note` (a failed payment, or
+  the day a cancelled plan ends), `bigger_plans`, `can_upgrade` and `plans_page`. With links off, only the
+  period, the credits and the reset date say anything.
+- **`upgrade_plan`** (change, admins): `plan` (`pro` or `team`). Output: `state` (`open_link`,
+  `already_on_plan`), `current_plan`, `link`. After the person agreed to open the page, and before Stripe
+  confirms the payment: an error that says what is missing, as Claude's guide for links asks.
 - **`/plans`** (GET): the plans page. `?plan=&expires=&sig=` goes straight to Checkout.
   `/plans/checkout`, `/plans/manage`, `/plans/sign-in`, `/plans/sign-out` (POST, own pages only).
 - **`/stripe/webhook`** (POST): 200 for a handled, repeated, older or unrelated event; 400 for a bad
-  signature, a live event or a body that is too large; 503 when the database can't be reached or the
-  subscription isn't known yet, so Stripe sends the event again.
+  signature, a live event or a body that is too large; 503 before Stripe is set up, when the database
+  can't be reached or when the subscription isn't known yet, so Stripe sends the event again.
 - **Durable Object `CompanyUsage`**: `spend(credits, limit)`, `giveBack(credits, period)`, `read()`.
 
-## Data (migrations 0021 to 0023)
+## Data (migrations 0021 and 0022)
 
 - `plans`: `plan_id`, `rank`, `name`, `monthly_price_cents`, `monthly_credits`, `price_lookup_key`. No
   company in it: the same three rows for everyone, changed only by a migration.
@@ -121,14 +124,15 @@ policy, no TRUNCATE, and column-level UPDATE for the connector role.
 
 ## Files
 
-- `src/billing/`: `credits.ts`, `plan-store.ts`, `usage.ts` (the object), `usage-client.ts`, `gate.ts`,
-  `cost-confirmation.ts`, `limits-text.ts`, `stripe.ts`, `checkout.ts`, `webhook.ts`, `upgrade-link.ts`,
-  `plans-page.ts`, `plans-routes.ts`, `run-time-plan.ts`.
+- `src/billing/`: `credits.ts`, `month.ts`, `store.ts`, `usage.ts` (the object), `usage-client.ts`,
+  `gate.ts`, `cost-confirmation.ts`, `words.ts`, `links.ts`, `stripe.ts`, `checkout.ts`, `webhook.ts`,
+  `upgrade-link.ts`, `plans-page.ts`, `plans-routes.ts`, `run-time-plan.ts`.
 - `src/tools/get-my-plan.ts`, `src/tools/upgrade-plan.ts`; `widgets/plan-usage/`.
 - Changed: `src/security/audit.ts`, `scopes.ts`, `src/sales/db.ts`, `src/tenancy/router.ts`,
   `src/index.ts`, `src/server.ts`, the report and import tools, their stores, the consumer and the
   Workflow, `cloudflare.config.ts`, `environments.ts`.
-- `scripts/stripe-setup.ts`; `scripts/set-secrets.ts` (placeholders for the two Stripe secrets).
+- `scripts/stripe-setup.ts` and `scripts/stripe-objects.ts` (the part that talks only to Stripe);
+  `scripts/set-secrets.ts` (placeholders for the two Stripe secrets).
 - `BILLING.md` (plans, costs, the flow, the setup, the limits of it), `DISTRIBUTION.md`, `NOTES.md`,
   `CHANGELOG.md`, `TEST-PLAN.md`, `ARCHITECTURE.md`.
 - `.github/workflows/step-20-tests.yml`, committed on its own.

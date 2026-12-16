@@ -1,6 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { chargeText } from "../billing/cost-confirmation";
+import { planOfCall } from "../billing/gate";
+import type { PlanId } from "../billing/store";
 import { MAX_ROWS, parseOrdersCsv } from "../imports/csv";
 import { type ImportBatch, MAX_BATCHES, MAX_SEND_BYTES, buildBatches, fitsOneSend, measureBatches } from "../imports/message";
 import { markImportFailed, saveImport } from "../imports/store";
@@ -42,6 +45,16 @@ export const BulkImportOrdersOutput = z.object({
 /** Sends an import's messages in one send: the queue binding's sendBatch, or a test's stand-in. */
 export type SendBatches = (messages: MessageSendRequest<ImportBatch>[]) => Promise<unknown>;
 
+/**
+ * What the tool's MCP call brings with it: how to ask the person to confirm (step 16), and the plan the
+ * call was counted on, which the import keeps (step 20). The tool always passes it; a test of the work
+ * may leave it out.
+ */
+export interface ImportCall {
+  planId: PlanId;
+  approve: (summary: string) => Promise<Confirmation>;
+}
+
 /** Registers `bulk_import_orders`, listed to everyone and refused to anyone but an admin. */
 export function registerBulkImportOrders(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
@@ -71,9 +84,19 @@ export function registerBulkImportOrders(server: McpServer, ctx: TenantContext):
           inSpan("queue.send", { queue: "order-imports", messages: messages.length, "request.id": ctx.requestId }, () =>
             env.ORDER_IMPORTS.sendBatch(messages),
           ),
-        (summary) =>
-          // Step 16: imported orders can't be removed, so the person confirms the import first.
-          confirm(extra, ctx, { tool: NAME, args: { csv }, confirmation, word: "IMPORT", summary }),
+        {
+          planId: planOfCall(extra),
+          // Step 16: imported orders can't be removed, so the person confirms the import first. Step 20:
+          // the same question says what it costs, so a large import never needs a second one.
+          approve: (summary) =>
+            confirm(extra, ctx, {
+              tool: NAME,
+              args: { csv },
+              confirmation,
+              word: "IMPORT",
+              summary: [summary, chargeText(extra)].filter(Boolean).join(" "),
+            }),
+        },
       ),
   );
 }
@@ -83,22 +106,21 @@ export function registerBulkImportOrders(server: McpServer, ctx: TenantContext):
  * batches, then the import saved as `queued` and its batches sent in one send. Nothing is saved or
  * queued for a refused file. `send` is a parameter so a test can make the send fail.
  */
-// Without `approve` (a test of the work) the answer is always a tool result.
+// Without `call` (a test of the work) the answer is always a tool result.
 export function startImport(ctx: TenantContext, routerEnv: RouterEnv, csv: string, send: SendBatches): Promise<ToolResult>;
 export function startImport(
   ctx: TenantContext,
   routerEnv: RouterEnv,
   csv: string,
   send: SendBatches,
-  approve: (summary: string) => Promise<Confirmation>,
+  call: ImportCall,
 ): Promise<ToolResult | InputRequiredResult>;
 export async function startImport(
   ctx: TenantContext,
   routerEnv: RouterEnv,
   csv: string,
   send: SendBatches,
-  // Step 16: asks the person to confirm; the MCP tool always passes it, a test of the work may leave it out.
-  approve?: (summary: string) => Promise<Confirmation>,
+  call?: ImportCall,
 ): Promise<ToolResult | InputRequiredResult> {
   // Step 11: the change limit first (src/tools/write-limit.ts).
   const refused = await refuseOverLimit(ctx, NAME);
@@ -120,16 +142,23 @@ export async function startImport(
     );
   }
 
-  if (approve !== undefined) {
+  if (call !== undefined) {
     const rows = parsed.rows.length === 1 ? "1 row" : `${parsed.rows.length} rows`;
-    const confirmed = await approve(
+    const confirmed = await call.approve(
       `This imports ${rows} of past orders into this company, as new orders that everyone in it sees. Imported orders can't be removed afterwards.`,
     );
     if (!confirmed.confirmed) return confirmed.result;
   }
 
   // Saved before its batches leave, so every batch finds its import.
-  const newImport = { importId, createdBy: ctx.userId, requestId: ctx.requestId, rowsTotal: parsed.rows.length, batchesTotal: batches.length };
+  const newImport = {
+    importId,
+    createdBy: ctx.userId,
+    requestId: ctx.requestId,
+    rowsTotal: parsed.rows.length,
+    batchesTotal: batches.length,
+    planId: call?.planId ?? "free",
+  };
   try {
     await withTenant(ctx, routerEnv, "write", (db) => saveImport(db, newImport));
   } catch (error) {

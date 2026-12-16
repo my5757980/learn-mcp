@@ -1,5 +1,7 @@
 import { setCompany } from "../../db/tenant.ts";
+import type { PlanId } from "../../src/billing/store";
 import type { Role } from "../../src/tenant";
+import { loadFixturePlan } from "../fixtures/plans";
 import { type Variant, loadFixtureCompany } from "../fixtures/sales";
 import { ownerClient, saffronOwnerClient, uniqueOrgId } from "./pg";
 import { seedPerson, type TestPerson } from "./seed";
@@ -48,7 +50,7 @@ export interface NewCompany {
 
 /**
  * Adds a dedicated tier record for `orgId` in the shared test database, as its owner, with the
- * company set, as the dedicated setup script does on Neon.
+ * company set, as the dedicated setup script does on Neon, and the biggest plan, which lives there too.
  */
 async function addTierRecord(orgId: string, binding: string): Promise<void> {
   const owner = await ownerClient();
@@ -59,6 +61,7 @@ async function addTierRecord(orgId: string, binding: string): Promise<void> {
       orgId,
       binding,
     ]);
+    await loadFixturePlan(owner, orgId);
     await owner.query("COMMIT");
   } catch (error) {
     await owner.query("ROLLBACK").catch(() => {});
@@ -87,12 +90,17 @@ export async function newDedicatedCompany(binding = "HYPERDRIVE_SAFFRON", varian
   return { orgId, token: (await personIn(orgId, "admin")).token };
 }
 
-/** A new shared company: fixture A's rows (or `variant`'s) in stockroom_test, and no tier record. */
-export async function newSharedCompany(variant: Variant = "A"): Promise<NewCompany> {
+/**
+ * A new shared company: fixture A's rows (or `variant`'s) in stockroom_test, and no tier record. It is on
+ * the biggest plan (test/fixtures/plans.ts), unless a billing test asks for another: "free" is a company
+ * that never paid, with no plan row at all.
+ */
+export async function newSharedCompany(variant: Variant = "A", plan: PlanId = "team"): Promise<NewCompany> {
   const orgId = uniqueOrgId("shared");
   const owner = await ownerClient();
   try {
     await loadFixtureCompany(owner, orgId, variant);
+    if (plan !== "free") await loadFixturePlan(owner, orgId, plan);
   } finally {
     await owner.end();
   }

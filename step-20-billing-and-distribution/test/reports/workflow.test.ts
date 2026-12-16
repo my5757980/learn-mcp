@@ -23,6 +23,7 @@ import {
   seedYearOrders,
   waitingTestRun,
 } from "../helpers/reports";
+import { samePlan } from "../helpers/plans";
 import type { TestPerson } from "../helpers/seed";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "../helpers/tenancy";
 
@@ -185,7 +186,7 @@ describe.each([
       const { runId, scope } = await waitingTestRun(company.orgId, member, 2001);
       await approveReport(await reportCtx(company.orgId, admin, "admin"), env, runId, async () => {});
       const readRole: RoleReader = (userId) => lookupRole(env.DB, userId, company.orgId);
-      const publish = () => withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, readRole));
+      const publish = () => withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, readRole, samePlan));
 
       expect(await publish()).toEqual({ state: "published" });
       const published = await runRow(owner, company.orgId, runId);

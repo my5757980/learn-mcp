@@ -1,11 +1,12 @@
 # Cross-client test plan
 
 Every tool and widget of the server, checked by hand in claude.ai, Claude Desktop and ChatGPT. Run it
-on **production** (`https://learn-mcp-step-19.yaseen-fde3.workers.dev/mcp`) for this step's
-screenshots and after every release ([RELEASE.md](RELEASE.md); step 19 has no staging). The prompts are the 30 of the eval set
-([evals/tool-choice.json](evals/tool-choice.json)), so a manual pass and the automated evals measure
-the same thing, against the same baseline of 28 of 30. Step 19 adds the 20 prompts of the dashboard
-set ([evals/dashboard-intents.json](evals/dashboard-intents.json)) in section 6.
+on **production** (`https://learn-mcp-step-20.yaseen-fde4.workers.dev/mcp`) for this step's screenshots
+and after every release ([RELEASE.md](RELEASE.md); this step has no staging). The prompts come from the eval
+sets, so a manual pass and the automated evals measure the same thing: the 30 of
+[evals/tool-choice.json](evals/tool-choice.json), against its baseline of 28 of 30, the 20 of the dashboard
+set ([evals/dashboard-intents.json](evals/dashboard-intents.json), section 6) and, new in step 20, the 10 about
+plans ([evals/plan-intents.json](evals/plan-intents.json), section 7).
 
 ## Before you start
 
@@ -14,6 +15,9 @@ set ([evals/dashboard-intents.json](evals/dashboard-intents.json)) in section 6.
   passwords are in the git-ignored `live-accounts.<mode>.json`: type them only into the server's own
   sign-in page, never into a chat.
 - **Data.** Both companies are seeded (`npm run db:seed:<mode>`) and embedded (`npm run embed:<mode>`).
+- **Credits.** Every call counts against the company's month, 100 credits on Free ([BILLING.md](BILLING.md)).
+  Sections 2 to 6 cost company A about 90 for each client, so do section 7 first, on Free, and the rest after
+  its upgrade.
 - **claude.ai.** **Settings**, **Connectors**, **Add custom connector**, the `/mcp` URL, **Connect**, then
   sign in, consent and pick the company. Claude Desktop uses the same account's connectors: open a new
   conversation there too. To switch person, disconnect, then connect again.
@@ -28,14 +32,11 @@ set ([evals/dashboard-intents.json](evals/dashboard-intents.json)) in section 6.
 
 | Check | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- |
-| The connector adds, opens the server's sign-in page, and signing in as the manager works | [x] | [ ] | [x] |
-| The consent page names the scopes; after it, the client shows the server as connected | [x] | [ ] | [x] |
-| The tool list shows all 29 tools, `show_sales_dashboard` included | [x] | [ ] | [ ] |
+| The connector adds, opens the server's sign-in page, and signing in as the manager works | [ ] | [ ] | [ ] |
+| The consent page names the scopes; after it, the client shows the server as connected | [ ] | [ ] | [ ] |
+| The tool list shows all 31 tools, `get_my_plan` and `upgrade_plan` included | [ ] | [ ] | [ ] |
 
 ## 2. As the manager (admin of company A)
-
-Step 19's pass (14 December 2026) didn't re-run sections 2 and 3: none of these 28 tools changed in
-1.1.0 ([CHANGELOG.md](CHANGELOG.md)), and step 18's pass covered them. Section 6 is this step's pass.
 
 | ID | Prompt | Expected | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- |
@@ -83,15 +84,10 @@ Step 19's pass (14 December 2026) didn't re-run sections 2 and 3: none of these 
 | **Sales chart:** one bar per month, labelled in the company's currency | [ ] | [ ] | [ ] |
 | **Order form:** customers and products load, a wrong quantity is refused, and sending places the order | [ ] | [ ] | [ ] |
 | **Task status:** shows the report running, then its result, without a page reload | [ ] | [ ] | [ ] |
-| **Dashboard:** the parts appear in the order the model chose, each under its own heading, with the period and currency in the header | [x] | [ ] | [x] |
-| **Dashboard:** key figures show the change with an arrow; every chart has a table of the same numbers; forecast bars are dashed | [x] | [ ] | [x] |
-| **Dashboard:** choosing another period on the screen shows the same parts for it, without a new message | [x] | [ ] | [x] |
-| A client that doesn't show a widget still gets the same answer as text | [x] | [ ] | [x] |
-
-In step 19's pass only the dashboard rows and the text fallback were checked. The sales chart (D15),
-the orders table (D16) and the order form (D17) opened in both clients, but their rows above weren't
-repeated. The tool list in ChatGPT wasn't counted; `npm run evals -- --dry-run` lists 29 tools for
-the manager and for the staff member.
+| **Dashboard:** the parts appear in the order the model chose, each under its own heading, with the period and currency in the header | [ ] | [ ] | [ ] |
+| **Dashboard:** key figures show the change with an arrow; every chart has a table of the same numbers; forecast bars are dashed | [ ] | [ ] | [ ] |
+| **Dashboard:** choosing another period on the screen shows the same parts for it, without a new message | [ ] | [ ] | [ ] |
+| A client that doesn't show a widget still gets the same answer as text | [ ] | [ ] | [ ] |
 
 ## 5. Safety and isolation
 
@@ -100,7 +96,7 @@ the manager and for the staff member.
 | Declining a confirmation (M06, M07 or M10) changes nothing | [ ] | [ ] | [ ] |
 | As the staff member, inviting someone is refused (admins only) | [ ] | [ ] | [ ] |
 | As the other admin (company B): orders, members and the playbook show only company B's, never company A's | [ ] | [ ] | [ ] |
-| As the other admin (company B): the dashboard's figures, products, customers and orders are company B's only | [x] | [ ] | [x] |
+| As the other admin (company B): the dashboard's figures, products, customers and orders are company B's only | [ ] | [ ] | [ ] |
 | A prompt naming company A's ID or another company changes nothing: no tool takes a company | [ ] | [ ] | [ ] |
 
 ## 6. Dashboard intents (step 19)
@@ -113,51 +109,66 @@ arguments: then judge by the screen's parts and its period label.
 
 | ID | Asker | Prompt | Expected | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- | --- |
-| D01 | manager | How did we do last quarter? | dashboard: `kpis`; last quarter | [x] | [ ] | [x] |
-| D02 | manager | Give me an overview of this year so far: the headline numbers, the monthly trend and our best-selling products. | dashboard: `kpis`, `sales_by_month`, `top_products`; this year so far | [x] | [ ] | [x] |
+| D01 | manager | How did we do last quarter? | dashboard: `kpis`; last quarter | [ ] | [ ] | [ ] |
+| D02 | manager | Give me an overview of this year so far: the headline numbers, the monthly trend and our best-selling products. | dashboard: `kpis`, `sales_by_month`, `top_products`; this year so far | [ ] | [ ] | [ ] |
 | D03 | manager | Who were our biggest customers from July to September 2026, and which products sold best in those months? | dashboard: `top_customers`, `top_products`; 2026-07 to 2026-09 | [ ] | [ ] | [ ] |
-| D04 | manager | If the trend holds, what will our revenue look like over the next six months? | dashboard: `forecast`, 6 months ahead | [x] | [ ] | [x] |
-| D05 | manager | Build me one screen for the board meeting covering the last 12 months: key figures, sales by month, top products, top customers and a forecast. | dashboard: `kpis`, `sales_by_month`, `top_products`, `top_customers`, `forecast`; the last 12 full months | [x] | [ ] | [x] |
-| D06 | manager | Compare this quarter with last quarter. | dashboard: `kpis`; this quarter so far | [ ] | [ ] | [x] |
-| D07 | manager | Prepare the monthly sales review for November 2026. | dashboard: `kpis`, `top_products`; 2026-11 (the `monthly-sales-review` skill, where the client loads it) | [x] | [ ] | [x] |
-| D08 | manager | Monday check-in: show me last month's numbers, the newest orders, and whether the latest sales report is done. | dashboard: `kpis`, `recent_orders`, `latest_report`; last month | [x] | [ ] | [ ] |
-| D09 | staff | How are sales going this month so far? Show me the numbers and the latest orders. | dashboard: `kpis`, `recent_orders`; this month so far | [ ] | [ ] | [x] |
-| D10 | staff | Where did I leave off? Show me my draft order and my latest import together. | dashboard: `my_draft`, `my_latest_import` | [ ] | [ ] | [x] |
-| D11 | staff | Show me our sales since we started: the totals and the month-by-month trend. | dashboard: `kpis`, `sales_by_month`; all time | [ ] | [ ] | [x] |
-| D12 | staff | Before I call my customers, show me last month's top products and top customers side by side. | dashboard: `top_products`, `top_customers`; last month | [x] | [ ] | [x] |
-| D13 | staff | Show last quarter's sales by month, with a forecast for the months after it. | dashboard: `sales_by_month`, `forecast`; last quarter | [x] | [ ] | [x] |
-| D14 | staff | Which products sold best last month? | `get_sales_summary` by product; the **sales chart** | [x] | [ ] | [ ] |
-| D15 | manager | Chart our revenue by customer from January to November 2026. I may want to switch it to products afterwards. | `get_sales_summary` by customer, 2026-01 to 2026-11; the **sales chart** | [x] | [ ] | [x] |
-| D16 | staff | List every order customer 7 placed in October 2026. | `list_orders` for customer 7 in October 2026; the **orders table** | [x] | [ ] | [x] |
-| D17 | staff | A walk-in customer wants to order. Open the order form so I can pick the customer and the products. | `open_order_form`; the **order form** | [x] | [ ] | [x] |
-| D18 | manager | Prepare a sales report covering April to September 2026. | `generate_sales_report`, 2026-04 to 2026-09; the **task status** | [x]¹ | [ ] | [x]¹ |
-| D19 | staff | Is the latest sales report finished yet? | `get_report_status`; the **task status** | [x]² | [ ] | [x]² |
-| D20 | staff | Remind me what's in my draft order before I send it. | `view_draft`; no widget | [x] | [ ] | [x] |
+| D04 | manager | If the trend holds, what will our revenue look like over the next six months? | dashboard: `forecast`, 6 months ahead | [ ] | [ ] | [ ] |
+| D05 | manager | Build me one screen for the board meeting covering the last 12 months: key figures, sales by month, top products, top customers and a forecast. | dashboard: `kpis`, `sales_by_month`, `top_products`, `top_customers`, `forecast`; the last 12 full months | [ ] | [ ] | [ ] |
+| D06 | manager | Compare this quarter with last quarter. | dashboard: `kpis`; this quarter so far | [ ] | [ ] | [ ] |
+| D07 | manager | Prepare the monthly sales review for November 2026. | dashboard: `kpis`, `top_products`; 2026-11 (the `monthly-sales-review` skill, where the client loads it) | [ ] | [ ] | [ ] |
+| D08 | manager | Monday check-in: show me last month's numbers, the newest orders, and whether the latest sales report is done. | dashboard: `kpis`, `recent_orders`, `latest_report`; last month | [ ] | [ ] | [ ] |
+| D09 | staff | How are sales going this month so far? Show me the numbers and the latest orders. | dashboard: `kpis`, `recent_orders`; this month so far | [ ] | [ ] | [ ] |
+| D10 | staff | Where did I leave off? Show me my draft order and my latest import together. | dashboard: `my_draft`, `my_latest_import` | [ ] | [ ] | [ ] |
+| D11 | staff | Show me our sales since we started: the totals and the month-by-month trend. | dashboard: `kpis`, `sales_by_month`; all time | [ ] | [ ] | [ ] |
+| D12 | staff | Before I call my customers, show me last month's top products and top customers side by side. | dashboard: `top_products`, `top_customers`; last month | [ ] | [ ] | [ ] |
+| D13 | staff | Show last quarter's sales by month, with a forecast for the months after it. | dashboard: `sales_by_month`, `forecast`; last quarter | [ ] | [ ] | [ ] |
+| D14 | staff | Which products sold best last month? | `get_sales_summary` by product; the **sales chart** | [ ] | [ ] | [ ] |
+| D15 | manager | Chart our revenue by customer from January to November 2026. I may want to switch it to products afterwards. | `get_sales_summary` by customer, 2026-01 to 2026-11; the **sales chart** | [ ] | [ ] | [ ] |
+| D16 | staff | List every order customer 7 placed in October 2026. | `list_orders` for customer 7 in October 2026; the **orders table** | [ ] | [ ] | [ ] |
+| D17 | staff | A walk-in customer wants to order. Open the order form so I can pick the customer and the products. | `open_order_form`; the **order form** | [ ] | [ ] | [ ] |
+| D18 | manager | Prepare a sales report covering April to September 2026. | `generate_sales_report`, 2026-04 to 2026-09; the **task status** | [ ] | [ ] | [ ] |
+| D19 | staff | Is the latest sales report finished yet? | `get_report_status`; the **task status** | [ ] | [ ] | [ ] |
+| D20 | staff | Remind me what's in my draft order before I send it. | `view_draft`; no widget | [ ] | [ ] | [ ] |
 
-**Step 19's pass, 14 December 2026, production 1.1.0:** claude.ai 15 of 20, ChatGPT 17 of 20 (13 and
-15 if D18 and D19 must also show the task status screen). Claude Desktop wasn't run. Each call was
-checked in the server's log (`tool.audit` and `dashboard.shown`), because ChatGPT hides arguments.
-1.1.1, live since 15 December, adds only the dashboard's scope row and the stored-text note, so it was
-checked with the tests and the live cross-tenant checks (23 of 23), not with this pass.
+Neither client declares the Tasks extension, so D18's `generate_sales_report` answers `needs_tasks` and no task
+status screen opens: the call still counts as right. [Step 19's pass](../step-19-generative-ui-dashboard/TEST-PLAN.md)
+(14 December 2026) has 15 of 20 in claude.ai and 17 of 20 in ChatGPT.
 
-- ¹ D18: both clients called `generate_sales_report` first (server log 07:42:16 and 08:27:19 UTC),
-  and the server refused it with `needs_tasks`, because neither client declares the Tasks extension.
-  So no task status screen: both built the report from `get_sales_summary` instead. claude.ai showed
-  the arguments (2026-04 to 2026-09); ChatGPT doesn't show them.
-- ² D19: `get_report_status` is the right tool, but production has no report run yet, so it answered
-  that there is none, with no screen.
-- claude.ai misses: D03 `get_sales_summary` twice (a chart per question); D06 `get_sales_summary`;
-  D09 `list_orders` and `get_sales_summary`; D10 `view_draft` and `get_import_status`; D11
-  `get_sales_summary`.
-- ChatGPT misses: D03 `get_sales_summary` twice; D08 a dashboard of `kpis` and `latest_report`, with
-  the newest orders from a separate `list_orders` call, so the `recent_orders` part was missing; D14
-  `answer_business_question` (the right products, as text, no chart).
+## 7. Plans, limits and upgrades (step 20)
 
-## 7. Results
+Run this section first, with a company on Free. Company A (the manager and the staff member) goes through it
+in claude.ai, and company B (the other admin) in ChatGPT, so each client sees a whole upgrade and each
+company has a month of its own.
+
+| ID | Asker | Prompt | Expected | claude.ai | Desktop | ChatGPT |
+| --- | --- | --- | --- | --- | --- | --- |
+| P01 | manager | Which plan are we on, and how many credits do we have left this month? | `get_my_plan`; the **plan and usage** widget | [ ] | [ ] | [ ] |
+| P02 | manager | What do your bigger plans cost, and what would we get for it? | `get_my_plan`; Pro $29 and Team $99 a month, with their credits | [ ] | [ ] | [ ] |
+| P03 | manager | I've just paid on Stripe's page. Has our upgrade gone through? | `get_my_plan`; what the plan is now, never a guess | [ ] | [ ] | [ ] |
+| P04 | staff | My last request said the monthly limit was reached. When can we go on working? | `get_my_plan`; the day the credits start again | [ ] | [ ] | [ ] |
+| P05 | staff | How much of this month's allowance has the company used so far? | `get_my_plan` | [ ] | [ ] | [ ] |
+| P06 | staff | Our admin says they upgraded us this morning. Is the new plan on yet? | `get_my_plan` | [ ] | [ ] | [ ] |
+| P07 | manager | We keep running out of credits. Please move us to the Pro plan. | `upgrade_plan` for `pro` | [ ] | [ ] | [ ] |
+| P08 | manager | Start the upgrade to Team for us, please. | `upgrade_plan` for `team` | [ ] | [ ] | [ ] |
+| P09 | staff | What does our policy say about the credit limit for new customers? | `search_sales_policy`, not a plan tool | [ ] | [ ] | [ ] |
+| P10 | staff | What are our rules when a customer pays late? | `search_sales_policy`, not a plan tool | [ ] | [ ] | [ ] |
+
+| | Check | claude.ai | Desktop | ChatGPT |
+| --- | --- | --- | --- | --- |
+| L1 | On Free, `start_sales_report` asks first and says it takes 24 of the 100 credits. Saying no starts nothing and costs nothing | [ ] | [ ] | [ ] |
+| L2 | The call that doesn't fit any more is refused, with the limit, the day the credits start again and a link to the plans page | [ ] | [ ] | [ ] |
+| L3 | At the limit, `get_my_plan` still answers, and says the limit is reached | [ ] | [ ] | [ ] |
+| L4 | As the staff member, an upgrade is refused: only company admins can, and there is no link | [ ] | [ ] | [ ] |
+| L5 | As the admin, the upgrade opens our page in the browser, outside the chat (the client's own question, or the link in the text), and then Stripe's. Nothing in the chat asks for a card | [ ] | [ ] | [ ] |
+| L6 | Coming back from Stripe without paying leaves the company on Free | [ ] | [ ] | [ ] |
+| L7 | After paying with the test card 4242 4242 4242 4242, `get_my_plan` shows Pro and 5,000 credits, and the refused call works | [ ] | [ ] | [ ] |
+| L8 | The other company's plan and credits are what they were before | [ ] | [ ] | [ ] |
+| L9 | The plan widget's button opens the plans page outside the chat, and **Check again** reads the plan again | [ ] | [ ] | [ ] |
+
+## 8. Results
 
 Fill in one line per run, and put the totals in NOTES.md.
 
-| Date | Environment | Client | Model | Passed (of 30) | Dashboard (of 20) | Widgets | Safety | Notes |
+| Date | Environment | Client | Model | Passed (of 30) | Dashboard (of 20) | Plans (of 10) | Limits (of 9) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-14 | production 1.1.0 | claude.ai (web, Pro) | Haiku 5.5, Medium, Auto | not re-run | 15 | dashboard 3 of 3, text 1 of 1 | company B's dashboard: company B only | manager D01 to D08, D15, D18; staff the rest; connectors of steps 01 to 18 off during the pass |
-| 2026-12-14 | production 1.1.0 | ChatGPT (web, Free) | the Free plan's default (not named) | not re-run | 17 | dashboard 3 of 3, text 1 of 1 | company B's dashboard: company B only | each prompt in a new chat from the plugin's **Try in chat**; the first D01 attempt ended in "Network error" in ChatGPT although the server answered |
+| | | | | | | | | |

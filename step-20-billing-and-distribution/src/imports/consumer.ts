@@ -8,6 +8,7 @@
 // tier, and the person's right to import is read again from D1 right before a write.
 
 import { lookupRole } from "../auth/companies";
+import { planReader } from "../billing/run-time-plan";
 import { type EventsProducer, publishEvents } from "../events/publish";
 import { todayUtc } from "../sales/periods";
 import { type RouterEnv, TenantSetupError, withTenant } from "../tenancy/router";
@@ -52,10 +53,11 @@ async function handleImportMessage(message: Message<unknown>, env: ImportEnv): P
     // 2. Where the company's rows live.
     const tier = await resolveTier(env, { orgId, requestId });
     // 3. One write transaction under the rules, for the envelope's company only. Authority at run
-    // time (AGENTS.md): applyBatch reads the starter's role inside it, once it holds the import's
-    // lock, right before it writes.
+    // time (AGENTS.md): applyBatch reads the starter's role inside it, and the company's plan (step
+    // 20), once it holds the import's lock, right before it writes.
     const readRole = () => lookupRole(env.DB, userId, orgId);
-    const outcome = await withTenant({ orgId, tier, requestId }, env, "write", (db) => applyBatch(db, body, readRole, todayUtc()));
+    const readPlan = planReader(env, { orgId, requestId });
+    const outcome = await withTenant({ orgId, tier, requestId }, env, "write", (db) => applyBatch(db, body, readRole, readPlan, todayUtc()));
     // Step 15: after commit, the batch's event goes to the events queue. A send that fails is logged
     // and left to the hourly relay; the batch is still done.
     await publishEvents(env.EVENTS, body.envelope, outcome.eventIds ?? []);

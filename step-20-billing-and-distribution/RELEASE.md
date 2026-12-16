@@ -22,6 +22,10 @@ computer.
 - [ ] **By the learner, in their own terminal**, because each holds a password or a secret:
       `npm run db:connector:production` (the two Hyperdrive configurations) and
       `npm run secrets:production` (the first deploy, with this environment's own secrets).
+- [ ] **Payments**, after the first deploy, also in the learner's own terminal:
+      `npm run stripe:setup:production` asks for a Stripe **test** key and does the rest
+      ([BILLING.md](BILLING.md), "Setting up Stripe"). Until then the server counts and limits usage,
+      and says that payments aren't set up.
 
 ## 1. Prepare the release
 
@@ -51,7 +55,8 @@ computer.
       moves whole people, not single requests. A version that adds, renames or deletes a Durable
       Object class or a Workflow can't be uploaded without deploying: deploy that one whole, on its own.
 - [ ] `npm run version:production` shows which version answers, and how often.
-- [ ] **The checks:** `npm run isolation:production` (every cross-tenant check must pass), then
+- [ ] **The checks:** `npm run isolation:production` (every cross-tenant check must pass; it uses about
+      26 credits of one test company's month and 14 of the other's), then
       [TEST-PLAN.md](TEST-PLAN.md) in claude.ai and ChatGPT. Record both in NOTES.md.
 - [ ] In ChatGPT, **Refresh** the server's tools when a tool or its schema changed; claude.ai reads
       the new list on the next conversation.
@@ -71,6 +76,9 @@ the fields and queries.
 - [ ] **Background work:** `import.dead.*` and `event.delivery_failed` lines (the dead-letter queues),
       and `report.step.error` with the Workflow's instances in the dashboard.
 - [ ] **Isolation:** `confirmation.refused` lines, and `npm run isolation:production` once.
+- [ ] **Payments and limits:** `stripe.webhook` lines whose `outcome` is `failed` or `not_signed`,
+      `checkout.failed`, `stripe.second_subscription`, and `usage.unreachable`, which means calls are being
+      refused. `limit_reached` is normal: a company used its month.
 
 ## 4. Roll back
 

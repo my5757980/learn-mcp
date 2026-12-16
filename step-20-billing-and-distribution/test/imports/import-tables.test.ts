@@ -95,6 +95,8 @@ describe("migration 0016, in every tenant database", () => {
         { name: "import_rows", type: "f", columns: "org_id,import_id", target: "imports" },
         { name: "import_rows", type: "f", columns: "org_id,order_id", target: "orders" },
         { name: "import_rows", type: "p", columns: "org_id,import_id,row_number", target: "-" },
+        // Step 20 (migration 0022): the plan the import started on, one of the plans we sell.
+        { name: "imports", type: "f", columns: "plan_id", target: "plans" },
         { name: "imports", type: "p", columns: "org_id,import_id", target: "-" },
       ]);
     }

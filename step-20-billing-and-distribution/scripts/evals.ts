@@ -32,6 +32,10 @@
 // prompt says today's date, as claude.ai and ChatGPT do, so "last quarter" means the same months to
 // the model and to the scorer. The gate is for the tool-choice set only.
 //
+// Step 20: `npm run evals -- --set plans` runs the plan set (evals/plan-intents.json), scored as the
+// tool-choice set is, and writes evals/plan-results.md. The connector run's calls use the test company's
+// credits, as anyone's do (BILLING.md), at most a few a run.
+//
 // The model is Claude Opus 5.5 at medium effort, with the API's default fallback if a request is
 // declined. Tools are cached for each asker's prompts, so the prompts after the first read them from
 // the cache.
@@ -53,13 +57,16 @@ const CONNECTOR_PROMPTS_PER_ASKER = 3;
 const MAX_CONTINUATIONS = 3;
 /** The step's folder, wherever the script is started from. */
 const STEP = join(import.meta.dirname, "..");
-/** The eval sets: step 17's tool choice, the default, and step 19's dashboard intents. */
+/** The eval sets: step 17's tool choice, the default, step 19's dashboard intents and step 20's plan prompts. */
 const SETS = {
   "tool-choice": { file: "tool-choice.json", results: "results.md", title: "Tool-choice eval results" },
   dashboard: { file: "dashboard-intents.json", results: "dashboard-results.md", title: "Dashboard eval results" },
+  plans: { file: "plan-intents.json", results: "plan-results.md", title: "Plan eval results" },
 } as const;
-const setName = process.argv.includes("--set") ? process.argv[process.argv.indexOf("--set") + 1] : "tool-choice";
-if (setName !== "tool-choice" && setName !== "dashboard") stop("Say which set to run: --set tool-choice (the default) or --set dashboard.");
+const askedSet = process.argv.includes("--set") ? process.argv[process.argv.indexOf("--set") + 1] : "tool-choice";
+const setName =
+  (Object.keys(SETS) as (keyof typeof SETS)[]).find((name) => name === askedSet) ??
+  stop("Say which set to run: --set tool-choice (the default), --set dashboard or --set plans.");
 const set = SETS[setName];
 const dashboardRun = setName === "dashboard";
 const RESULTS_FILE = join(STEP, "evals", set.results);
@@ -70,7 +77,7 @@ const RUN_DATE = new Date();
 const prompts = (JSON.parse(readFileSync(join(STEP, "evals", set.file), "utf8")) as { prompts: DashboardPrompt[] }).prompts;
 const dryRun = process.argv.includes("--dry-run");
 const gate = process.argv.includes("--gate");
-if (gate && dashboardRun) stop("The gate compares the tool-choice set with its baseline. Run it without --set dashboard.");
+if (gate && setName !== "tool-choice") stop("The gate compares the tool-choice set with its baseline. Run it without --set.");
 
 /** Scores one prompt's calls by its set's rules. */
 function score(prompt: DashboardPrompt, calls: readonly ToolCall[]): CallScore {
@@ -309,7 +316,7 @@ writeFileSync(
   [
     `# ${set.title}`,
     "",
-    `Run on ${RUN_DATE.toISOString().slice(0, 10)} with ${MODEL} (medium effort) against ${serverUrl}, by \`npm run evals${dashboardRun ? " -- --set dashboard" : ""}\`.`,
+    `Run on ${RUN_DATE.toISOString().slice(0, 10)} with ${MODEL} (medium effort) against ${serverUrl}, by \`npm run evals${setName === "tool-choice" ? "" : ` -- --set ${setName}`}\`.`,
     "",
     "## Part 1: choice only",
     "",

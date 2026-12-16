@@ -2,7 +2,7 @@
 // FR-008, FR-013). Pure.
 import { CLIENT_CAPABILITIES_META_KEY } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
-import { declaresForms, declaresTasks } from "../../src/tasks/declared";
+import { declaresForms, declaresLinks, declaresTasks } from "../../src/tasks/declared";
 
 const TASKS = "io.modelcontextprotocol/tasks";
 const envelope = (capabilities: unknown) => ({ [CLIENT_CAPABILITIES_META_KEY]: capabilities });
@@ -42,5 +42,23 @@ describe("declaring form elicitation", () => {
     ["no envelope", undefined],
   ])("doesn't count %s", (_name, value) => {
     expect(declaresForms(value)).toBe(false);
+  });
+});
+
+// Step 20: the plans page is opened by a URL-mode question, which a client has to name.
+describe("declaring URL elicitation", () => {
+  it("counts elicitation.url, alone or beside forms", () => {
+    expect(declaresLinks(envelope({ elicitation: { url: {} } }))).toBe(true);
+    expect(declaresLinks(envelope({ elicitation: { form: {}, url: {} } }))).toBe(true);
+  });
+
+  it.each([
+    ["a bare elicitation: {}, which means forms only", envelope({ elicitation: {} })],
+    ["forms alone", envelope({ elicitation: { form: {} } })],
+    ["true instead of an object", envelope({ elicitation: { url: true } })],
+    ["no elicitation", envelope({ extensions: { [TASKS]: {} } })],
+    ["no envelope", undefined],
+  ])("doesn't count %s", (_name, value) => {
+    expect(declaresLinks(value)).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ import { withTenant } from "../../src/tenancy/router";
 import { type SendApproval, approveReport } from "../../src/tools/approve-report";
 import { reportStatus } from "../../src/tools/get-report-status";
 import { ownerClient, saffronOwnerClient } from "../helpers/pg";
+import { samePlan } from "../helpers/plans";
 import { realSend, reportCtx, runRow, saveTestRun, waitingTestRun } from "../helpers/reports";
 import { removeMembership, setRole } from "../helpers/seed";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "../helpers/tenancy";
@@ -144,7 +145,7 @@ describe.each([
     const failing = async (): Promise<never> => {
       throw new Error("D1 didn't answer (test)");
     };
-    await expect(withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, failing))).rejects.toThrow();
+    await expect(withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, failing, samePlan))).rejects.toThrow();
     expect(await runRow(owner, company.orgId, runId)).toEqual(before);
   });
 
@@ -155,7 +156,7 @@ describe.each([
     await approveReport(await reportCtx(company.orgId, admin, "admin"), env, runId, async () => {});
     // D1 says the approver is a member now.
     const demoted = async () => "member" as const;
-    expect(await withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, demoted))).toEqual({
+    expect(await withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, demoted, samePlan))).toEqual({
       state: "refused",
       reason: APPROVER_NOT_ADMIN,
     });
@@ -169,7 +170,7 @@ describe.each([
     expect(send).not.toHaveBeenCalled();
 
     const admins = async () => "admin" as const;
-    expect(await withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, admins))).toEqual({
+    expect(await withTenant(scope, env, "write", (db) => publishReport(db, runId, admin.identity.userId, admins, samePlan))).toEqual({
       state: "refused",
       reason: APPROVER_NOT_ADMIN,
     });

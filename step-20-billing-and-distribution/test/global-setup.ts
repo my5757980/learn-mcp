@@ -23,6 +23,7 @@ import { removeDemoCompany } from "../db/seed.ts";
 import { setCompany } from "../db/tenant.ts";
 import { readMigrationFiles } from "../scripts/migration-files.ts";
 import { loadFixtureImport } from "./fixtures/imports.ts";
+import { loadFixturePlan } from "./fixtures/plans.ts";
 import { loadFixturePlaybook } from "./fixtures/playbooks.ts";
 import { loadFixturePolicies } from "./fixtures/policies.ts";
 import { loadFixtureReport } from "./fixtures/reports.ts";
@@ -59,7 +60,7 @@ const ROLES = {
 /**
  * The company tables, each named: step 06's eight, step 07's tenants and company_settings, step
  * 08's policy tables, step 10's playbook tables, step 12's import tables, step 13's report tables and step 15's event
- * tables, and step 16's audit log. matrix_writer gets SELECT,
+ * tables, step 16's audit log, and step 20's three billing tables. matrix_writer gets SELECT,
  * INSERT, UPDATE and DELETE on them, but never TRUNCATE: row-level security doesn't cover TRUNCATE,
  * which is tested on its own.
  */
@@ -85,6 +86,9 @@ const COMPANY_TABLES = [
   "public.event_sequences",
   "public.event_outbox",
   "public.audit_log",
+  "public.company_plans",
+  "public.checkout_sessions",
+  "public.stripe_events",
 ];
 
 /**
@@ -227,6 +231,9 @@ export default async function setup(): Promise<() => Promise<void>> {
     // Step 13: one saved report each (test/fixtures/reports.ts), for the data matrix.
     await loadFixtureReport(owner, "fixture-a");
     await loadFixtureReport(owner, "fixture-b");
+    // Step 20: the biggest plan for each company that many test files share (test/fixtures/plans.ts), the
+    // dedicated one too: plans live in the shared database for every company.
+    for (const orgId of ["fixture-a", "fixture-b", "saffron-retail"]) await loadFixturePlan(owner, orgId);
     // stockroom_owner bypasses the rules, as neondb_owner does on Neon, but each row is added with
     // its own company set anyway, as the seed does, so the same steps work for any owner.
     for (const [orgId, tier, binding] of TIER_ROWS) {

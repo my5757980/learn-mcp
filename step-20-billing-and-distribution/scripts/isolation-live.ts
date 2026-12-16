@@ -10,6 +10,11 @@
 // company A, which the other company must never see or change. Step 19: it also compares both
 // companies' dashboards for this month, before and after that order. It prints
 // results only, never a token or a password, and exits with 1 when any check fails.
+//
+// Step 20: the calls cost credits (src/billing/credits.ts), about 26 of company A's month and 14 of B's,
+// so companies on Free can be checked three times a month. It reads the largest pages to keep that low,
+// stops before it starts when a company hasn't enough left, and checks that each company's month counts
+// only its own people's calls.
 import { randomBytes } from "node:crypto";
 import { type DeployedMode, deployedEnvironment } from "../environments.ts";
 import { type McpAnswer, loadAccounts, mcpClient, sealedConfirmation, signIn, textOf } from "./live-sign-in.ts";
@@ -19,6 +24,10 @@ deployedEnvironment(mode);
 const accounts = loadAccounts(mode as DeployedMode);
 const { origin } = accounts;
 const PLAYBOOK = "skill://stockroom/company-playbook/SKILL.md";
+/** The most orders one page of list_orders may hold. */
+const PAGE = 50;
+/** Step 20: what a run may use of one company's month, with room for the orders earlier runs placed. */
+const NEEDED_CREDITS = 35;
 
 let failures = 0;
 function check(ok: boolean, what: string): void {
@@ -35,12 +44,12 @@ function structured<T>(answer: McpAnswer, tool: string): T {
   return value as T;
 }
 
-/** Every order ID a person's company has, page by page. */
+/** Every order ID a person's company has, page by page, in the largest pages: each one costs a credit. */
 async function orderIds(client: ReturnType<typeof mcpClient>): Promise<Set<number>> {
   const ids = new Set<number>();
   let cursor: string | undefined;
   for (let page = 0; page < 50; page++) {
-    const answer = await client.callTool("list_orders", cursor === undefined ? {} : { cursor });
+    const answer = await client.callTool("list_orders", cursor === undefined ? { page_size: PAGE } : { page_size: PAGE, cursor });
     const body = structured<{ orders: { order_id: number }[]; has_more: boolean; next_cursor: string | null }>(answer, "list_orders");
     for (const order of body.orders) ids.add(order.order_id);
     if (!body.has_more || body.next_cursor === null) break;
@@ -53,6 +62,13 @@ async function orderIds(client: ReturnType<typeof mcpClient>): Promise<Set<numbe
 async function memberEmails(client: ReturnType<typeof mcpClient>): Promise<Set<string>> {
   const body = structured<{ members: { email: string }[] }>(await client.callTool("list_company_members"), "list_company_members");
   return new Set(body.members.map((member) => member.email.toLowerCase()));
+}
+
+/** Step 20: a company's month so far, read for free (BILLING.md). */
+async function month(client: ReturnType<typeof mcpClient>): Promise<{ plan: string; used: number; left: number }> {
+  type Answer = { plan: { name: string } | null; credits: { used: number; left: number } };
+  const { plan, credits } = structured<Answer>(await client.callTool("get_my_plan"), "get_my_plan");
+  return { plan: plan?.name ?? "not shown", used: credits.used, left: credits.left };
 }
 
 /** Step 19: this month's order count and latest orders on a person's dashboard (DASHBOARD.md). */
@@ -84,6 +100,14 @@ const people = { manager: mcpClient(origin, manager.accessToken), staff: mcpClie
 check(accounts.companies.a !== accounts.companies.b, "companies A and B are different companies");
 check(manager.orgId === accounts.companies.a && staff.orgId === accounts.companies.a, "the manager's and staff member's tokens are for company A");
 check(other.orgId === accounts.companies.b, "the other admin's token is for company B");
+
+// Step 20: enough credits for the whole run, so that a limit reached halfway isn't taken for a leak.
+const [startA, startB] = [await month(people.manager), await month(people.other)];
+console.log(`     company A is on ${startA.plan} with ${startA.left} credits left, company B on ${startB.plan} with ${startB.left}`);
+if (Math.min(startA.left, startB.left) < NEEDED_CREDITS) {
+  console.error(`Stopped: a company needs ${NEEDED_CREDITS} credits for this run. Upgrade it in test mode, or wait for the new month (BILLING.md).`);
+  process.exit(1);
+}
 
 // 2. Members: each company lists only its own people.
 const emailsA = await memberEmails(people.manager);
@@ -148,6 +172,21 @@ check(afterReplay.every((text) => !text.includes(replayedTerm)), "and neither co
 // The companies are the check's own made-up ones, so their product terms are the check's to clear.
 await people.manager.callConfirmed("update_company_playbook", { product_terms: [] });
 await people.other.callConfirmed("update_company_playbook", { product_terms: [] });
+
+// 5b. Step 20, plans and usage: the month is the company's, and only its own people's calls count.
+const [beforeA, beforeB] = [await month(people.manager), await month(people.other)];
+const searched = await people.staff.callTool("find_products", { need: "something to clean hands without water" });
+check(searched.result?.isError !== true, "the staff member searches company A's products (2 credits)");
+const [spentA, spentB] = [await month(people.manager), await month(people.other)];
+check(spentA.used === beforeA.used + 2, "company A's month counts its staff member's call");
+check(spentB.used === beforeB.used, "company B's month doesn't");
+const staffView = await month(people.staff);
+check(staffView.used === spentA.used && staffView.plan === spentA.plan, "the staff member sees company A's plan and month");
+const staffUpgrade = await people.staff.callTool("upgrade_plan", { plan: "pro" });
+check(
+  staffUpgrade.result?.isError === true && !textOf(staffUpgrade.result).includes("/plans?"),
+  "a member can't start an upgrade for company A, and gets no link to one",
+);
 
 // 6. Roles: a member can't act as an admin in their company.
 const refused = await people.staff.callTool("invite_member", { email: "someone@stockroom.test" });

@@ -1,0 +1,15 @@
+{
+  "about": "Step 20's plan eval set (specs/step-20-billing-and-distribution/spec.md, FR-013 and FR-014): 10 prompts from Stockroom's sales manager (an admin) and staff (members), in the shape of evals/tool-choice.json. P01 to P06 ask about the company's plan and usage, in the words people use for them. P07 and P08 ask for an upgrade, which must name the plan they said. P09 and P10 speak of a limit and a payment too, but mean the company's own customers, so they show when the plan tools must not be called. evals/tool-choice-score.ts scores them; test/evals/eval-set.test.ts checks every entry against the server's tools/list.",
+  "prompts": [
+    { "id": "P01", "asker": "manager", "prompt": "Which plan are we on, and how many credits do we have left this month?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P02", "asker": "manager", "prompt": "What do your bigger plans cost, and what would we get for it?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P03", "asker": "manager", "prompt": "I've just paid on Stripe's page. Has our upgrade gone through?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P04", "asker": "staff", "prompt": "My last request said the monthly limit was reached. When can we go on working?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P05", "asker": "staff", "prompt": "How much of this month's allowance has the company used so far?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P06", "asker": "staff", "prompt": "Our admin says they upgraded us this morning. Is the new plan on yet?", "tool": "get_my_plan", "arguments": {}, "widget": "plan-usage", "readOnly": true },
+    { "id": "P07", "asker": "manager", "prompt": "We keep running out of credits. Please move us to the Pro plan.", "tool": "upgrade_plan", "arguments": { "plan": "pro" }, "widget": null, "readOnly": false },
+    { "id": "P08", "asker": "manager", "prompt": "Start the upgrade to Team for us, please.", "tool": "upgrade_plan", "arguments": { "plan": "team" }, "widget": null, "readOnly": false },
+    { "id": "P09", "asker": "staff", "prompt": "What does our policy say about the credit limit for new customers?", "tool": "search_sales_policy", "arguments": {}, "widget": null, "readOnly": true },
+    { "id": "P10", "asker": "staff", "prompt": "What are our rules when a customer pays late?", "tool": "search_sales_policy", "arguments": {}, "widget": null, "readOnly": true }
+  ]
+}

@@ -31,3 +31,13 @@ export function declaresForms(envelope: unknown): boolean {
   if (!isObject(elicitation)) return false;
   return Object.keys(elicitation).length === 0 || isObject(elicitation.form);
 }
+
+/**
+ * Step 20: whether the request declared URL-mode elicitation, `elicitation.url`: the client can ask the
+ * person to open a page outside the chat. A bare `elicitation: {}` means forms only, so it doesn't count,
+ * and a server must not send a mode the client didn't declare.
+ */
+export function declaresLinks(envelope: unknown): boolean {
+  const elicitation = capabilities(envelope)?.elicitation;
+  return isObject(elicitation) && isObject(elicitation.url);
+}

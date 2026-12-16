@@ -79,6 +79,11 @@ function worker(environment: Environment, local?: LocalMode) {
       WORKER_NAME: bindings.text(environment.workerName),
       BETTER_AUTH_SECRET: bindings.secret(),
       CONFIRM_STATE_KEY: bindings.secret(),
+      // Step 20: Stripe, in test mode only. Only src/billing/stripe.ts reads them (ARCHITECTURE.md, R7).
+      STRIPE_SECRET_KEY: bindings.secret(),
+      STRIPE_WEBHOOK_SECRET: bindings.secret(),
+      // Step 20: whether the chat may show plans and upgrade links (src/billing/links.ts).
+      UPGRADE_LINKS: bindings.text(environment.upgradeLinks),
       DB: bindings.d1({ name: environment.d1.name, id: environment.d1.id }),
       HYPERDRIVE: bindings.hyperdrive({
         id: environment.hyperdrive.shared,
@@ -94,6 +99,8 @@ function worker(environment: Environment, local?: LocalMode) {
       ORDER_IMPORTS: bindings.queue({ name: queues.orderImports }),
       EVENTS: bindings.queue({ name: queues.events }),
       USER_STATE: bindings.durableObject({ worker: environment.workerName, exportName: "UserState" }),
+      // Step 20: each company's credits used this month (src/billing/usage.ts).
+      COMPANY_USAGE: bindings.durableObject({ worker: environment.workerName, exportName: "CompanyUsage" }),
       SALES_REPORT: bindings.workflow({
         name: workflowName(environment.workerName),
         worker: environment.workerName,
@@ -104,6 +111,7 @@ function worker(environment: Environment, local?: LocalMode) {
     },
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
+      CompanyUsage: exports.durableObject({ storage: "sqlite" }),
       SalesReportWorkflow: exports.workflow({ name: workflowName(environment.workerName) }),
     },
   } as const;

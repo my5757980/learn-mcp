@@ -23,10 +23,13 @@
   box-sizing: border-box;
 }
 
+/* The chat shows through: a screen paints no page background of its own, so it looks like a part of
+   the conversation in light and in dark (step 20, DISTRIBUTION.md). Each page's head also names both
+   colour schemes, so the browser puts no opaque sheet behind it before the styles load. */
 html,
 body {
   margin: 0;
-  background: var(--s-bg);
+  background: transparent;
   color: var(--s-text);
   font-family: var(--s-font);
   font-size: var(--s-size);
@@ -128,12 +131,13 @@ th[scope="col"] {
   font-weight: 700;
 }
 
+/* 44 pixels is the smallest target a thumb hits surely, and Claude's directory asks for it (step 20). */
 button,
 input,
 select {
   font: inherit;
   color: var(--s-text);
-  min-height: 36px;
+  min-height: 44px;
   border: 1px solid var(--s-border);
   border-radius: var(--s-radius);
 }
@@ -240,6 +244,7 @@ label {
   display: flex;
   gap: 6px;
   align-items: center;
+  min-height: 44px;
 }
 
 .choices input {

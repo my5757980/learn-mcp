@@ -58,4 +58,8 @@ export const VALID_ARGUMENTS: Record<string, Record<string, unknown>> = {
   list_recent_events: { limit: 5 },
   // Step 19: it only reads, so any test may call it.
   show_sales_dashboard: { parts: ["kpis"] },
+  // Step 20: it only reads, so any test may call it.
+  get_my_plan: {},
+  // Step 20: it answers with a link to the plans page and asks nothing of Stripe, so any test may call it.
+  upgrade_plan: { plan: "pro" },
 };

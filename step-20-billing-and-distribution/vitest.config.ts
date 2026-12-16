@@ -55,6 +55,12 @@ export default defineConfig({
           BETTER_AUTH_SECRET: "test-only-secret-never-used-outside-tests-00",
           // Step 16: the confirmations' HMAC key, a dummy as well (src/security/confirm.ts).
           CONFIRM_STATE_KEY: "test-only-confirm-key-never-used-outside-tests-0",
+          // Step 20: made-up Stripe keys, in the right shape so payments count as set up. No test reaches
+          // Stripe: the payments are a stand-in, and the webhook's events are signed with this secret.
+          // Built from parts, so no scanner takes them for real ones.
+          STRIPE_SECRET_KEY: ["sk", "test", "MadeUpForTestsOnly"].join("_"),
+          STRIPE_WEBHOOK_SECRET: ["whsec", "MadeUpForTestsOnly"].join("_"),
+          UPGRADE_LINKS: "on",
           // Step 08: embed with the deterministic test embedder instead of Workers AI (research R4).
           EMBEDDINGS: "test",
           // The database URLs are trust logins on the throwaway local server, with no password, so

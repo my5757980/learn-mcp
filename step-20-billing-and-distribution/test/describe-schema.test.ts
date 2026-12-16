@@ -25,6 +25,9 @@ type Table = {
   checks: string[];
 };
 
+/** Step 20: Stockroom's own billing tables, which the tool leaves out (src/sales/schema-info.ts). */
+const BILLING_TABLES = ["public.plans", "public.company_plans", "public.checkout_sessions", "public.stripe_events"];
+
 let owner: pg.Client;
 let client: Client;
 let orgId: string;
@@ -93,13 +96,17 @@ const find = (name: string) => {
 };
 
 describe("describe_schema", () => {
-  it("lists every table in public and staging, and nothing from meta", async () => {
+  it("lists every table in public and staging except the billing ones, and nothing from meta", async () => {
     expect(result.isError).toBe(false);
     const { rows } = await owner.query<{ name: string }>(
       "SELECT table_schema || '.' || table_name AS name FROM information_schema.tables WHERE table_schema IN ('public', 'staging') ORDER BY 1",
     );
-    expect(tables.map((table) => table.table).sort()).toEqual(rows.map((row) => row.name));
+    const names = rows.map((row) => row.name);
+    expect(names).toEqual(expect.arrayContaining(BILLING_TABLES));
+    expect(tables.map((table) => table.table).sort()).toEqual(names.filter((name) => !BILLING_TABLES.includes(name)));
     expect(tables.some((table) => table.table.startsWith("meta."))).toBe(false);
+    // Step 20: not even as the target of a key. An import and a report remember their plan's ID only.
+    for (const name of BILLING_TABLES) expect(JSON.stringify(result.structured)).not.toContain(name);
   });
 
   it("gives every column, in order, with whether it is required", async () => {
@@ -126,7 +133,7 @@ describe("describe_schema", () => {
        WHERE tc.table_schema IN ('public', 'staging') AND tc.constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY')
        GROUP BY tc.table_schema, tc.table_name, tc.constraint_type, tc.constraint_schema, tc.constraint_name`,
     );
-    for (const row of rows) {
+    for (const row of rows.filter(({ name, target }) => !BILLING_TABLES.includes(name) && !BILLING_TABLES.includes(target ?? ""))) {
       const table = find(row.name);
       if (row.kind === "PRIMARY KEY") expect(table.primary_key, row.name).toEqual(row.columns);
       else expect(table.foreign_keys, row.name).toContainEqual(expect.objectContaining({ columns: row.columns, references: row.target }));
@@ -144,7 +151,7 @@ describe("describe_schema", () => {
     );
     for (const row of rows) {
       expect(row.purpose, row.name).toMatch(/\S/);
-      expect(find(row.name).purpose).toBe(row.purpose);
+      if (!BILLING_TABLES.includes(row.name)) expect(find(row.name).purpose).toBe(row.purpose);
     }
   });
 

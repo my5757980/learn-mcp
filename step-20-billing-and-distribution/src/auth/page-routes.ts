@@ -323,7 +323,7 @@ function invitationRefused(id: string): Response {
 }
 
 /** The server's own origin: the only Origin a form post may come from. */
-function ownOrigin(env: AuthEnv): string {
+function ownOrigin(env: Pick<AuthEnv, "BETTER_AUTH_URL">): string {
   return new URL(env.BETTER_AUTH_URL).origin;
 }
 
@@ -332,7 +332,7 @@ function ownOrigin(env: AuthEnv): string {
  * every form POST, and a page on another site can't change it, so this stops cross-site posts. A
  * POST with no Origin at all is refused too.
  */
-function fromOwnPage(request: Request, env: AuthEnv): boolean {
+export function fromOwnPage(request: Request, env: Pick<AuthEnv, "BETTER_AUTH_URL">): boolean {
   return request.headers.get("Origin") === ownOrigin(env);
 }
 
@@ -396,7 +396,7 @@ async function verifiedQuery(search: string, env: AuthEnv): Promise<string | nul
 }
 
 /** The text fields of a form. Anything that isn't a form gives no fields. */
-async function readForm(request: Request): Promise<Map<string, string>> {
+export async function readForm(request: Request): Promise<Map<string, string>> {
   const fields = new Map<string, string>();
   try {
     for (const [key, value] of await request.formData()) {
@@ -413,10 +413,11 @@ async function readForm(request: Request): Promise<Map<string, string>> {
  * cookie, the client address (for the rate limit) and the browser's name, and nothing else.
  * `Accept: application/json` makes the OAuth steps answer { redirect, url } instead of a redirect.
  * `setCookies` are cookies an earlier forward in the same request set; they replace the browser's.
+ * Step 20's plans page signs people in and out through it too (src/billing/plans-routes.ts).
  */
-function forward(
+export function forward(
   request: Request,
-  env: AuthEnv,
+  env: Pick<AuthEnv, "BETTER_AUTH_URL">,
   auth: Auth,
   path: string,
   body: unknown,

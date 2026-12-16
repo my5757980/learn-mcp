@@ -1,13 +1,17 @@
 // npm run secrets:production (step 18; step 20 has no staging, specs/step-18-deploy-and-test/
-// spec.md US2): an environment's first deploy, carrying its two secrets. cloudflare.config.ts declares
-// BETTER_AUTH_SECRET and CONFIRM_STATE_KEY with bindings.secret(), so cf refuses to deploy a Worker
-// that lacks them, and the first deploy must bring them (`cf deploy --secrets-file`).
+// spec.md US2): an environment's first deploy, carrying its secrets. cloudflare.config.ts declares them
+// with bindings.secret(), so cf refuses to deploy a Worker that lacks one, and the first deploy must
+// bring them all (`cf deploy --secrets-file`).
 //
-// Each value is 32 new random bytes, made here and different in every environment and step, so no two
-// share a key. They go into a file in a new private temporary folder, which cf
-// reads, and the folder is deleted when the deploy ends, whether it worked or not. Neither value is
-// ever printed: cf's output is masked before it is shown. The learner runs this in their own
+// BETTER_AUTH_SECRET and CONFIRM_STATE_KEY are 32 new random bytes each, made here and different in every
+// environment and step, so no two share a key. They go into a file in a new private temporary folder,
+// which cf reads, and the folder is deleted when the deploy ends, whether it worked or not. Neither value
+// is ever printed: cf's output is masked before it is shown. The learner runs this in their own
 // terminal (docs/cloudflare-cli-with-your-agent.md), so no secret passes through a chat.
+//
+// Step 20: the two Stripe secrets start as the placeholder of .dev.vars.example. With it the server counts
+// usage and enforces the limits, and says that payments aren't set up. `npm run stripe:setup:production`
+// (scripts/stripe-setup.ts) puts in the real ones.
 //
 // It runs only once per environment. A new BETTER_AUTH_SECRET would make the token-signing keys
 // that Better Auth keeps encrypted in D1 unreadable, so if the Worker already has its secrets, this
@@ -50,10 +54,12 @@ if (existing.includes("BETTER_AUTH_SECRET") || existing.includes("CONFIRM_STATE_
 // The release number tags the Worker version, as every deploy does (scripts/deploy.ts, RELEASE.md).
 const version = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { version: string }).version;
 const values = { BETTER_AUTH_SECRET: randomBytes(32).toString("base64url"), CONFIRM_STATE_KEY: randomBytes(32).toString("base64url") };
+/** Not secret: they say "not set up" to the server (paymentsReady in src/billing/stripe.ts). */
+const placeholders = { STRIPE_SECRET_KEY: "change-me", STRIPE_WEBHOOK_SECRET: "change-me" };
 const folder = mkdtempSync(join(tmpdir(), "stockroom-secrets-"));
 const file = join(folder, "secrets.json");
 try {
-  writeFileSync(file, JSON.stringify(values), { mode: 0o600 });
+  writeFileSync(file, JSON.stringify({ ...values, ...placeholders }), { mode: 0o600 });
   console.log(`Deploying ${environment.workerName} (${mode}) for the first time, with its two new secrets. This takes a minute.`);
   const output = await runCf([
     "deploy",
@@ -71,6 +77,7 @@ try {
   ]);
   console.log(masked(output, Object.values(values)));
   console.log(`Done: ${environment.workerName} is deployed with BETTER_AUTH_SECRET and CONFIRM_STATE_KEY set.`);
+  console.log(`Payments aren't set up yet: npm run stripe:setup:${mode} does that (BILLING.md).`);
 } catch (error) {
   const output = error instanceof CfError ? error.output : String(error);
   console.error(masked(output, Object.values(values)).slice(-2000));

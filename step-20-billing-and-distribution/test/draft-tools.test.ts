@@ -260,12 +260,14 @@ describe("the draft tools when the sales database can't be reached (contracts/mc
   const DOWN = String.raw`The sales database isn't reachable right now\. Try again in a moment\. \(ref [0-9a-f-]{36}\)`;
 
   it("changes nothing it can't check, and says whether the draft changed", async () => {
-    const company = await newSharedCompany();
+    // A dedicated company: its plan is in the shared database (step 20), which still answers, so each
+    // call gets as far as the company's own.
+    const company = await newDedicatedCompany();
     const { rep, person } = await newRep(company.orgId);
     // A draft, with the company's tier and settings cached, while the database answers.
     const made = await call(rep, "add_to_draft", { customer_id: 1, lines: [{ product_code: "P-1", quantity: 2 }] });
     expect(made.isError, made.text).toBe(false);
-    const down = await clientWith(person, { HYPERDRIVE: unreachableDatabase() });
+    const down = await clientWith(person, { HYPERDRIVE_SAFFRON: unreachableDatabase() });
 
     const added = await call(down, "add_to_draft", { lines: [{ product_code: "P-2", quantity: 1 }] });
     expect(added.text).toMatch(new RegExp(`^${DOWN} The draft wasn't changed\\.$`));

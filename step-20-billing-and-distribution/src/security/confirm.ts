@@ -18,6 +18,9 @@
 // below is the whole binding: the company and the person from the verified token, the tool's name, and
 // its arguments in canonical JSON. A state replayed by anyone else, for another call, or after 5 minutes
 // is refused. The state is signed, not encrypted: it holds the tool's name and nothing secret.
+//
+// Step 20 uses the same seal to ask the person to open a page outside the chat (URL-mode elicitation):
+// `askToOpen` and `answerToOpen`, at the end of this file.
 
 import {
   type InputRequiredResult,
@@ -25,10 +28,11 @@ import {
   acceptedContent,
   createRequestStateCodec,
   inputRequired,
+  inputResponse,
 } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { declaresForms } from "../tasks/declared";
+import { declaresForms, declaresLinks } from "../tasks/declared";
 import type { TenantContext } from "../tenant";
 import { errorResult } from "../tools/results";
 import { canonicalJson } from "./canonical";
@@ -88,6 +92,15 @@ export function bindValue(ctx: Pick<TenantContext, "orgId" | "userId">, tool: st
   return JSON.stringify([BIND_PREFIX, ctx.orgId, ctx.userId, tool, canonicalJson(args)]);
 }
 
+/** The call an answer is bound to: its tool and its parsed arguments. */
+type BoundCall = Pick<ConfirmRequest, "tool" | "args">;
+
+/** The key, or null when it is missing or too short: then nothing can be sealed or checked. */
+function stateKey(): string | null {
+  const key = env.CONFIRM_STATE_KEY;
+  return typeof key === "string" && key.length >= MIN_KEY_LENGTH ? key : null;
+}
+
 /** Why a sealed confirmation was refused, in words for the person. */
 const REASONS: Record<string, string> = {
   expired: "has expired (a confirmation lasts 5 minutes)",
@@ -98,10 +111,10 @@ const REASONS: Record<string, string> = {
 };
 
 /** The codec for one call: the key, the expiry and this call's binding. */
-function codecFor(key: string, ctx: TenantContext, request: ConfirmRequest) {
+function codecFor(key: string, ctx: TenantContext, request: BoundCall, ttlSeconds = CONFIRM_TTL_SECONDS) {
   return createRequestStateCodec<Sealed>({
     key,
-    ttlSeconds: CONFIRM_TTL_SECONDS,
+    ttlSeconds,
     bind: () => bindValue(ctx, request.tool, request.args),
   });
 }
@@ -123,11 +136,14 @@ async function check(
   }
 }
 
-/** The refusal: nothing changed, why, and how to start again. One log line, naming no person. */
+/** One log line for a refused answer, naming no person. */
+function logRefused(ctx: TenantContext, tool: string, reason: string): void {
+  console.log(JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "confirmation.refused", tool, reason }));
+}
+
+/** The refusal: nothing changed, why, and how to start again. */
 function refused(ctx: TenantContext, request: ConfirmRequest, reason: string): Confirmation {
-  console.log(
-    JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "confirmation.refused", tool: request.tool, reason }),
-  );
+  logRefused(ctx, request.tool, reason);
   return {
     confirmed: false,
     result: errorResult(
@@ -145,8 +161,8 @@ const normalize = (typed: string) => typed.trim().toUpperCase();
  * the tool may act now; otherwise the answer to return, after which nothing has changed.
  */
 export async function confirm(extra: ServerContext, ctx: TenantContext, request: ConfirmRequest): Promise<Confirmation> {
-  const key = env.CONFIRM_STATE_KEY;
-  if (typeof key !== "string" || key.length < MIN_KEY_LENGTH) {
+  const key = stateKey();
+  if (key === null) {
     // Fail closed: without the key nothing can be confirmed, so nothing destructive runs.
     console.error(JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "confirmation.not_configured", tool: request.tool }));
     return {
@@ -218,4 +234,69 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
         `confirmation set to ${JSON.stringify(sealed)}. It is good for 5 minutes, for this call only.`,
     ),
   };
+}
+
+// ---- Step 20: a page the person opens outside the chat (URL-mode elicitation) ----
+//
+// A payment, or anything else with a secret in it, must never pass through the chat. So the server gives
+// the client an address, the client shows the person where it leads and asks, and the page opens in their
+// own browser. The person's answer says only that they agreed to open it. What they did there, the server
+// learns from its own records, never from the answer.
+
+/** The key of the page in `inputRequests`, and of the person's answer in `inputResponses`. */
+export const OPEN_INPUT = "open_page";
+
+/** What a tool asks the person to open. */
+export interface OpenRequest extends BoundCall {
+  /** What the page is for, in one or two sentences. */
+  message: string;
+  /** Holds no personal data, and signs nobody in: the page checks for itself who opened it. */
+  url: string;
+  /** How long an answer is good for, in seconds: as long as the link is. */
+  ttlSeconds: number;
+}
+
+/**
+ * The answer that asks the person to open a page, or null when the client can't show one: the tool then
+ * gives the link as text. The state is sealed and bound to this call, as a confirmation's is.
+ */
+export async function askToOpen(extra: ServerContext, ctx: TenantContext, request: OpenRequest): Promise<InputRequiredResult | null> {
+  const key = stateKey();
+  if (key === null || !declaresLinks(extra.mcpReq.envelope)) return null;
+  const { message, url, ttlSeconds } = request;
+  return inputRequired({
+    inputRequests: { [OPEN_INPUT]: inputRequired.elicitUrl({ message, url }) },
+    requestState: await codecFor(key, ctx, request, ttlSeconds).mint({ tool: request.tool }, extra),
+  });
+}
+
+/** What a call brings back: nothing yet, the person's answer, or a refusal to return as it is. */
+export type OpenAnswer =
+  | { kind: "none" }
+  | { kind: "answer"; action: "accept" | "decline" | "cancel" }
+  | { kind: "refused"; result: ReturnType<typeof errorResult> };
+
+/**
+ * Reads the person's answer to `askToOpen`. It counts only with the state that came with the question,
+ * unchanged, unexpired and bound to this company, this person and this call.
+ */
+export async function answerToOpen(extra: ServerContext, ctx: TenantContext, request: BoundCall & Pick<OpenRequest, "ttlSeconds">): Promise<OpenAnswer> {
+  const responses = extra.mcpReq.inputResponses;
+  const state = extra.mcpReq.requestState();
+  if (responses === undefined && state === undefined) return { kind: "none" };
+
+  const key = stateKey();
+  const problem =
+    key === null || typeof state !== "string"
+      ? "missing"
+      : await check(codecFor(key, ctx, request, request.ttlSeconds), state, extra, request.tool);
+  if (problem !== undefined) {
+    logRefused(ctx, request.tool, problem);
+    // "has expired" without the 5 minutes: this answer had longer.
+    const why = problem === "expired" ? "has expired" : REASONS[problem];
+    return { kind: "refused", result: errorResult(`The answer ${why}. Nothing was changed. Call ${request.tool} again to start over.`) };
+  }
+  const answer = inputResponse(responses, OPEN_INPUT);
+  // Anything that isn't a plain "accept" is a no.
+  return { kind: "answer", action: answer.kind === "elicit" ? answer.action : "cancel" };
 }

@@ -9,7 +9,9 @@
  * public.company_playbook_entries (migration 0015). Step 12 adds public.imports and
  * public.import_rows (migration 0016). Step 13 adds public.sales_reports and public.sales_report_lines
  * (migration 0017). Step 15 adds public.event_sequences and public.event_outbox (migration 0019).
- * Step 16 adds public.audit_log (migration 0020).
+ * Step 16 adds public.audit_log (migration 0020). Step 20 adds public.company_plans,
+ * public.checkout_sessions and public.stripe_events (migration 0021); the price list, public.plans, holds
+ * no company's rows.
  */
 export const COMPANY_TABLES = [
   "public.categories",
@@ -33,6 +35,9 @@ export const COMPANY_TABLES = [
   "public.event_sequences",
   "public.event_outbox",
   "public.audit_log",
+  "public.company_plans",
+  "public.checkout_sessions",
+  "public.stripe_events",
 ] as const;
 export type CompanyTable = (typeof COMPANY_TABLES)[number];
 
@@ -42,8 +47,9 @@ export type CompanyTable = (typeof COMPANY_TABLES)[number];
  * replaces (step 08); company_playbooks, whose targets update_company_playbook writes (step
  * 10); imports, whose status the queue consumer writes (step 12); sales_reports, whose state
  * the Workflow and approve_report write (step 13); and event_sequences, whose counter gives the next
- * event its number, and event_outbox, whose delivery columns the events consumer writes (step 15). On
- * the others, the right itself is missing.
+ * event its number, and event_outbox, whose delivery columns the events consumer writes (step 15); and
+ * company_plans and checkout_sessions, whose plan and state Stripe's webhook writes (step 20). On the
+ * others, the right itself is missing.
  */
 export const APP_MAY_CHANGE: readonly CompanyTable[] = [
   "public.company_settings",
@@ -53,6 +59,8 @@ export const APP_MAY_CHANGE: readonly CompanyTable[] = [
   "public.sales_reports",
   "public.event_sequences",
   "public.event_outbox",
+  "public.company_plans",
+  "public.checkout_sessions",
 ];
 
 /**
@@ -144,6 +152,16 @@ export const NEW_ROW: Record<CompanyTable, string> = {
   "public.audit_log": `
     INSERT INTO public.audit_log (org_id, user_id, tool, outcome, request_id, duration_ms)
     VALUES ($1, 'matrix_writer', 'list_orders', 'ok', 'matrix-request', 0)`,
+  // A company's plan (step 20). The key is the company, as for settings.
+  "public.company_plans": "INSERT INTO public.company_plans (org_id) VALUES ($1)",
+  // A payment page and a handled event. Neither has a foreign key to the company, so only the rules can
+  // refuse them.
+  "public.checkout_sessions": `
+    INSERT INTO public.checkout_sessions (org_id, session_id, plan_id, created_by, expires_at)
+    VALUES ($1, 'cs_test_Matrix', 'pro', 'matrix_writer', now() + interval '1 hour')`,
+  "public.stripe_events": `
+    INSERT INTO public.stripe_events (org_id, event_id, type, created_at, outcome)
+    VALUES ($1, 'evt_Matrix', 'checkout.session.completed', now(), 'applied')`,
 };
 
 /** A column outside the key, which CHANGE sets to the value it already has. */
@@ -169,6 +187,9 @@ const UNKEYED: Record<CompanyTable, string> = {
   "public.event_sequences": "last_seq",
   "public.event_outbox": "published_at",
   "public.audit_log": "duration_ms",
+  "public.company_plans": "status",
+  "public.checkout_sessions": "state",
+  "public.stripe_events": "outcome",
 };
 
 /** Counts the rows of the company $1. */

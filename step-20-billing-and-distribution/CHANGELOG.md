@@ -1,10 +1,38 @@
 # Changelog
 
-Every release of this server, newest first: step 18 released 1.0.0 and 1.0.1, and step 19 carries on
-from there. The version is the one in `package.json` and in the server's `serverInfo`, and each deploy
-tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
+Every release of this server, newest first: step 18 released 1.0.0 and 1.0.1, step 19 released 1.1.0
+and 1.1.1, and step 20 carries on from there. The version is the one in `package.json` and in the
+server's `serverInfo`, and each deploy tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
+
+## 1.2.0
+
+Step 20 adds plans, monthly limits and payments in Stripe's test mode ([BILLING.md](BILLING.md)). No
+tool is renamed and no input is taken away, so this is a minor release, but a call can now be refused
+for a new reason.
+
+- Every company is on a plan: Free (100 credits a month), Pro (5,000) or Team (25,000). Each tool call
+  uses credits, from 0 to 2 for most tools, more for a sales report or an import. At the limit a tool
+  answers with what is left, the day the credits start again and where an admin can upgrade.
+- A new read-only tool, `get_my_plan`, for any member, with a sixth screen: the plan, the credits used
+  and left, and the bigger plans. It has no checkout in it.
+- A new tool, `upgrade_plan`, for admins. It asks the client to open a page outside the chat (an
+  elicitation in URL mode, or a plain link where the client has none), and never asks for card
+  details.
+- `generate_sales_report` and `start_sales_report` ask first when the report would use 20% or more of
+  the month's credits. Each has a new optional `confirmation` argument, for clients that don't show
+  forms.
+- `bulk_import_orders` says what the import costs in the question it already asked.
+- A report or an import stops, and says why, if the company moves to a smaller plan while it runs.
+- A page of its own, `/plans`, where an admin signs in to choose, change or cancel the plan.
+- A setting for each deployment, `upgradeLinks`. `"off"` keeps the limits and takes the plans, prices
+  and upgrade links out of the chat, for a listing in ChatGPT's directory ([DISTRIBUTION.md](DISTRIBUTION.md)).
+- The six screens paint no page background, so the chat shows through in both themes, and their buttons
+  and fields are 44 pixels high instead of 36. Claude's directory asks for both.
+- New migrations: 0021 (plans, each company's plan, Checkout sessions and Stripe's events) and 0022
+  (the plan an import or report began on, and what each call cost in the audit log). Both only add, so
+  1.1.1 runs on the new schema too.
 
 ## 1.1.1
 

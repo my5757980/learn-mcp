@@ -37,6 +37,7 @@ export const TOOL_SCOPES: Readonly<Record<string, Scopes>> = {
   find_products: READ,
   get_company_settings: READ,
   get_import_status: READ,
+  get_my_plan: READ,
   get_report_status: READ,
   get_sales_summary: READ,
   list_my_companies: READ,
@@ -63,6 +64,8 @@ export const TOOL_SCOPES: Readonly<Record<string, Scopes>> = {
   remove_member: ADMIN_WRITE,
   update_company_playbook: ADMIN_WRITE,
   update_company_settings: ADMIN_WRITE,
+  // Step 20: paying for the company.
+  upgrade_plan: ADMIN_WRITE,
 };
 
 /** The scopes `tool` needs: its row, or every scope for a tool nobody has decided yet. */

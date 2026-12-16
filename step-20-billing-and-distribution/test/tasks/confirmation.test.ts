@@ -20,6 +20,7 @@ import {
 import { type TenantScope, withTenant } from "../../src/tenancy/router";
 import { resolveTier } from "../../src/tenancy/tier";
 import { ownerClient, saffronOwnerClient } from "../helpers/pg";
+import { samePlan } from "../helpers/plans";
 import { expectedReport, lineCount, runRow, saveTestRun, seedYearOrders } from "../helpers/reports";
 import type { TestPerson } from "../helpers/seed";
 import { type RpcAnswer, type TasksClient, tasksClient } from "../helpers/tasks-client";
@@ -100,7 +101,7 @@ describe.each([
   /** A long run counted and asked by hand, with no instance: tasks/update reaches it, but no job does. */
   async function askedByHand() {
     const saved = await saveTestRun(company.orgId, member.identity.userId, LONG);
-    await withTenant(saved.scope, env, "write", (db) => startRun(db, saved.runId, LONG));
+    await withTenant(saved.scope, env, "write", (db) => startRun(db, saved.runId, LONG, samePlan));
     await withTenant(saved.scope, env, "write", (db) => askConfirmation(db, saved.runId));
     return { ...saved, taskId: taskHandle(company.orgId, saved.runId) };
   }

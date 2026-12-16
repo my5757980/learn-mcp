@@ -9,15 +9,22 @@
 // time (contracts/sales-report-workflow.md, "Safe to run again because"), and every write sets
 // updated_at, the task's lastUpdatedAt.
 
+import { type PlanReader, SMALLER_PLAN, planShrank } from "../billing/run-time-plan";
+import type { PlanId } from "../billing/store";
 import { type TenantDb, sql } from "../sales/db";
 import { type RoleReader, STARTER_NOT_MEMBER, refusalReason } from "./authority";
 import { ANSWER_HOURS, APPROVAL_DAYS, PAGE_SIZE } from "./names";
 import type { ReportParams } from "./params";
-import { type Period, firstDay } from "./period";
+import { type Period, firstDay, isLong } from "./period";
 import type { LineKind, PageResult, Report, Sum } from "./totals";
 
 /** A new run, as start_sales_report and generate_sales_report save it: the run's params (the envelope, the run ID, the period). */
-export type NewRun = ReportParams;
+export type NewRun = ReportParams & {
+  /** Step 20: the plan the company was on. The run stops if the company moves to a smaller one. */
+  planId: PlanId;
+  /** Step 20: the starter already confirmed the period and its cost, so the job doesn't ask them again. */
+  confirmed: boolean;
+};
 
 /** Why a run failed, and what to do next, as get_report_status and approve_report show it. */
 export const START_FAILED = "The report couldn't be started. Start a new report.";
@@ -28,10 +35,17 @@ export const BUILD_FAILED = "A step of the report failed 4 times in a row. Start
 export const WAITING_STEP = "waiting for an admin's approval";
 export const APPROVED_STEP = "approved: checking rights, then publishing";
 
-/** $2 the run, $3 and $4 the period's first and last months (their first days), $5 the starter, $6 the request. */
+/**
+ * $2 the run, $3 and $4 the period's first and last months (their first days), $5 the starter, $6 the
+ * request, $7 the plan, $8 whether a period over 12 months was confirmed before the run began, $9 the
+ * hours an answer may take. Such a run is saved with its question already answered.
+ */
 const INSERT_RUN = sql`
-  INSERT INTO public.sales_reports (org_id, run_id, period_start, period_end, created_by, request_id, state, step)
-  VALUES ($1, $2::uuid, $3::date, $4::date, $5, $6, 'building', 'starting')
+  INSERT INTO public.sales_reports
+    (org_id, run_id, period_start, period_end, created_by, request_id, plan_id, state, step, asked_at, answer_by, answer, answered_at)
+  VALUES ($1, $2::uuid, $3::date, $4::date, $5, $6, $7, 'building', 'starting',
+    CASE WHEN $8::boolean THEN now() END, CASE WHEN $8::boolean THEN now() + make_interval(hours => $9::int) END,
+    CASE WHEN $8::boolean THEN 'confirmed' END, CASE WHEN $8::boolean THEN now() END)
   RETURNING created_at, updated_at`;
 
 /**
@@ -128,6 +142,29 @@ const MARK_WAITING = sql`
   WHERE org_id = $1 AND run_id = $2::uuid AND state = 'building'
   RETURNING approve_by`;
 
+/** $2 the run. The plan it began on, while it is still building, locked so a cancel waits its turn. */
+const LOCK_BUILDING = sql`
+  SELECT plan_id FROM public.sales_reports
+  WHERE org_id = $1 AND run_id = $2::uuid AND state = 'building' FOR UPDATE`;
+
+/** $2 the run, $3 the reason. The job ended it, so nobody is named as having cancelled it. */
+const STOP_BUILDING = sql`
+  UPDATE public.sales_reports SET state = 'cancelled', step = 'cancelled', cancel_reason = $3, ended_at = now(), updated_at = now()
+  WHERE org_id = $1 AND run_id = $2::uuid AND state = 'building'`;
+
+/**
+ * Step 20: the run-time check of the plan, before a step reads any order. A company that moved to a
+ * smaller plan since the run began gets no more of it: the run ends here, cancelled, with the reason.
+ * Null: the run may go on (or isn't building, which the step finds out itself). If the plan can't be
+ * read, the transaction rolls back and the step is tried again.
+ */
+async function stopOnSmallerPlan(db: TenantDb, runId: string, readPlan: PlanReader): Promise<Stopped | null> {
+  const [run] = await db.query<{ plan_id: PlanId }>(LOCK_BUILDING, runId);
+  if (run === undefined || !(await planShrank(run.plan_id, readPlan))) return null;
+  await db.query(STOP_BUILDING, runId, SMALLER_PLAN);
+  return { stopped: "cancelled" };
+}
+
 /** Saves a new run as `building`, before its Workflow instance exists, so status can always find it. */
 export async function saveRun(db: TenantDb, run: NewRun): Promise<{ createdAt: Date; updatedAt: Date }> {
   const [saved] = await db.query<{ created_at: Date; updated_at: Date }>(
@@ -137,6 +174,10 @@ export async function saveRun(db: TenantDb, run: NewRun): Promise<{ createdAt: D
     firstDay(run.period.end),
     run.envelope.userId,
     run.envelope.requestId,
+    run.planId,
+    // Only a period over 12 months has a question to answer (migration 0018).
+    run.confirmed && isLong(run.period),
+    ANSWER_HOURS,
   );
   // Step 14: the task handle gives the saved run's own times.
   return { createdAt: saved.created_at, updatedAt: saved.updated_at };
@@ -159,7 +200,8 @@ export async function recordFailure(db: TenantDb, runId: string, reason: string)
 /**
  * Step 14: what a step that writes finds when the run is no longer building, because it was cancelled
  * meanwhile and its instance wasn't terminated (contracts/report-task-workflow.md, "A run that is
- * cancelled meanwhile"): it writes nothing, and the job ends with the run's state.
+ * cancelled meanwhile"): it writes nothing, and the job ends with the run's state. Step 20: or because
+ * the company moved to a smaller plan, and this step cancelled it.
  */
 export type Stopped = { stopped: RunState };
 
@@ -167,10 +209,13 @@ export type Stopped = { stopped: RunState };
 export type Started = { found: false } | { found: true; orders: number; pages: number } | Stopped;
 
 /**
- * "start run": finds the run (this company's, for this period, building), counts the period's orders,
- * and saves the count and the pages it needs, for the question and the progress.
+ * "start run": finds the run (this company's, for this period, building), checks the company's plan,
+ * counts the period's orders, and saves the count and the pages it needs, for the question and the
+ * progress.
  */
-export async function startRun(db: TenantDb, runId: string, period: Period): Promise<Started> {
+export async function startRun(db: TenantDb, runId: string, period: Period, readPlan: PlanReader): Promise<Started> {
+  const stopped = await stopOnSmallerPlan(db, runId, readPlan);
+  if (stopped !== null) return stopped;
   const found = await db.query(MARK_COUNTING, runId, firstDay(period.start), firstDay(period.end));
   if (found.length === 0) {
     const now = await stateOf(db, runId);
@@ -187,9 +232,20 @@ export async function startRun(db: TenantDb, runId: string, period: Period): Pro
  * "read orders page <n>": the next PAGE_SIZE orders of the period after order number `after`, summed,
  * with the progress text ("reading orders, page 3 of 10") and the pages read. `pages` is "start
  * run"'s count, so the text never says "page 4 of 3" if orders arrived since. A run no longer
- * building (step 14: cancelled meanwhile) is read no further.
+ * building (step 14: cancelled meanwhile) is read no further, and neither is one whose company moved to
+ * a smaller plan (step 20).
  */
-export async function readPage(db: TenantDb, runId: string, period: Period, after: number, n: number, pages: number): Promise<PageResult | Stopped> {
+export async function readPage(
+  db: TenantDb,
+  runId: string,
+  period: Period,
+  after: number,
+  n: number,
+  pages: number,
+  readPlan: PlanReader,
+): Promise<PageResult | Stopped> {
+  const stopped = await stopOnSmallerPlan(db, runId, readPlan);
+  if (stopped !== null) return stopped;
   const start = firstDay(period.start);
   const end = firstDay(period.end);
   const marked = await db.query(MARK_PAGE, runId, `reading orders, page ${n} of ${Math.max(n, pages)}`, n);
@@ -370,9 +426,9 @@ const UNDO_CLAIM = sql`
   UPDATE public.sales_reports SET state = 'waiting', step = $4, approved_by = NULL, approved_at = NULL, updated_at = now()
   WHERE org_id = $1 AND run_id = $2::uuid AND state = 'approved' AND approved_by = $3`;
 
-/** $2 the run. Held while the roles are read and the run is published or refused. */
+/** $2 the run. Held while the roles and the plan are read and the run is published or refused. */
 const LOCK_FOR_PUBLISH = sql`
-  SELECT state, approved_by, created_by, refusal_reason FROM public.sales_reports
+  SELECT state, approved_by, created_by, refusal_reason, plan_id FROM public.sales_reports
   WHERE org_id = $1 AND run_id = $2::uuid FOR UPDATE`;
 
 /** $2 the run, $3 the approver. */
@@ -411,21 +467,32 @@ export type Published = { state: RunState; reason?: string };
 
 /**
  * "publish report" (research R11): under the run's lock, a run approved by this approver is published,
- * unless a right is gone: `readRole` reads both people's roles from D1 now, right before the write. A
+ * unless a right is gone: `readRole` reads both people's roles from D1 now, right before the write, and
+ * `readPlan` the company's plan (step 20: it must not be smaller than the one the run began on). A
  * final run is given back as it is, and so is a run not approved by this approver (nothing is
- * written). If a role can't be read, the transaction rolls back and the step is tried again. Null: the
- * run isn't in this company's records.
+ * written). If a role or the plan can't be read, the transaction rolls back and the step is tried again.
+ * Null: the run isn't in this company's records.
  */
-export async function publishReport(db: TenantDb, runId: string, approverId: string, readRole: RoleReader): Promise<Published | null> {
-  const [run] = await db.query<{ state: RunState; approved_by: string | null; created_by: string; refusal_reason: string | null }>(
-    LOCK_FOR_PUBLISH,
-    runId,
-  );
+export async function publishReport(
+  db: TenantDb,
+  runId: string,
+  approverId: string,
+  readRole: RoleReader,
+  readPlan: PlanReader,
+): Promise<Published | null> {
+  const [run] = await db.query<{
+    state: RunState;
+    approved_by: string | null;
+    created_by: string;
+    refusal_reason: string | null;
+    plan_id: PlanId;
+  }>(LOCK_FOR_PUBLISH, runId);
   if (run === undefined) return null;
   if (run.state === "refused") return { state: "refused", reason: run.refusal_reason as string };
   if (run.state !== "approved" || run.approved_by !== approverId) return { state: run.state };
 
-  const reason = refusalReason(await readRole(approverId), await readRole(run.created_by));
+  const lostRight = refusalReason(await readRole(approverId), await readRole(run.created_by));
+  const reason = lostRight ?? ((await planShrank(run.plan_id, readPlan)) ? SMALLER_PLAN : null);
   if (reason !== null) {
     await db.query(REFUSE, runId, approverId, reason);
     return { state: "refused", reason };
@@ -455,11 +522,14 @@ export const NO_ANSWER = "no answer in time";
 /** The starter's answer, as tasks/update records it. */
 export type Answer = "confirmed" | "declined";
 
-/** $2 the run, $3 the step, $4 the hours to answer. Only a run building is asked. */
+/**
+ * $2 the run, $3 the step, $4 the hours to answer. Only a run building is asked, and only if its starter
+ * hasn't confirmed it already (step 20: with its cost, before it began).
+ */
 const ASK = sql`
   UPDATE public.sales_reports
   SET state = 'awaiting_confirmation', step = $3, asked_at = now(), answer_by = now() + make_interval(hours => $4::int), updated_at = now()
-  WHERE org_id = $1 AND run_id = $2::uuid AND state = 'building'`;
+  WHERE org_id = $1 AND run_id = $2::uuid AND state = 'building' AND answer IS NULL`;
 
 /** $2 the run. */
 const QUESTION = sql`
@@ -499,8 +569,8 @@ export type Asked = { state: RunState; answerBy: string | null };
 
 /**
  * "ask for confirmation": a run building moves to `awaiting_confirmation`, with 24 hours to answer. A
- * run asked already (the step run again) or no longer building (cancelled meanwhile) is given back as
- * it is. Null: the run isn't in this company's records.
+ * run asked already (the step run again), confirmed before it began (step 20) or no longer building
+ * (cancelled meanwhile) is given back as it is. Null: the run isn't in this company's records.
  */
 export async function askConfirmation(db: TenantDb, runId: string): Promise<Asked | null> {
   await db.query(ASK, runId, ASKING_STEP, ANSWER_HOURS);

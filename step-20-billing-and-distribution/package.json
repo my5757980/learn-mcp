@@ -1,6 +1,6 @@
 {
   "name": "learn-mcp-step-20",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Step 20: Stockroom's sales server with plans, monthly usage limits and Stripe test-mode billing, in dev and production (modes of cloudflare.config.ts, built and deployed with the Cloudflare CLI)",
@@ -17,6 +17,7 @@
     "version:production": "node scripts/live-version.ts production",
     "rollout:production": "node scripts/rollout.ts production",
     "secrets:production": "npm run build:skills && npm run build:widgets && node scripts/set-secrets.ts production",
+    "stripe:setup:production": "node --env-file=.env.production scripts/stripe-setup.ts production",
     "check:architecture": "bash scripts/check-architecture.sh",
     "typecheck": "npm run build:skills && npm run build:widgets && cf workers types && tsc && tsc -p widgets",
     "db:auth:local": "node scripts/d1-migrate.ts development",

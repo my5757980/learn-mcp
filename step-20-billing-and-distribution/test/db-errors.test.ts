@@ -5,7 +5,9 @@ import worker from "../src/index";
 import { DatabaseUnavailableError, forTenant, sql } from "../src/sales/db";
 import { failedOrderResult } from "../src/tools/create-order";
 import { type Send, call, connectClient } from "./helpers/mcp-client";
+import { NOT_CHECKED } from "./helpers/plans";
 import { defaultToken } from "./helpers/seed";
+import { newDedicatedCompany, personIn } from "./helpers/tenancy";
 
 // When the database can't be reached (SC-008, FR-024, FR-025): the person gets a short message
 // with a reference to quote, the log gets the company and the same reference, and no connection
@@ -64,25 +66,34 @@ describe.each([
 });
 
 describe("the sales tools, when the database can't be reached", () => {
-  it("return the retryable isError text, with the reference the log line has", async () => {
-    const ctx = createExecutionContext();
-    const broken = brokenUrl({ port: "1" });
-    // The tools read HYPERDRIVE from the env of cloudflare:workers, so the request runs with it
-    // overridden. withEnv replaces the whole env, so every other binding is passed on unchanged.
-    // The tools read only the binding's connectionString, so that is all the stand-in has.
-    const hyperdrive = { connectionString: broken } as Hyperdrive;
+  const CALLS: [string, Record<string, unknown>][] = [
+    ["answer_business_question", { question: "top_products" }],
+    ["describe_schema", {}],
+    ["compare_designs", { question: "top_products" }],
+  ];
+
+  /**
+   * A client whose requests find one of the databases at a closed port, with a password in its address.
+   * The tools read the bindings from the env of cloudflare:workers, so each request runs with it
+   * overridden. withEnv replaces the whole env, so every other binding is passed on unchanged. The tools
+   * read only a binding's connectionString, so that is all the stand-in has.
+   */
+  function clientWithout(binding: "HYPERDRIVE" | "HYPERDRIVE_SAFFRON", token: string) {
+    const down = { ...env, [binding]: { connectionString: brokenUrl({ port: "1" }) } as Hyperdrive };
     const send: Send = (request) =>
-      withEnv({ ...env, HYPERDRIVE: hyperdrive }, () =>
-        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), env, ctx),
+      withEnv(down, () =>
+        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), down, createExecutionContext()),
       ) as Promise<Response>;
-    const client = await connectClient("modern", { token: await defaultToken(), send });
+    return connectClient("modern", { token, send });
+  }
+
+  it("return the retryable isError text, with the reference the log line has", async () => {
+    // A dedicated company: step 20's usage check reads the plan from the shared database, which answers,
+    // so each call gets as far as the company's own.
+    const { token } = await personIn((await newDedicatedCompany()).orgId, "member");
+    const client = await clientWithout("HYPERDRIVE_SAFFRON", token);
     try {
-      const calls: [string, Record<string, unknown>][] = [
-        ["answer_business_question", { question: "top_products" }],
-        ["describe_schema", {}],
-        ["compare_designs", { question: "top_products" }],
-      ];
-      for (const [name, args] of calls) {
+      for (const [name, args] of CALLS) {
         const result = await call(client, name, args);
         expect(result.isError, name).toBe(true);
         const reference = RETRYABLE.exec(result.text)?.[1];
@@ -91,6 +102,24 @@ describe("the sales tools, when the database can't be reached", () => {
         expect(line, name).toMatchObject({ event: "db_error", kind: "connect", request: expect.stringMatching(REFERENCE) });
         expect(Object.keys(line ?? {}).slice(0, 2), name).toEqual(["org", "request"]);
         expect(result.text).not.toContain(PASSWORD);
+      }
+    } finally {
+      await client.close();
+    }
+  }, 60_000);
+
+  it("don't start in a shared company, whose plan can't be read either (step 20), and give the same kind of reference", async () => {
+    const client = await clientWithout("HYPERDRIVE", await defaultToken());
+    try {
+      for (const [name, args] of CALLS) {
+        const result = await call(client, name, args);
+        expect(result.isError, name).toBe(true);
+        const reference = NOT_CHECKED.exec(result.text)?.[1];
+        expect(reference, `${name}: ${result.text}`).toMatch(REFERENCE);
+        // One reference finds both lines: the refused call, and the connection that failed.
+        const lines = logLines().filter((entry) => entry.ref === reference);
+        expect(lines.map((line) => line.event).sort(), name).toEqual(["db_error", "usage.unreachable"]);
+        expect(JSON.stringify(lines) + result.text).not.toContain(PASSWORD);
       }
     } finally {
       await client.close();

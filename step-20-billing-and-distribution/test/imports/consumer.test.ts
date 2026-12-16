@@ -20,6 +20,7 @@ import {
   withDatabaseDown,
 } from "../helpers/imports";
 import { ownerClient, saffronOwnerClient, uniqueOrgId } from "../helpers/pg";
+import { samePlan } from "../helpers/plans";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "../helpers/tenancy";
 
 // The import consumer (specs/step-12-queues/contracts/order-import-queue.md; research R7 to R12), in
@@ -336,7 +337,7 @@ describe.each([
       const { importId, batches, scope } = await saveTestImport(company.orgId, admin, validRows(100));
 
       const outcomes = await Promise.all(
-        batches.map((batch) => withTenant(scope, env, "write", (db) => applyBatch(db, batch, async () => "admin", todayUtc()))),
+        batches.map((batch) => withTenant(scope, env, "write", (db) => applyBatch(db, batch, async () => "admin", samePlan, todayUtc()))),
       );
       expect(outcomes.map((outcome) => outcome.done)).toEqual([50, 50]);
       expect(outcomes.filter((outcome) => outcome.finished)).toHaveLength(1);

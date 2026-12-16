@@ -30,13 +30,15 @@ export interface AuditRow {
   outcome: string;
   request_id: string;
   duration_ms: number;
+  /** Step 20: what the call cost the company in the end. */
+  credits: number;
 }
 
 /** The person's audit rows in the company, oldest first. */
 export function auditRows(orgId: string, userId: string): Promise<AuditRow[]> {
   return asCompany<AuditRow>(
     orgId,
-    "SELECT user_id, tool, outcome, request_id, duration_ms FROM public.audit_log WHERE org_id = $1 AND user_id = $2 ORDER BY id",
+    "SELECT user_id, tool, outcome, request_id, duration_ms, credits FROM public.audit_log WHERE org_id = $1 AND user_id = $2 ORDER BY id",
     [orgId, userId],
   );
 }

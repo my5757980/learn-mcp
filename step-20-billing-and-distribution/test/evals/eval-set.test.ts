@@ -1,6 +1,7 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import dashboardSet from "../../evals/dashboard-intents.json";
+import planSet from "../../evals/plan-intents.json";
 import evalSet from "../../evals/tool-choice.json";
 import type { EvalPrompt } from "../../evals/tool-choice-score";
 import { connectClient } from "../helpers/mcp-client";
@@ -8,9 +9,10 @@ import { newSharedCompany, personIn } from "../helpers/tenancy";
 
 // The tool-choice eval set (evals/tool-choice.json; spec.md US3, FR-003) checked against the server's
 // own tools/list, so a renamed tool, a changed argument or a moved widget fails here first, not in a
-// paid eval run.
+// paid eval run. Step 20's plan set (evals/plan-intents.json) has the same shape and the same checks.
 
 const prompts = evalSet.prompts as EvalPrompt[];
+const planPrompts = planSet.prompts as EvalPrompt[];
 
 /** The parts of a listed tool this test reads. */
 interface ListedTool {
@@ -48,16 +50,24 @@ describe("the eval set", () => {
     for (const prompt of prompts) expect(prompt.prompt.trim().length, prompt.id).toBeGreaterThan(10);
   });
 
-  it("names only tools the server lists, and with the dashboard set reaches every one of them", () => {
-    for (const prompt of prompts) expect(tools.has(prompt.tool), `${prompt.id}: ${prompt.tool}`).toBe(true);
-    // Step 19: show_sales_dashboard is reached by its own set (evals/dashboard-intents.json), so this set
-    // stays step 17's, and the release gate still compares it with the same baseline.
-    const reached = new Set([...prompts, ...dashboardSet.prompts].map((prompt) => prompt.tool));
+  it("comes with a plan set of 10 prompts, 5 from each asker, of which two must not call a plan tool (step 20)", () => {
+    expect(planPrompts).toHaveLength(10);
+    expect(new Set(planPrompts.map((prompt) => prompt.id)).size).toBe(10);
+    expect(planPrompts.filter((prompt) => prompt.asker === "manager")).toHaveLength(5);
+    expect(planPrompts.filter((prompt) => !["get_my_plan", "upgrade_plan"].includes(prompt.tool))).toHaveLength(2);
+    for (const prompt of planPrompts) expect(prompt.prompt.trim().length, prompt.id).toBeGreaterThan(10);
+  });
+
+  it("names only tools the server lists, and with the dashboard and plan sets reaches every one of them", () => {
+    for (const prompt of [...prompts, ...planPrompts]) expect(tools.has(prompt.tool), `${prompt.id}: ${prompt.tool}`).toBe(true);
+    // Steps 19 and 20: show_sales_dashboard and the plan tools are reached by sets of their own, so this
+    // set stays step 17's, and the release gate still compares it with the same baseline.
+    const reached = new Set([...prompts, ...dashboardSet.prompts, ...planPrompts].map((prompt) => prompt.tool));
     expect([...tools.keys()].filter((name) => !reached.has(name))).toEqual([]);
   });
 
   it("gives each expected argument a name, type, choice and pattern the tool's schema accepts", () => {
-    for (const prompt of prompts) {
+    for (const prompt of [...prompts, ...planPrompts]) {
       const properties = tools.get(prompt.tool)?.inputSchema.properties ?? {};
       for (const [key, value] of Object.entries(prompt.arguments)) {
         const property = properties[key];
@@ -72,7 +82,7 @@ describe("the eval set", () => {
   });
 
   it("has each tool's real widget and read-only flag", () => {
-    for (const prompt of prompts) {
+    for (const prompt of [...prompts, ...planPrompts]) {
       const tool = tools.get(prompt.tool);
       expect(screenOf(tool?._meta?.ui?.resourceUri), `${prompt.id}: widget`).toBe(prompt.widget);
       expect(tool?.annotations?.readOnlyHint === true, `${prompt.id}: readOnly`).toBe(prompt.readOnly);
@@ -80,7 +90,7 @@ describe("the eval set", () => {
   });
 
   it("asks the manager, not staff, for every tool only an admin may use", () => {
-    const adminOnly = ["add_policy_document", "approve_report", "bulk_import_orders", "invite_member", "list_company_members", "remove_member", "update_company_playbook", "update_company_settings"];
-    for (const prompt of prompts) if (adminOnly.includes(prompt.tool)) expect(prompt.asker, prompt.id).toBe("manager");
+    const adminOnly = ["add_policy_document", "approve_report", "bulk_import_orders", "invite_member", "list_company_members", "remove_member", "update_company_playbook", "update_company_settings", "upgrade_plan"];
+    for (const prompt of [...prompts, ...planPrompts]) if (adminOnly.includes(prompt.tool)) expect(prompt.asker, prompt.id).toBe("manager");
   });
 });

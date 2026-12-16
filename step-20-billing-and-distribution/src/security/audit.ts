@@ -9,20 +9,25 @@
 // gets an `errorType` in that line: a fixed category, or a thrown error's class name, never its message.
 // The row is written under the company's row-level security, and the connector role may only add rows
 // and read them, so the server can't change or remove what it logged.
+// Step 20 (specs/step-20-billing-and-distribution/plan.md, decision 2): the same wrapper takes the call's
+// credits from the company's month before the tool runs (src/billing/gate.ts), gives them back when the
+// tool didn't do its work, and writes what the call cost in its row, so a month can be explained call by
+// call.
 
 import { type McpServer, isInputRequiredResult } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
+import { giveBack, keepCharge, takeCredits } from "../billing/gate";
 import { sql } from "../sales/db";
 import { withTenant } from "../tenancy/router";
 import type { TenantContext } from "../tenant";
 import { refuseOverCallLimit } from "./call-limit";
 
 /** How a call ended, as the audit log records it. */
-export type AuditOutcome = "ok" | "error" | "input_required" | "rate_limited" | "insufficient_scope" | "failed";
+export type AuditOutcome = "ok" | "error" | "input_required" | "rate_limited" | "limit_reached" | "insufficient_scope" | "failed";
 
 const INSERT_AUDIT = sql`
-  INSERT INTO public.audit_log (org_id, user_id, tool, outcome, request_id, duration_ms)
-  VALUES ($1, $2, $3, $4, $5, $6)`;
+  INSERT INTO public.audit_log (org_id, user_id, tool, outcome, request_id, duration_ms, credits)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
 
 /** An error class name as JavaScript writes one; anything else is logged as "Error". */
 const ERROR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -48,22 +53,33 @@ export function errorTypeOf(outcome: AuditOutcome, error?: unknown): string | un
 
 /**
  * Records one call. The log line comes first, so it exists even when the database can't be reached;
- * a failed write is logged and never changes the tool's answer. `error` is what a failed call threw.
+ * a failed write is logged and never changes the tool's answer. `credits` is what the call cost in the
+ * end, and `error` is what a failed call threw.
  */
 export async function recordAudit(
   ctx: TenantContext,
   tool: string,
   outcome: AuditOutcome,
   durationMs: number,
-  error?: unknown,
+  { credits = 0, error }: { credits?: number; error?: unknown } = {},
 ): Promise<void> {
   const ms = Math.max(0, Math.round(durationMs));
   const errorType = errorTypeOf(outcome, error);
   console.log(
-    JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "tool.audit", user: ctx.userId, tool, outcome, ms, ...(errorType ? { errorType } : {}) }),
+    JSON.stringify({
+      org: ctx.orgId,
+      request: ctx.requestId,
+      event: "tool.audit",
+      user: ctx.userId,
+      tool,
+      outcome,
+      ms,
+      credits,
+      ...(errorType ? { errorType } : {}),
+    }),
   );
   try {
-    await withTenant(ctx, env, "write", (db) => db.query(INSERT_AUDIT, ctx.userId, tool, outcome, ctx.requestId, ms));
+    await withTenant(ctx, env, "write", (db) => db.query(INSERT_AUDIT, ctx.userId, tool, outcome, ctx.requestId, ms, credits));
   } catch (error) {
     console.error(
       JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "audit.write_failed", tool, error: error instanceof Error ? error.name : typeof error }),
@@ -124,26 +140,40 @@ function outcomeOf(result: unknown): AuditOutcome {
   return typeof result === "object" && result !== null && (result as { isError?: unknown }).isError === true ? "error" : "ok";
 }
 
-/** Runs one call of `tool`: the call limit first, then the tool, then its audit row. */
-async function audited(ctx: TenantContext, tool: string, run: () => unknown): Promise<unknown> {
+type Handler = (...args: unknown[]) => unknown;
+
+/**
+ * Runs one call of `tool`: the person's call limit, then the company's credits, then the tool, then the
+ * audit row. `args` is what the SDK gives the handler: the checked input, when the tool has one, and
+ * last the call's own `extra` object.
+ */
+async function audited(ctx: TenantContext, tool: string, handler: Handler, args: unknown[]): Promise<unknown> {
   const started = Date.now();
   const limited = await refuseOverCallLimit(ctx, tool);
   if (limited !== undefined) {
     await recordAudit(ctx, tool, "rate_limited", Date.now() - started);
     return limited;
   }
+  const gate = await takeCredits(ctx, tool, args.length > 1 ? args[0] : {});
+  if (!gate.open) {
+    await recordAudit(ctx, tool, gate.outcome, Date.now() - started);
+    return gate.answer;
+  }
+  const { charge } = gate;
+  if (charge !== null) keepCharge(args[args.length - 1] as object, charge);
+  // Only work that was done is paid for.
+  const costOf = async (outcome: AuditOutcome) => (charge === null ? 0 : outcome === "ok" ? charge.credits : giveBack(ctx, tool, charge));
   try {
-    const result = await run();
-    await recordAudit(ctx, tool, outcomeOf(result), Date.now() - started);
+    const result = await handler(...args);
+    const outcome = outcomeOf(result);
+    await recordAudit(ctx, tool, outcome, Date.now() - started, { credits: await costOf(outcome) });
     return withNote(tool, result);
   } catch (error) {
     // The SDK turns a thrown error into an error result; the log says it failed.
-    await recordAudit(ctx, tool, "failed", Date.now() - started, error);
+    await recordAudit(ctx, tool, "failed", Date.now() - started, { credits: await costOf("failed"), error });
     throw error;
   }
 }
-
-type Handler = (...args: unknown[]) => unknown;
 
 /**
  * Makes every tool registered on `server` from now on run inside `audited`. It replaces registerTool on
@@ -156,5 +186,5 @@ export function auditEveryTool(server: McpServer, ctx: TenantContext): void {
   // answer through unchanged, so it can treat them as unknown.
   const register = server.registerTool.bind(server) as unknown as (name: string, config: unknown, handler: Handler) => unknown;
   (server as unknown as { registerTool: unknown }).registerTool = (name: string, config: unknown, handler: Handler) =>
-    register(name, config, (...args: unknown[]) => audited(ctx, name, () => handler(...args)));
+    register(name, config, (...args: unknown[]) => audited(ctx, name, handler, args));
 }

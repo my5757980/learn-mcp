@@ -1,5 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
+import { env } from "cloudflare:workers";
+import { plansPageUrl } from "./billing/links";
 import { registerEventsExtension } from "./events/extension";
 import { SKILL_BASE_URI } from "./skills/addresses";
 import { skillSource } from "./skills/source";
@@ -10,6 +12,7 @@ import { registerAnswerBusinessQuestion } from "./tools/answer-business-question
 import { registerApproveReport } from "./tools/approve-report";
 import { registerBulkImportOrders } from "./tools/bulk-import-orders";
 import { registerGetImportStatus } from "./tools/get-import-status";
+import { registerGetMyPlan } from "./tools/get-my-plan";
 import { registerGetReportStatus } from "./tools/get-report-status";
 import { registerClearDraft } from "./tools/clear-draft";
 import { registerCompareDesigns } from "./tools/compare-designs";
@@ -33,6 +36,7 @@ import { registerStartSalesReport } from "./tools/start-sales-report";
 import { registerSubmitDraft } from "./tools/submit-draft";
 import { registerUpdateCompanyPlaybook } from "./tools/update-company-playbook";
 import { registerUpdateCompanySettings } from "./tools/update-company-settings";
+import { registerUpgradePlan } from "./tools/upgrade-plan";
 import { registerViewDraft } from "./tools/view-draft";
 import { registerScreens } from "./widgets/resources";
 import { auditEveryTool } from "./security/audit";
@@ -70,6 +74,9 @@ import { SERVER_VERSION } from "./version";
  * its rows for this Worker's own queue consumer (src/imports/), and get_import_status, which shows
  * the caller's own imports. Each queue message carries this
  * context's envelope (company, person, request), never a role: the consumer reads the role again.
+ *
+ * Step 20 adds get_my_plan, for everyone, and upgrade_plan, for admins, where this deployment may link to
+ * a payment (src/billing/links.ts). Every tool's cost is counted around it, not in it (src/billing/gate.ts).
  */
 export function createServer(ctx: TenantContext): McpServer {
   const server = new McpServer(
@@ -130,6 +137,9 @@ export function createServer(ctx: TenantContext): McpServer {
   // Step 15: the company's recent events as a tool, for clients without the Events extension below
   // (specs/step-15-events/contracts/list-recent-events.md).
   registerListRecentEvents(server, ctx);
+  // Step 20: the company's plan and usage, and the upgrade where this deployment may offer one.
+  registerGetMyPlan(server, ctx);
+  if (plansPageUrl(env) !== null) registerUpgradePlan(server, ctx);
   // Step 09: the screens the order, sales and order-form tools link to.
   registerScreens(server);
   // Step 10: the skills. Every answer is marked private with no lifetime: some depend on the

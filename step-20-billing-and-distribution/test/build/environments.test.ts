@@ -75,16 +75,21 @@ describe.each(MODES)("cloudflare.config.ts, %s mode", (mode) => {
       simple: { limit: 120, period: 60 },
     });
     expect(worker.env.USER_STATE).toEqual({ type: "durable-object", worker: environment.workerName, exportName: "UserState" });
+    // Step 20: the counter of each company's month.
+    expect(worker.env.COMPANY_USAGE).toEqual({ type: "durable-object", worker: environment.workerName, exportName: "CompanyUsage" });
   });
 
-  it("declares both secrets without a value, and no other binding holds text but the URL and the name", () => {
-    expect(worker.env.BETTER_AUTH_SECRET).toEqual({ type: "secret" });
-    expect(worker.env.CONFIRM_STATE_KEY).toEqual({ type: "secret" });
+  it("declares every secret without a value, and no other binding holds text but the URL, the name and the links switch", () => {
+    const secrets = Object.entries(worker.env).filter(([, binding]) => binding.type === "secret");
+    // Step 20 adds Stripe's two.
+    expect(secrets.map(([name]) => name).sort()).toEqual(["BETTER_AUTH_SECRET", "CONFIRM_STATE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]);
+    for (const [name, binding] of secrets) expect(binding, name).toEqual({ type: "secret" });
     const texts = Object.entries(worker.env).filter(([, binding]) => binding.type === "text");
-    expect(texts.map(([name]) => name).sort()).toEqual(["BETTER_AUTH_URL", "WORKER_NAME"]);
+    expect(texts.map(([name]) => name).sort()).toEqual(["BETTER_AUTH_URL", "UPGRADE_LINKS", "WORKER_NAME"]);
+    expect(worker.env.UPGRADE_LINKS).toEqual({ type: "text", value: environment.upgradeLinks });
   });
 
-  it("runs src/index.ts, the module that exports the Durable Object and the Workflow", () => {
+  it("runs src/index.ts, the module that exports the Durable Objects and the Workflow", () => {
     expect(worker.entrypoint.replaceAll("\\", "/").endsWith("/src/index.ts")).toBe(true);
   });
 

@@ -27,6 +27,7 @@ import {
 import { type PageResult, mergePages } from "../../src/reports/totals";
 import type { TenantDb } from "../../src/sales/db";
 import { withTenant } from "../../src/tenancy/router";
+import { samePlan } from "../helpers/plans";
 import { expectedReport, lineCount, runRow, saveTestRun, savedLines, seedYearOrders, setRunState, waitingTestRun } from "../helpers/reports";
 import { ownerClient, saffronOwnerClient } from "../helpers/pg";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "../helpers/tenancy";
@@ -81,7 +82,7 @@ describe.each([
     const pages: PageResult[] = [];
     let after = 0;
     for (let n = 1; n <= 10; n++) {
-      const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, after, n, 3)));
+      const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, after, n, 3, samePlan)));
       pages.push(page);
       after = page.lastOrderId;
       if (page.orders < PAGE_SIZE) break;
@@ -91,7 +92,7 @@ describe.each([
 
   it("counts the year's orders and the pages they need, and says so in the run's step", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
-    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD));
+    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD, samePlan));
     expect(started).toEqual({ found: true, orders: 1101, pages: 3 });
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({
       state: "building",
@@ -107,7 +108,7 @@ describe.each([
 
   it("counts the orders of a period across a year boundary, and only those (step 14)", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, ACROSS);
-    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, ACROSS));
+    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, ACROSS, samePlan));
     const expected = await expectedReport(owner, company.orgId, ACROSS);
     expect(started).toEqual({ found: true, orders: expected.orders, pages: Math.max(1, Math.ceil(expected.orders / PAGE_SIZE)) });
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({ orders_to_read: expected.orders, period_start: "2025-07", period_end: "2026-06" });
@@ -115,17 +116,17 @@ describe.each([
 
   it("finds no run whose period isn't the one asked for (step 14)", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
-    expect(await withTenant(scope, env, "write", (db) => startRun(db, runId, ACROSS))).toEqual({ found: false });
+    expect(await withTenant(scope, env, "write", (db) => startRun(db, runId, ACROSS, samePlan))).toEqual({ found: false });
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({ step: "starting", orders_to_read: null });
   });
 
   it("sets updated_at on each write, and saves the pages read while building (step 14)", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
     const saved = await updatedAt(owner, company.orgId, runId);
-    await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD));
+    await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD, samePlan));
     const counted = await updatedAt(owner, company.orgId, runId);
     expect(counted).toBeGreaterThanOrEqual(saved);
-    await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 1, 3));
+    await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 1, 3, samePlan));
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({ step: "reading orders, page 1 of 3", pages_read: 1 });
     expect(await updatedAt(owner, company.orgId, runId)).toBeGreaterThanOrEqual(counted);
 
@@ -134,7 +135,7 @@ describe.each([
       company.orgId,
       runId,
     ]);
-    await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 2, 3));
+    await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 2, 3, samePlan));
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({ step: "failed", pages_read: 1 });
   });
 
@@ -160,17 +161,17 @@ describe.each([
 
   it("changes nothing when it runs again: the same count, and the run as it was", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
-    const first = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD));
+    const first = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD, samePlan));
     const row = await runRow(owner, company.orgId, runId);
     // A second "start run" (the step run again) gives back the same and leaves the run as it was.
-    const again = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD));
+    const again = await withTenant(scope, env, "write", (db) => startRun(db, runId, PERIOD, samePlan));
     expect(again).toEqual(first);
     expect(await runRow(owner, company.orgId, runId)).toEqual(row);
   });
 
   it("finds no run that isn't this company's, or isn't building", async () => {
     const { scope } = await saveTestRun(company.orgId, member, YEAR);
-    expect(await withTenant(scope, env, "write", (db) => startRun(db, crypto.randomUUID(), PERIOD))).toEqual({ found: false });
+    expect(await withTenant(scope, env, "write", (db) => startRun(db, crypto.randomUUID(), PERIOD, samePlan))).toEqual({ found: false });
   });
 
   it("reads 500 orders a page by order number, within the year only, and sums them as Postgres does", async () => {
@@ -188,7 +189,7 @@ describe.each([
 
   it("counts an order added between two pages at most once", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
-    const first = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 1, 3)));
+    const first = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, 0, 1, 3, samePlan)));
     // The company's next order number, dated in the year, arrives while the run reads.
     await owner.query("INSERT INTO public.orders (org_id, order_id, order_date, customer_id, created_at) VALUES ($1, 9000, make_date($2::int, 6, 1), 1, NULL)", [
       company.orgId,
@@ -201,7 +202,7 @@ describe.each([
       const rest: PageResult[] = [];
       let after = first.lastOrderId;
       for (let n = 2; n <= 10; n++) {
-        const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, after, n, 3)));
+        const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, PERIOD, after, n, 3, samePlan)));
         rest.push(page);
         after = page.lastOrderId;
         if (page.orders < PAGE_SIZE) break;
@@ -240,7 +241,7 @@ describe.each([
 
   it("saves zeros for a year without orders: 12 empty months, no products, no customers", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, member, 2001);
-    const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, yearPeriod(2001), 0, 1, 1)));
+    const page = pageOf(await withTenant(scope, env, "write", (db) => readPage(db, runId, yearPeriod(2001), 0, 1, 1, samePlan)));
     expect(page).toEqual({ lastOrderId: 0, orders: 0, sums: [] });
     await withTenant(scope, env, "write", (db) => saveReport(db, runId, mergePages(yearPeriod(2001), [page])));
     expect(await runRow(owner, company.orgId, runId)).toMatchObject({ state: "waiting", orders: 0, units: 0, revenue_cents: "0" });
@@ -258,7 +259,7 @@ describe.each([
     /** A long run, counted and asked, as the job leaves it when it starts to wait. */
     async function askedRun() {
       const saved = await saveTestRun(company.orgId, member, LONG);
-      await inRun(saved.scope, (db) => startRun(db, saved.runId, LONG));
+      await inRun(saved.scope, (db) => startRun(db, saved.runId, LONG, samePlan));
       const asked = await inRun(saved.scope, (db) => askConfirmation(db, saved.runId));
       return { ...saved, asked };
     }
@@ -482,7 +483,7 @@ describe.each([
       expect(await runRow(owner, company.orgId, building.runId)).toEqual(row);
 
       const asked = await saveTestRun(company.orgId, member, LONG);
-      await inRun(asked.scope, (db) => startRun(db, asked.runId, LONG));
+      await inRun(asked.scope, (db) => startRun(db, asked.runId, LONG, samePlan));
       await inRun(asked.scope, (db) => askConfirmation(db, asked.runId));
       expect(await inRun(asked.scope, (db) => cancelRun(db, asked.runId, "someone_admin", CANCELLED_BY_ADMIN))).toBe(true);
       expect(await runRow(owner, company.orgId, asked.runId)).toMatchObject({
@@ -544,13 +545,13 @@ describe.each([
 
     it("stops reading pages for a run cancelled meanwhile: the page step writes nothing and gives back the run's state", async () => {
       const { runId, scope } = await saveTestRun(company.orgId, member, YEAR);
-      await inRun(scope, (db) => startRun(db, runId, PERIOD));
+      await inRun(scope, (db) => startRun(db, runId, PERIOD, samePlan));
       await inRun(scope, (db) => cancelRun(db, runId, member, CANCELLED_BY_STARTER));
       const row = await runRow(owner, company.orgId, runId);
-      expect(await inRun(scope, (db) => readPage(db, runId, PERIOD, 0, 1, 3))).toEqual({ stopped: "cancelled" });
+      expect(await inRun(scope, (db) => readPage(db, runId, PERIOD, 0, 1, 3, samePlan))).toEqual({ stopped: "cancelled" });
       expect(await runRow(owner, company.orgId, runId)).toEqual(row);
       // And "start run" finds it ended too.
-      expect(await inRun(scope, (db) => startRun(db, runId, PERIOD))).toEqual({ stopped: "cancelled" });
+      expect(await inRun(scope, (db) => startRun(db, runId, PERIOD, samePlan))).toEqual({ stopped: "cancelled" });
     });
   });
 });

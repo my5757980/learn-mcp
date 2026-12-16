@@ -1,6 +1,6 @@
 # Observability: where to look when something breaks
 
-The step 17 server leaves three kinds of evidence: log lines, traces and the audit table. This page
+The server leaves three kinds of evidence (step 17): log lines, traces and the audit table. This page
 says what each one holds, where to find it, and which to open first for the failures we have seen or
 expect.
 
@@ -17,9 +17,10 @@ Written by `src/security/audit.ts` for every call, before the call's audit row:
 | `event` | always `tool.audit` |
 | `user` | the person's user ID, never their email or name |
 | `tool` | the tool's name |
-| `outcome` | `ok`, `error`, `input_required`, `rate_limited`, `insufficient_scope` or `failed` |
+| `outcome` | `ok`, `error`, `input_required`, `rate_limited`, `limit_reached` (step 20), `insufficient_scope` or `failed` |
 | `ms` | how long the call took |
-| `errorType` | only when the call didn't succeed: `tool_error`, `rate_limited` or `insufficient_scope`, or for a thrown error its class name (for example `DatabaseUnavailableError`), never its message |
+| `credits` | what the call cost the company's month in the end (step 20, [BILLING.md](BILLING.md)): 0 for a free tool, and for a call whose credits were given back |
+| `errorType` | only when the call didn't succeed: `tool_error`, `rate_limited`, `limit_reached` or `insufficient_scope`, or for a thrown error its class name (for example `DatabaseUnavailableError`), never its message |
 
 ### 2. The other log lines
 
@@ -34,16 +35,25 @@ error message, so a support question ("it said ref 1234…") leads straight to t
 | Reports (the Workflow) | `report.start_failed`, `report.step.error`, `report.step.done`, `report.terminate_failed` |
 | Events | `event.published`, `event.publish_failed`, `event.delivered`, `event.delivery_failed`, `event.budget_exhausted`, `outbox.relay`, `outbox.relay_failed` |
 | Dashboard (step 19) | `dashboard.shown`: the screen's design, never its data. `parts` in the order the model chose them, `period` (its months), `preset` (or null for months the model gave), and `monthsAhead` when there is a forecast. ChatGPT doesn't show a call's arguments, so this is how the manual pass sees what each client chose |
+| Usage (step 20) | `usage.unreachable` (the plan or the counter couldn't be read, so the call was refused), `usage.not_given_back` (a failed call kept its credits), `usage.no_cost` (a tool without a price: our mistake) |
+| Payments (step 20) | `checkout.started` (the person's ID and the plan), `checkout.failed` with `error`, which is Stripe's kind of error (such as `StripeAuthenticationError` for a wrong key) or `StripeSetupError`, `plans_page.failed`, `stripe.webhook` with its `outcome` (below), `stripe.second_subscription` |
+
+A `stripe.webhook` line has the event's ID and type, the company once it is known, and one of these
+outcomes: `applied` (with the new `plan` and `status`), `repeat`, `older`, `ignored` (with `why`),
+`unused`, `unknown` (not one of our sessions), `too_early` (Stripe is asked to send it again),
+`not_signed`, `live`, `too_large`, `not_set_up` or `failed`. Never the body, a name, an email or an
+amount.
 
 ### 3. Traces
 
 `observability.traces` is on in `cloudflare.config.ts`, in every mode, with no sampling rate, so every request is traced.
 Cloudflare's own spans cover the handler, fetch calls, D1, KV, Durable Objects and queue sends.
-`src/observability/spans.ts` adds four spans of our own:
+`src/observability/spans.ts` adds five spans of our own:
 
 | Span | Where | Attributes |
 | --- | --- | --- |
 | `neon.transaction` | every database transaction (`src/tenancy/router.ts`) | `tenant.org`, `tenant.tier` (shared, dedicated or unknown), `db.mode` (read or write), `request.id` |
+| `neon.lookup` | the webhook's one narrow question, whose Checkout session is this (step 20) | `tenant.tier`, `db.mode`, `request.id`; no company, because it isn't known yet |
 | `queue.send` | each send to the imports or the events queue | `queue`, `messages` (how many), `request.id` |
 | `workflow.create` | starting a sales report | `workflow`, `request.id` |
 | `workflow.status` | reading a report's status | `workflow`, and `tenant.org` or `workflow.instance` |
@@ -53,8 +63,9 @@ A span that fails is marked `error`, with `error.type` set to the error's class 
 ### 4. The audit table
 
 `public.audit_log` in Neon has one row per call: `id`, `org_id`, `at`, `user_id`, `tool`, `outcome`,
-`request_id` and `duration_ms`. The server's own database role can only add rows, never change or
-delete them (step 16). Read it with the owner's connection, never through the server.
+`request_id`, `duration_ms` and, from step 20, `credits`. The server's own database role can only add
+rows, never change or delete them (step 16). Read it with the owner's connection, never through the
+server.
 
 ## Where to find them
 
@@ -78,9 +89,12 @@ delete them (step 16). Read it with the owner's connection, never through the se
 | Symptom | Open first | Then |
 | --- | --- | --- |
 | A tool says the database isn't answering (with a ref) | Logs: `event` = `db_error` and `ref` = the ref | `kind` says connect, timeout or dropped. The trace's `neon.transaction` span shows how long it waited. Check the Neon branch's compute and Hyperdrive's metrics |
+| A tool says the monthly usage couldn't be checked (with a ref) | Logs: every line with `ref` = the ref | `usage.unreachable` with a `db_error` beside it: the shared database, as in the row above. Every company's plan is in it, so dedicated companies are refused too. `usage.unreachable` alone: the company's counter didn't answer |
 | One company's calls fail while the others work | Logs: `org` = the company, `outcome` isn't `ok` | `tenant_setup_error` means a dedicated company's binding is missing from the router; `tier_error` means its tier couldn't be read |
 | "Not allowed" for someone who should be allowed | Logs: `event` = `tool.audit` and `user` = their ID | `insufficient_scope` means the token lacks the scope, so they reconnect and grant it. An `error` outcome on an admin tool usually means their role isn't admin: check it with `list_company_members` |
 | "Too many calls" | `errorType` = `rate_limited` | The call limit (step 16) is per person. `call_limit_unreachable` means the limiter didn't answer, so the call was refused |
+| "Monthly limit reached" when it shouldn't be | `get_my_plan` as that company, then the audit log's `credits` by tool for the month (BILLING.md, "Watching it") | `usage.not_given_back` lines, and whether the plan changed this month |
+| A company paid and its plan didn't change | Logs: `event` = `stripe.webhook` around that time | No line: Stripe's dashboard shows whether it sent the event, and to which address. `not_signed`: the Worker has another endpoint's secret, so run the setup again. `too_early` or `failed`: Stripe sends it again by itself |
 | A bulk import never finishes | The import's `import.*` lines and the trace's `queue.send` span | The queue's backlog, and the dead-letter queue's lines (`import.dead.*`) |
 | A report stays at "building" | `report.step.error` lines and the trace's `workflow.create` span | The Workflow's instance in the dashboard (errored or terminated), and what `get_report_status` says |
 | A webhook isn't delivered | `event.delivery_failed` (with `reason`, and `final` once it gave up) | `event.budget_exhausted`, the events dead-letter queue, and the hourly `outbox.relay` line (the cron at minute 7) |

@@ -130,6 +130,11 @@ const ANNOTATIONS: Record<string, [boolean, boolean, boolean, boolean]> = {
   generate_sales_report: [false, false, false, false],
   // Step 15 (specs/step-15-events/contracts/list-recent-events.md): it only reads the company's events.
   list_recent_events: [true, false, true, false],
+  // Step 20: it only reads the company's plan and this month's usage.
+  get_my_plan: [true, false, true, false],
+  // Step 20: it sends the person to Stripe's payment page, outside this server, and changes nothing by
+  // itself: the plan changes only when Stripe says it is paid.
+  upgrade_plan: [false, false, true, true],
 };
 
 describe("tools/list matches the contract", () => {
@@ -149,6 +154,7 @@ describe("tools/list matches the contract", () => {
       "generate_sales_report",
       "get_company_settings",
       "get_import_status",
+      "get_my_plan",
       "get_report_status",
       "get_sales_summary",
       "invite_member",
@@ -164,6 +170,7 @@ describe("tools/list matches the contract", () => {
       "submit_draft",
       "update_company_playbook",
       "update_company_settings",
+      "upgrade_plan",
       "view_draft",
     ]);
   });
@@ -794,7 +801,7 @@ describe("open_order_form matches the contract (step 09)", () => {
 });
 
 describe("the screens' links match the contract (step 09)", () => {
-  it("link the orders table, the sales chart and the order form, each from one tool, the task status from two (step 14), and nothing else", () => {
+  it("link each screen from one tool, the task status from two (step 14), and no other tool to any", () => {
     const links = Object.fromEntries(
       tools.flatMap((listed) => {
         const uri = (listed._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri;
@@ -808,6 +815,7 @@ describe("the screens' links match the contract (step 09)", () => {
       generate_sales_report: SCREENS["task-status"].uri,
       get_report_status: SCREENS["task-status"].uri,
       show_sales_dashboard: SCREENS.dashboard.uri,
+      get_my_plan: SCREENS["plan-usage"].uri,
     });
   });
 });
@@ -839,14 +847,15 @@ describe("generate_sales_report matches the contract (step 14)", () => {
         "a task handle, which the client follows until the report is ready. A period of more than 12 months asks the " +
         "person to confirm first. The report covers the period's totals, each month, and every product and customer by " +
         "revenue; publishing it still needs an admin's approval with approve_report. Any member or admin can start one, " +
-        "and each call starts a new report. Clients without Tasks use start_sales_report, then get_report_status.",
+        "and each call starts a new report. When it would use a large share of the company's monthly credits, the " +
+        "person is asked to confirm the cost first. Clients without Tasks use start_sales_report, then get_report_status.",
     );
     expect(listed.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
   });
 
-  it("takes a first and a last month, as YYYY-MM, each optional, and no other field", () => {
+  it("takes a first and a last month, as YYYY-MM, and the cost's confirmation (step 20), each optional, and no other field", () => {
     const schema = input("generate_sales_report");
-    expect(Object.keys(schema.properties ?? {})).toEqual(["start_month", "end_month"]);
+    expect(Object.keys(schema.properties ?? {})).toEqual(["start_month", "end_month", "confirmation"]);
     expect(schema.required ?? []).toEqual([]);
     expect(schema.additionalProperties).toBe(false);
     for (const name of ["start_month", "end_month"]) {
@@ -926,16 +935,20 @@ describe("no tool takes query text, a company or a user (SC-007)", () => {
       // Step 12: the CSV text only, and an import ID, which names an import but never a company or a person.
       bulk_import_orders: ["confirmation", "csv"],
       get_import_status: ["import_id"],
-      // Step 13: a year, and a run ID, which names a run but never a company or a person.
-      start_sales_report: ["year"],
+      // Step 13: a year, and a run ID, which names a run but never a company or a person. Step 20: a
+      // report that costs a lot also takes the second call's confirmation.
+      start_sales_report: ["confirmation", "year"],
       get_report_status: ["run_id"],
       approve_report: ["run_id"],
       // Step 14: two months, which name a period but never a company or a person.
-      generate_sales_report: ["end_month", "start_month"],
+      generate_sales_report: ["confirmation", "end_month", "start_month"],
       // Step 15: an event type, a page marker and a page size; never a company or a person.
       list_recent_events: ["cursor", "limit", "name"],
       // Step 19: part names, a preset, two months and a count; no free text, never a company or a person.
       show_sales_dashboard: ["from_month", "months_ahead", "parts", "period", "to_month"],
+      // Step 20: a plan's name only; never a price, a card, a company or a person. get_my_plan takes nothing.
+      get_my_plan: [],
+      upgrade_plan: ["plan"],
     };
     for (const listed of tools) {
       for (const [name, property] of Object.entries(listed.inputSchema.properties ?? {})) {

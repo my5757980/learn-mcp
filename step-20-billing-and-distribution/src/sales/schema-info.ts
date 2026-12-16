@@ -84,9 +84,15 @@ const ROW_COUNTS = sql`
   UNION ALL SELECT 'staging.resolved_conflicts', count(*)::int FROM staging.resolved_conflicts WHERE org_id = $1
   UNION ALL SELECT 'staging.sales_1nf', count(*)::int FROM staging.sales_1nf WHERE org_id = $1`;
 
+/**
+ * Step 20: Stockroom's own billing tables. They aren't part of the company's sales data, and what a person
+ * may see of them is what get_my_plan shows, so they are left out here, with the keys that point at them.
+ */
+const NOT_DESCRIBED: ReadonlySet<string> = new Set(["public.plans", "public.company_plans", "public.checkout_sessions", "public.stripe_events"]);
+
 /** Reads the design from the catalog, and the caller's row counts and order dates. */
 export async function describeSchema(db: TenantDb): Promise<SchemaInfo> {
-  const tables = await db.catalog<{ table_name: string; purpose: string }>(TABLES);
+  const tables = (await db.catalog<{ table_name: string; purpose: string }>(TABLES)).filter(({ table_name }) => !NOT_DESCRIBED.has(table_name));
   const columns = await db.catalog<{ table_name: string; name: string; type: string; required: boolean }>(COLUMNS);
   const constraints = await db.catalog<{
     table_name: string;
@@ -115,7 +121,7 @@ export async function describeSchema(db: TenantDb): Promise<SchemaInfo> {
           .map(({ name, type, required }) => ({ name, type, required })),
         primary_key: own.find((constraint) => constraint.kind === "p")?.columns ?? [],
         foreign_keys: own
-          .filter((constraint) => constraint.kind === "f")
+          .filter((constraint) => constraint.kind === "f" && !NOT_DESCRIBED.has(constraint.referenced_table ?? ""))
           .map((constraint) => ({
             columns: constraint.columns,
             references: constraint.referenced_table ?? "",

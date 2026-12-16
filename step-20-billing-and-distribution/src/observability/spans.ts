@@ -13,7 +13,7 @@
 import { tracing } from "cloudflare:workers";
 
 /** The custom spans this server writes. OBSERVABILITY.md says what each one covers. */
-export type SpanName = "neon.transaction" | "queue.send" | "workflow.create" | "workflow.status";
+export type SpanName = "neon.transaction" | "neon.lookup" | "queue.send" | "workflow.create" | "workflow.status";
 
 /** What a span may say: IDs, names and counts. */
 export type SpanAttributes = Record<string, string | number | boolean>;

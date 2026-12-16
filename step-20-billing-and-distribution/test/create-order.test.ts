@@ -16,9 +16,12 @@ import { INSERT_LINES, INSERT_ORDER, createOrder } from "../src/sales/orders";
 import worker from "../src/index";
 import { failedOrderResult } from "../src/tools/create-order";
 import { loadFixtureCompany } from "./fixtures/sales";
+import { withDatabaseDown } from "./helpers/imports";
 import { type Send, call, connectClient } from "./helpers/mcp-client";
 import { ownerClient, uniqueOrgId } from "./helpers/pg";
+import { NOT_CHECKED } from "./helpers/plans";
 import { seedPerson } from "./helpers/seed";
+import { newDedicatedCompany, personIn } from "./helpers/tenancy";
 
 // create_order (FR-015 to FR-019, SC-004), called through a real MCP client, in companies made for
 // this file from the fixtures (test/fixtures/sales.ts), never in fixture-a, fixture-b or the demo
@@ -328,24 +331,36 @@ describe("when the connection fails while saving", () => {
     expect(await orders(orgA)).toEqual(before);
   });
 
-  it("says the order was not saved when the database can't be reached at all", async () => {
-    const broken = new URL(env.HYPERDRIVE.connectionString);
-    broken.port = "1";
-    const hyperdrive = { connectionString: broken.toString() } as Hyperdrive;
-    const ctx = createExecutionContext();
+  /** create_order's answer for a new member of the company, while one of the two databases is down. */
+  async function orderWithout(binding: "HYPERDRIVE" | "HYPERDRIVE_SAFFRON", orgId: string) {
+    const down = withDatabaseDown(binding);
     const send: Send = (request) =>
-      withEnv({ ...env, HYPERDRIVE: hyperdrive }, () =>
-        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), env, ctx),
+      withEnv(down, () =>
+        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), down, createExecutionContext()),
       ) as Promise<Response>;
-    const { token } = await seedPerson({ userId: "order_rep_a", orgId: orgA, role: "member" });
-    const client = await connectClient("modern", { token, send });
+    const client = await connectClient("modern", { token: (await personIn(orgId, "member")).token, send });
     try {
-      const result = await create(client, { customer_id: 1, lines: [{ product_code: "P-1", quantity: 1 }] });
-      expect(result.isError).toBe(true);
-      expect(result.text).toMatch(NOT_SAVED);
+      return await create(client, { customer_id: 1, lines: [{ product_code: "P-1", quantity: 1 }] });
     } finally {
       await client.close();
     }
+  }
+
+  it("says the order was not saved when its database can't be reached at all", async () => {
+    // A dedicated company: its plan is in the shared database (step 20), which answers, so the call gets
+    // as far as the company's own.
+    const result = await orderWithout("HYPERDRIVE_SAFFRON", (await newDedicatedCompany()).orgId);
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(NOT_SAVED);
+  }, 60_000);
+
+  it("doesn't start when the shared database can't be reached, because the month can't be checked (step 20)", async () => {
+    const before = await orders(orgA);
+    const result = await orderWithout("HYPERDRIVE", orgA);
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(NOT_CHECKED);
+    expect(result.text).toContain("so create_order didn't run");
+    expect(await orders(orgA)).toEqual(before);
   }, 60_000);
 });
 

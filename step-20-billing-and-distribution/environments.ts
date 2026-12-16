@@ -34,6 +34,11 @@ export interface Environment {
   callLimitNamespace: string;
   /** The Neon branch in the learn-mcp-2 project that the Hyperdrive configurations reach. */
   neonBranch: string;
+  /**
+   * Step 20: whether the chat may show plans, prices and upgrade links. "off" is for a server listed in
+   * ChatGPT's directory, whose rules don't allow them; the limits stay (DISTRIBUTION.md).
+   */
+  upgradeLinks: "on" | "off";
 }
 
 /** A resource that hasn't been created yet; deploying with one fails instead of reaching another's. */
@@ -49,6 +54,7 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
     hyperdrive: { shared: NOT_CREATED, saffron: NOT_CREATED },
     callLimitNamespace: "1020",
     neonBranch: "step-20",
+    upgradeLinks: "on",
   },
 };
 
@@ -67,6 +73,7 @@ export const LOCAL: Environment = {
   hyperdrive: { shared: "learn-mcp-step-20-dev", saffron: "learn-mcp-step-20-dev-saffron" },
   callLimitNamespace: "3020",
   neonBranch: "step-20-dev",
+  upgradeLinks: "on",
 };
 
 /** The environment for a deployed mode, or an error for anything else, so a typo can't deploy. */

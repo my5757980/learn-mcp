@@ -11,6 +11,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { lookupRole } from "../auth/companies";
+import { planReader } from "../billing/run-time-plan";
 import type { TenantDb } from "../sales/db";
 import { type RouterEnv, withTenant } from "../tenancy/router";
 import { type TierEnv, resolveTier } from "../tenancy/tier";
@@ -104,6 +105,9 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<ReportEnv, ReportPar
     // A person's current role in the run's company, read from D1 right before a write that acts for
     // them: the starter's answer (step 14) and the approval (research R11).
     const readRole: RoleReader = (userId) => lookupRole(this.env.DB, userId, envelope.orgId);
+    // Step 20: the company's plan now, read before each page and right before the publication. A company
+    // that cancelled or moved to a smaller plan meanwhile gets no more of the report.
+    const readPlan = planReader(this.env, envelope);
 
     let approveBy: string;
     try {
@@ -113,7 +117,7 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<ReportEnv, ReportPar
       // nothing, and the job ends with the run's state (contracts/report-task-workflow.md).
       const started = await step.do(STEP.start, STEP_CONFIG, (ctx) =>
         logged(about, STEP.start, ctx.attempt, async () => {
-          const result = await company((db) => startRun(db, runId, period));
+          const result = await company((db) => startRun(db, runId, period, readPlan));
           if ("stopped" in result) return result;
           if (!result.found) throw new NonRetryableError(NOT_IN_RECORDS);
           return result;
@@ -127,7 +131,8 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<ReportEnv, ReportPar
       // which takes the answer from the run under its lock, if the starter is still a member then. An
       // event with no answer recorded waits again, for what is left of the window; when the window
       // ends, an answer recorded is still taken, and none cancels the run. A refusal, no answer, a
-      // starter no longer a member or a cancel ends the job here.
+      // starter no longer a member or a cancel ends the job here. Step 20: a starter who confirmed the
+      // period with its cost, before the run began, isn't asked a second time.
       if (monthCount(period) > 12) {
         const asked = await step.do(STEP.ask, STEP_CONFIG, (ctx) =>
           logged(about, STEP.ask, ctx.attempt, async () => {
@@ -164,7 +169,7 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<ReportEnv, ReportPar
       for (let n = 1; ; n++) {
         const name = STEP.page(n);
         const page = await step.do(name, STEP_CONFIG, (ctx) =>
-          logged(about, name, ctx.attempt, () => company((db) => readPage(db, runId, period, after, n, started.pages))),
+          logged(about, name, ctx.attempt, () => company((db) => readPage(db, runId, period, after, n, started.pages, readPlan))),
         );
         if ("stopped" in page) return { runId, state: page.stopped };
         pages.push(page);
@@ -221,11 +226,11 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<ReportEnv, ReportPar
         return { runId, state: ended.state };
       }
 
-      // 7a. Published, or refused if a right is gone: both roles are read under the run's lock, right
-      // before the write (research R11).
+      // 7a. Published, or refused if a right is gone: both roles, and from step 20 the plan, are read
+      // under the run's lock, right before the write (research R11).
       const outcome = await step.do(STEP.publish, STEP_CONFIG, (ctx) =>
         logged(about, STEP.publish, ctx.attempt, async () => {
-          const result = await company((db) => publishReport(db, runId, approverId, readRole));
+          const result = await company((db) => publishReport(db, runId, approverId, readRole, readPlan));
           if (result === null) throw new NonRetryableError(RUN_GONE);
           return result;
         }),

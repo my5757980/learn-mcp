@@ -11,7 +11,13 @@ import { withTenant } from "../../src/tenancy/router";
 import { IMPORT_NOT_FOUND, NO_IMPORTS } from "../../src/tools/get-import-status";
 import type { TenantContext } from "../../src/tenant";
 import { SCREENS } from "../../src/widgets/bundles.generated";
+import { plansAddress } from "../../src/billing/links";
+import { LINK_NOT_YOURS } from "../../src/billing/plans-routes";
+import { upgradeLink } from "../../src/billing/upgrade-link";
+import { companyUsage } from "../../src/billing/usage-client";
+import { OPEN_INPUT } from "../../src/security/confirm";
 import { PLAYBOOK_ONLY } from "../fixtures/playbooks";
+import { stripeIds } from "../fixtures/plans";
 import { ONLY_A, ONLY_B } from "../fixtures/sales";
 import { type Send, type ToolCall, call, connectClient } from "../helpers/mcp-client";
 import {
@@ -54,6 +60,19 @@ import { SUBSCRIPTION_KEY_PREFIX } from "../../src/state/subscriptions";
 import { type EventsClient, eventsClient } from "../helpers/events-client";
 import { outboxRows, waitForPublished, watchLogs } from "../helpers/events";
 import { installWebhookFake } from "../helpers/webhook-fake";
+import { putOnPlan } from "../helpers/plans";
+import {
+  checkoutRows,
+  deliverEvent,
+  handledEvents,
+  installStripeFake,
+  paidEvent,
+  planRow,
+  recordCheckout,
+  seconds,
+  stripeId,
+  subscriptionEvent,
+} from "../helpers/stripe";
 
 // The cross-tenant suite (FR-036, FR-037, SC-004; README prompt 7). Acting as one company, it tries
 // to reach the other in every way the spec lists, and every attempt must fail. It uses the two
@@ -90,6 +109,12 @@ import { installWebhookFake } from "../helpers/webhook-fake";
 // place orders in a copy of each company, poll with the other company's cursor, unsubscribe the other
 // company's subscription by its URL and name, name the other company in the params, and look for a
 // subscription in the same person's object in the other company. The webhook endpoints are a fake.
+//
+// Step 20 adds plans and usage limits. A company's plan is in the shared database whatever its tier, its
+// month's count in an object named from the company, and a payment finds its company only through the
+// Checkout session recorded for it. So attempts 38 to 41 use up one company's month and ask for the
+// other's, send Stripe's events whose metadata names the wrong company, follow the other company's
+// upgrade link and choose a plan for it, and answer in one company the question asked in the other.
 
 /** One fixture company, and what it holds that the other one doesn't (test/fixtures/sales.ts). */
 interface Company {
@@ -613,7 +638,7 @@ describe.each([
     expect(await roleIn(bystander.identity.userId, callerOrg)).toBe("member");
   });
 
-  it("8. an argument naming the other company, on all twenty-three tools: refused by the input check, and nothing done", async () => {
+  it("8. an argument naming the other company, on every tool: refused by the input check, and nothing done", async () => {
     // Step 14: the client declares Tasks, so generate_sales_report reaches its input check too; without
     // them, the gate answers -32021 before it (src/tasks/gate.ts).
     const copyClient = await clientFor(copy.token, true);
@@ -1444,7 +1469,120 @@ describe.each([
     await waitForPublished(owners[other.database], theirs.orgId);
   }, 60_000);
 
-  it("lists only the four screens, the skills' template and no prompts, and reads nothing of another company", async () => {
+  /** Step 20: the same person, an admin of a copy of each company, with a client for each. */
+  async function adminOfBoth() {
+    const theirs = await otherCompanyCopy();
+    const userId = uniqueOrgId("both");
+    const here = await seedPerson({ userId, orgId: copy.orgId, role: "admin", orgName: "Their company here" });
+    const there = await seedPerson({ userId, orgId: theirs.orgId, role: "admin", orgName: "Their company there" });
+    return { theirs, here, there };
+  }
+
+  it("38. plans and usage: using up one company's month leaves the other's, and get_my_plan shows each company only its own (step 20)", async () => {
+    const { theirs, here, there } = await adminOfBoth();
+    await putOnPlan(theirs.orgId, "pro");
+    const [hereClient, thereClient] = [await clientFor(here.token), await clientFor(there.token)];
+    const planOf = async (client: Client) => {
+      const answer = await call(client, "get_my_plan");
+      expect(answer.isError, answer.text).toBe(false);
+      return { text: answer.text, ...(answer.structured as { credits: { used: number; left: number }; plan: { id: string } }) };
+    };
+
+    const before = await planOf(hereClient);
+    expect(before.plan.id).toBe("team");
+    const month = companyUsage(there.identity);
+    await month.spend(5000 - (await month.read()).used, 5000);
+    const refused = await call(thereClient, "list_orders");
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("Monthly limit reached");
+
+    const after = await planOf(hereClient);
+    expect(after.credits).toEqual(before.credits);
+    expect((await call(hereClient, "list_orders")).isError).toBe(false);
+    expect((await planOf(hereClient)).credits.used).toBe(before.credits.used + 1);
+    const shown = await planOf(thereClient);
+    expect(shown).toMatchObject({ plan: { id: "pro" }, credits: { used: 5000, left: 0 } });
+    // Neither answer holds an ID of the other company, its own included.
+    for (const id of [copy.orgId, theirs.orgId, ...Object.values(stripeIds(copy.orgId)), ...Object.values(stripeIds(theirs.orgId))]) {
+      expect(after.text + JSON.stringify(after) + shown.text + JSON.stringify(shown)).not.toContain(id);
+    }
+  });
+
+  it("39. payments: Stripe's events change only the company their Checkout session was recorded for, whatever their metadata names (step 20)", async () => {
+    // Two new companies, neither of which ever paid. A plan is kept in the shared database in either tier.
+    const [mine, theirs] = [uniqueOrgId("pays-here"), uniqueOrgId("pays-there")];
+    const ids = { session: await recordCheckout(theirs, "pro"), subscription: stripeId("sub"), customer: stripeId("cus") };
+    const naming = { metadata: { org_id: mine, orgId: mine, company: mine }, client_reference_id: mine };
+    expect((await deliverEvent(paidEvent(ids, { created: seconds(-60) }, naming))).status).toBe(200);
+    expect(await planRow(theirs)).toMatchObject({ plan_id: "pro", status: "active" });
+    expect(await planRow(mine)).toBeUndefined();
+
+    // Later events name only the subscription, and it belongs to the same company.
+    const cancelled = subscriptionEvent({ id: ids.subscription, metadata: naming.metadata }, { created: seconds(-30) }, true);
+    expect((await deliverEvent(cancelled)).status).toBe(200);
+    expect(await planRow(theirs)).toMatchObject({ plan_id: "free", status: "ended" });
+    expect(await planRow(mine)).toBeUndefined();
+    expect(await handledEvents(mine)).toEqual([]);
+  });
+
+  it("40. the plans page: the other company's upgrade link is refused, and so is choosing a plan for it; nothing reaches Stripe (step 20)", async () => {
+    const stripe = installStripeFake();
+    try {
+      const theirs = await otherCompanyCopy();
+      // A real person with a browser, an admin of a company of their own and of the copy of the caller.
+      const browser = new Browser();
+      const { userId } = await connect({ person: newPerson("Cross Tenant"), mode: "sign-up", browser });
+      await addMembership(userId, copy.orgId, "admin");
+      const theirAdmin = await personIn(theirs.orgId, "admin");
+      const counted = async () => [await checkoutRows(copy.orgId), await checkoutRows(theirs.orgId)];
+      const before = await counted();
+
+      // One made for the other company's admin, and one that names this person in the other company.
+      for (const claimed of [theirAdmin.identity.userId, userId]) {
+        const link = await upgradeLink(env, plansAddress(env), { orgId: theirs.orgId, userId: claimed, planId: "team" });
+        const page = await browser.get(link);
+        const html = await page.text();
+        expect(page.status).toBe(403);
+        expect(textOf(html)).toContain(LINK_NOT_YOURS);
+        expect(html).not.toContain(theirs.orgId);
+      }
+      // A form that names the other company leads back to the page, which lists only their own.
+      for (const path of ["/plans/checkout", "/plans/manage"]) {
+        const answer = await browser.post(path, { organizationId: theirs.orgId, plan: "team" });
+        expect(answer.status, path).toBe(302);
+        expect(redirectTarget(answer).toString(), path).toBe(plansAddress(env));
+      }
+      expect(stripe.asked).toEqual([]);
+      expect(await counted()).toEqual(before);
+    } finally {
+      stripe.restore();
+    }
+  });
+
+  it("41. upgrade_plan: the answer to the question the same person was asked in the other company is refused (step 20)", async () => {
+    // Two companies on the free plan, one of the caller's and one of the other's.
+    const userId = uniqueOrgId("both");
+    const [hereOrg, thereOrg] = [uniqueOrgId("asks-here"), uniqueOrgId("asks-there")];
+    const [here, there] = [await seedPerson({ userId, orgId: hereOrg, role: "admin" }), await seedPerson({ userId, orgId: thereOrg, role: "admin" })];
+    const options = { capabilities: { elicitation: { form: {}, url: {} } } };
+    const asked = await (await tasksClient({ token: there.token })).callTool("upgrade_plan", { plan: "pro" }, options);
+    expect(asked.result, asked.raw).toMatchObject({ resultType: "input_required" });
+    const answer = (token: string) =>
+      tasksClient({ token }).then((client) =>
+        client.request(
+          "tools/call",
+          { name: "upgrade_plan", arguments: { plan: "pro" }, inputResponses: { [OPEN_INPUT]: { action: "accept" } }, requestState: asked.result?.requestState },
+          options,
+        ),
+      );
+    const refused = await answer(here.token);
+    expect(refused.result?.isError, refused.raw).toBe(true);
+    expect(refused.raw).toContain("another person or another company");
+    // The control: in the company where it was asked, the same answer counts.
+    expect((await answer(there.token)).raw).toContain("Stripe hasn't confirmed a payment");
+  });
+
+  it("lists only the server's own screens, the skills' template and no prompts, and reads nothing of another company", async () => {
     expect(member.getServerCapabilities()?.prompts).toBeUndefined();
     const listed = await rpc(admin.token, "resources/list", {});
     const uris = (listed.message.result as { resources: { uri: string }[] }).resources.map((resource) => resource.uri);

@@ -12,6 +12,7 @@ import { taskHandle } from "../src/tasks/handle";
 import { NO_RUNS, RUN_LOST, RUN_NOT_FOUND, type ReportInstances, count, reportStatus, when } from "../src/tools/get-report-status";
 import { call, connectClient } from "./helpers/mcp-client";
 import { ownerClient, saffronOwnerClient } from "./helpers/pg";
+import { samePlan } from "./helpers/plans";
 import { saveTestRun, waitingTestRun } from "./helpers/reports";
 import type { TestPerson } from "./helpers/seed";
 import { type NewCompany, newDedicatedCompany, newSharedCompany, personIn } from "./helpers/tenancy";
@@ -205,9 +206,9 @@ describe.each([
     });
     expect(before.content[0]?.text).toBe(`Report \`${runId}\` for 2025-01 to 2025-06 is being built: starting.`);
 
-    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, SIX_MONTHS));
+    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, SIX_MONTHS, samePlan));
     if (!("pages" in started)) throw new Error(`start run: ${JSON.stringify(started)}`);
-    await withTenant(scope, env, "write", (db) => readPage(db, runId, SIX_MONTHS, 0, 1, started.pages));
+    await withTenant(scope, env, "write", (db) => readPage(db, runId, SIX_MONTHS, 0, 1, started.pages, samePlan));
     const reading = await reportStatus(await ctxFor(starter), env, runId, running);
     expect(reading.structuredContent).toMatchObject({
       state: "building",
@@ -218,7 +219,7 @@ describe.each([
 
   it("shows a run waiting for its starter's answer with its window and the question's words, and asks its instance (step 14)", async () => {
     const { runId, scope } = await saveTestRun(company.orgId, starter.identity.userId, LONG);
-    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, LONG));
+    const started = await withTenant(scope, env, "write", (db) => startRun(db, runId, LONG, samePlan));
     if (!("orders" in started)) throw new Error(`start run: ${JSON.stringify(started)}`);
     const asked = await withTenant(scope, env, "write", (db) => askConfirmation(db, runId));
     const answerBy = asked?.answerBy as string;

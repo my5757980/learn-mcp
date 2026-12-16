@@ -4,6 +4,7 @@ import type pg from "pg";
 import { vi } from "vitest";
 import { type ImportRow, buildBatches } from "../../src/imports/message";
 import { saveImport } from "../../src/imports/store";
+import type { PlanId } from "../../src/billing/store";
 import worker from "../../src/index";
 import { queueNames } from "../../src/shared/resource-names";
 import { type TenantScope, withTenant } from "../../src/tenancy/router";
@@ -24,14 +25,17 @@ export const orderRow = (row: number, order_date: string, customer_id: string, p
   quantity,
 });
 
-/** An import saved as bulk_import_orders saves one, and its batches, not yet delivered. */
-export async function saveTestImport(orgId: string, userId: string, rows: ImportRow[]) {
+/**
+ * An import saved as bulk_import_orders saves one, and its batches, not yet delivered. It began on the free
+ * plan unless given, which no plan is smaller than, so the run-time plan check never stops it.
+ */
+export async function saveTestImport(orgId: string, userId: string, rows: ImportRow[], planId: PlanId = "free") {
   const importId = crypto.randomUUID();
   const requestId = `test-${crypto.randomUUID()}`;
   const scope: TenantScope = { orgId, requestId, tier: await resolveTier(env, { orgId, requestId }) };
   const batches = buildBatches({ orgId, userId, requestId }, importId, rows);
   await withTenant(scope, env, "write", (db) =>
-    saveImport(db, { importId, createdBy: userId, requestId, rowsTotal: rows.length, batchesTotal: batches.length }),
+    saveImport(db, { importId, createdBy: userId, requestId, rowsTotal: rows.length, batchesTotal: batches.length, planId }),
   );
   return { importId, batches, scope };
 }

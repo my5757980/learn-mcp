@@ -38,6 +38,7 @@ const ALL_TOOLS = [
   "generate_sales_report",
   "get_company_settings",
   "get_import_status",
+  "get_my_plan",
   "get_report_status",
   "get_sales_summary",
   "invite_member",
@@ -53,6 +54,7 @@ const ALL_TOOLS = [
   "submit_draft",
   "update_company_playbook",
   "update_company_settings",
+  "upgrade_plan",
   "view_draft",
 ];
 

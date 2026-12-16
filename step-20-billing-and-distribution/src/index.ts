@@ -5,6 +5,10 @@ import { type Auth, createAuth } from "./auth/auth";
 import { isCorsPath, preflight, withCors } from "./auth/cors";
 import { MCP_CORS, type McpServing, guardMcp, withMcpCors } from "./auth/mcp-guard";
 import { servePage } from "./auth/page-routes";
+import { PLANS_PATH } from "./billing/links";
+import { servePlans } from "./billing/plans-routes";
+import { WEBHOOK_PATH } from "./billing/stripe";
+import { handleStripeWebhook } from "./billing/webhook";
 import { type StoreOf, handleDeadEvents, handleEventBatches } from "./events/consumer";
 import { refuseNameMismatch } from "./events/gate";
 import { RELAY_CRON } from "./events/queue-names";
@@ -23,6 +27,9 @@ import { contextFrom } from "./tenant";
 // Step 11: the Durable Object class that cloudflare.config.ts binds as USER_STATE. The runtime finds a
 // class only among the Worker's exports, so it is exported here, beside the default handler.
 export { UserState } from "./state/user-state";
+
+// Step 20: the Durable Object class that counts each company's usage (COMPANY_USAGE).
+export { CompanyUsage } from "./billing/usage";
 
 // Step 13: the Workflow class that cloudflare.config.ts binds as SALES_REPORT, exported for the same reason.
 export { SalesReportWorkflow } from "./reports/workflow";
@@ -179,9 +186,12 @@ function configurationProblem(env: Env): string | null {
   return null;
 }
 
+/** Step 20: the plans page and the addresses its forms post to (src/billing/plans-routes.ts). */
+const isPlansPath = (path: string) => path === PLANS_PATH || path.startsWith(`${PLANS_PATH}/`);
+
 /** True for every path that needs the sign-in service, and so a configured secret. */
 function needsSignIn(path: string): boolean {
-  return path === "/mcp" || path.startsWith("/api/auth/") || path.startsWith("/.well-known/") || PAGE_PATHS.has(path);
+  return path === "/mcp" || path.startsWith("/api/auth/") || path.startsWith("/.well-known/") || PAGE_PATHS.has(path) || isPlansPath(path);
 }
 
 function notFound(): Response {
@@ -202,6 +212,8 @@ interface StockroomWorker {
 const worker: StockroomWorker = {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    // Step 20: Stripe's webhook has no person behind it. Its signature is its whole proof.
+    if (path === WEBHOOK_PATH) return handleStripeWebhook(request, env);
     if (!needsSignIn(path)) return notFound();
 
     const problem = configurationProblem(env);
@@ -251,6 +263,9 @@ const worker: StockroomWorker = {
 
     // The sign-in, company, consent and invitation pages.
     if (PAGE_PATHS.has(path)) return (await servePage(request, env, getAuth)) ?? notFound();
+
+    // Step 20: the plans page, where an admin starts paying.
+    if (isPlansPath(path)) return (await servePlans(request, env, getAuth)) ?? notFound();
 
     return notFound();
   },

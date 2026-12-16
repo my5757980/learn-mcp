@@ -103,7 +103,7 @@ describe("errorType in the tool.audit line (FR-006)", () => {
       expect(orders.text).toContain(customerName);
       expect((await callOnce(client, "remove_member", { email })).isError).toBe(true);
       const ctx = { orgId: company.orgId, userId: rep.identity.userId, requestId: "req-failed", role: "member", tier: { kind: "shared" } } as TenantContext;
-      await recordAudit(ctx, "list_orders", "failed", 3, new NeonTimeoutError(`${email} could not be reached`));
+      await recordAudit(ctx, "list_orders", "failed", 3, { error: new NeonTimeoutError(`${email} could not be reached`) });
     } finally {
       output.restore();
     }

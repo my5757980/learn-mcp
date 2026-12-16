@@ -9,9 +9,10 @@ import { COMPANY_NAMES, DEDICATED_ORG, SHARED_ORG, tokenFor } from "./helpers/te
 // Step 09 (FR-004, FR-020; contracts/mcp-tools.md, "UI resources"): the server serves its three
 // screens as ui:// resources. Each is one HTML file, the same for every company and every person, so
 // a screen can't carry one company's data to another: its data comes only from tool calls, which
-// check the caller's company each time (research R6). Step 14 adds a fourth, the TaskStatus screen.
+// check the caller's company each time (research R6). Step 14 adds a fourth, the TaskStatus screen,
+// step 19 the dashboard, and step 20 the plan and usage screen.
 
-const NAMES = ["dashboard", "order-form", "orders-table", "sales-chart", "task-status"] as const;
+const NAMES = ["dashboard", "order-form", "orders-table", "plan-usage", "sales-chart", "task-status"] as const;
 
 /** The names and places that belong to one fixture company only, without the amounts. */
 const COMPANY_WORDS = [
@@ -38,7 +39,7 @@ afterAll(async () => {
 });
 
 describe("the screens, served as resources", () => {
-  it("lists exactly the four screens, as MCP Apps HTML", async () => {
+  it("lists exactly the six screens, as MCP Apps HTML", async () => {
     const { resources } = await shared.listResources();
     expect(resources.map((resource) => resource.uri).sort()).toEqual(NAMES.map((name) => SCREENS[name].uri).sort());
     for (const resource of resources) {
@@ -91,6 +92,7 @@ describe("a client that shows no screens (FR-015, research R8)", () => {
     ["get_sales_summary", { group_by: "product" }],
     ["open_order_form", {}],
     ["show_sales_dashboard", { parts: ["kpis", "top_products"], from_month: "2026-01", to_month: "2026-03" }],
+    ["get_my_plan", {}],
   ] as const)("gets the same text and structured result from %s as a client that shows screens", async (name, args) => {
     const withScreens = await connectClient("modern", {
       token: sharedToken,

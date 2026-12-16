@@ -104,6 +104,8 @@ describe("migration 0017, in every tenant database", () => {
       expect(rows, name).toEqual([
         { name: "sales_report_lines", type: "f", columns: "org_id,run_id", target: "sales_reports" },
         { name: "sales_report_lines", type: "p", columns: "org_id,run_id,kind,line_key", target: "-" },
+        // Step 20 (migration 0022): the plan the run started on, one of the plans we sell.
+        { name: "sales_reports", type: "f", columns: "plan_id", target: "plans" },
         { name: "sales_reports", type: "p", columns: "org_id,run_id", target: "-" },
       ]);
     }
