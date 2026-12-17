@@ -1,5 +1,4 @@
-// Step 20: the file that hands secrets to cf (scripts/private-file.ts). Whatever happens while it exists, it is
-// gone afterwards.
+// The file that hands secrets to cf (scripts/private-file.ts). Whatever happens while it exists, it is gone afterwards.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -7,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { withPrivateFile } from "../../scripts/private-file.ts";
 
-const SECRETS = { STRIPE_SECRET_KEY: "made-up" };
+const SECRETS = { CONFIRM_STATE_KEY: "made-up" };
 
 describe("a file with secrets in it", () => {
   it("holds them while the command runs, and is removed with its folder when that ends", async () => {

@@ -1,24 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   LOCAL_HYPERDRIVE_VARIABLE,
-  LOCAL_SAFFRON_VARIABLE,
-  TENANT_TARGETS,
-  hyperdriveConfigName,
   hyperdriveCreateBody,
   hyperdriveEditBody,
   localConnectionString,
   newPassword,
   passwordStatement,
   replaceEnvLine,
-  withLocalLines,
   withoutPassword,
 } from "../db/connector.ts";
 
-// The pieces of `npm run db:connector` that don't touch a database or a file (FR-008;
-// contracts/db-scripts.md): the password, the statement that sets it, the local connection string
-// and the .env line. The script itself only joins them up.
+// The pieces of `npm run db:connector` that touch no database and no file: the password, the statement that sets it, the
+// addresses that carry it, and the .env line. The script itself only joins them up.
 
-/** A made-up owner URL in Neon's shape. Its password must never reach the connector's string. */
+/** A made-up owner's address in Neon's shape. Its password must never reach the connector's. */
 const OWNER_URL =
   "postgresql://neondb_owner:owner-Secret-9@ep-quiet-lake-a1b2c3d4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
 
@@ -38,50 +33,39 @@ describe("passwordStatement", () => {
   });
 });
 
-describe("localConnectionString", () => {
+describe("the address for `npm run dev`", () => {
   it("is the connector role on the same database, through Neon's pooler, with TLS required", () => {
     const url = new URL(localConnectionString(OWNER_URL, "Pass_word-1"));
-    expect(url.protocol).toBe("postgresql:");
-    expect(url.username).toBe("stockroom_app");
-    expect(url.password).toBe("Pass_word-1");
+    expect([url.protocol, url.username, url.password, url.pathname]).toEqual(["postgresql:", "stockroom_app", "Pass_word-1", "/neondb"]);
     expect(url.hostname).toBe("ep-quiet-lake-a1b2c3d4-pooler.us-east-1.aws.neon.tech");
-    expect(url.pathname).toBe("/neondb");
     expect([...url.searchParams]).toEqual([["sslmode", "require"]]);
   });
 
-  it("adds -pooler once, even to a host that has it already", () => {
+  it("goes through the pooler once, also when the owner's address does", () => {
     const pooled = OWNER_URL.replace("ep-quiet-lake-a1b2c3d4.", "ep-quiet-lake-a1b2c3d4-pooler.");
-    expect(new URL(localConnectionString(pooled, "x")).hostname).toBe(
-      "ep-quiet-lake-a1b2c3d4-pooler.us-east-1.aws.neon.tech",
-    );
+    expect(new URL(localConnectionString(pooled, "x")).hostname).toBe("ep-quiet-lake-a1b2c3d4-pooler.us-east-1.aws.neon.tech");
   });
 
-  it("percent-encodes the password, and never carries the owner's", () => {
+  it("keeps a password with any character in it, and nothing of the owner's login", () => {
     const text = localConnectionString(OWNER_URL, "p@ss/w:rd");
-    expect(new URL(text).password).toBe("p%40ss%2Fw%3Ard");
     expect(decodeURIComponent(new URL(text).password)).toBe("p@ss/w:rd");
     expect(text).not.toContain("owner-Secret-9");
     expect(text).not.toContain("neondb_owner");
   });
 });
 
-describe("replaceEnvLine", () => {
-  const NAME = "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE";
+describe("the .env line", () => {
+  const NAME = LOCAL_HYPERDRIVE_VARIABLE;
 
-  it("replaces only that line, and keeps every other line and comment", () => {
+  it("replaces the one that is there, and keeps every other line and comment", () => {
     const text = `# the owner\nDATABASE_OWNER_URL=postgresql://o\n# the binding\n${NAME}=old\nOTHER=1\n`;
-    expect(replaceEnvLine(text, NAME, "new")).toBe(
-      `# the owner\nDATABASE_OWNER_URL=postgresql://o\n# the binding\n${NAME}=new\nOTHER=1\n`,
-    );
+    expect(replaceEnvLine(text, NAME, "new")).toBe(`# the owner\nDATABASE_OWNER_URL=postgresql://o\n# the binding\n${NAME}=new\nOTHER=1\n`);
   });
 
-  it("adds the line at the end when it is missing", () => {
-    expect(replaceEnvLine("DATABASE_OWNER_URL=postgresql://o\n", NAME, "v")).toBe(
-      `DATABASE_OWNER_URL=postgresql://o\n${NAME}=v\n`,
-    );
-    expect(replaceEnvLine("DATABASE_OWNER_URL=postgresql://o", NAME, "v")).toBe(
-      `DATABASE_OWNER_URL=postgresql://o\n${NAME}=v\n`,
-    );
+  it("comes at the end when there is none, also in a file without a last line break", () => {
+    for (const text of ["DATABASE_OWNER_URL=postgresql://o\n", "DATABASE_OWNER_URL=postgresql://o"]) {
+      expect(replaceEnvLine(text, NAME, "v")).toBe(`DATABASE_OWNER_URL=postgresql://o\n${NAME}=v\n`);
+    }
   });
 
   it("leaves a line that only starts with the same name alone", () => {
@@ -89,72 +73,35 @@ describe("replaceEnvLine", () => {
   });
 });
 
-// Step 07: one password for every tenant database (contracts/db-scripts.md, research R8). The
-// connector role belongs to the Neon branch, so the shared database and tenant_saffron share it.
-describe("every tenant database", () => {
-  const SAFFRON_URL = OWNER_URL.replace("/neondb?", "/tenant_saffron?");
-  const owners = { DATABASE_OWNER_URL: OWNER_URL, SAFFRON_DATABASE_OWNER_URL: SAFFRON_URL };
-
-  it("are the shared database first, then tenant_saffron, each with its own binding and configuration", () => {
-    expect(TENANT_TARGETS.map((target) => [target.binding, target.key, target.localVariable])).toEqual([
-      ["HYPERDRIVE", "shared", LOCAL_HYPERDRIVE_VARIABLE],
-      ["HYPERDRIVE_SAFFRON", "saffron", LOCAL_SAFFRON_VARIABLE],
-    ]);
-    // Step 18: each environment names its configurations after its own Worker.
-    expect(TENANT_TARGETS.map((target) => hyperdriveConfigName("learn-mcp-step-21", target))).toEqual([
-      "learn-mcp-step-21",
-      "learn-mcp-step-21-saffron",
-    ]);
+describe("the Hyperdrive request", () => {
+  it("connects straight to the database as the connector role, with query caching off", () => {
+    expect(JSON.parse(hyperdriveCreateBody("learn-mcp-step-21", OWNER_URL, "Pass_word-3"))).toEqual({
+      name: "learn-mcp-step-21",
+      origin: {
+        scheme: "postgres",
+        host: "ep-quiet-lake-a1b2c3d4.us-east-1.aws.neon.tech",
+        port: 5432,
+        database: "neondb",
+        user: "stockroom_app",
+        password: "Pass_word-3",
+      },
+      caching: { disabled: true },
+    });
   });
 
-  it("get both local lines, with the same password, replacing older ones and keeping everything else", () => {
-    const text = `# owners\nDATABASE_OWNER_URL=x\n${LOCAL_SAFFRON_VARIABLE}=old-saffron\n${LOCAL_HYPERDRIVE_VARIABLE}=old\n`;
-    const written = withLocalLines(text, owners, "Pass_word-2");
-    const lines = written.trimEnd().split("\n");
-    expect(lines.slice(0, 2)).toEqual(["# owners", "DATABASE_OWNER_URL=x"]);
-    const value = (name: string) => lines.find((line) => line.startsWith(`${name}=`))?.slice(name.length + 1) ?? "";
-    const shared = new URL(value(LOCAL_HYPERDRIVE_VARIABLE));
-    const saffron = new URL(value(LOCAL_SAFFRON_VARIABLE));
-    expect([shared.pathname, saffron.pathname]).toEqual(["/neondb", "/tenant_saffron"]);
-    expect([shared.password, saffron.password]).toEqual(["Pass_word-2", "Pass_word-2"]);
-    expect(lines.filter((line) => line.startsWith("CLOUDFLARE_"))).toHaveLength(2);
-    expect(written).not.toContain("old");
-    expect(written).not.toContain("owner-Secret-9");
+  it("never goes through Neon's pooler, because Hyperdrive pools the connections itself", () => {
+    const pooled = OWNER_URL.replace("ep-quiet-lake-a1b2c3d4.", "ep-quiet-lake-a1b2c3d4-pooler.");
+    expect(hyperdriveCreateBody("x", pooled, "p")).not.toContain("-pooler");
   });
 
-  it("each get a Hyperdrive configuration on its own database, with caching off", () => {
-    for (const [target, url, database] of [
-      [TENANT_TARGETS[0], OWNER_URL, "neondb"],
-      [TENANT_TARGETS[1], SAFFRON_URL, "tenant_saffron"],
-    ] as const) {
-      const name = hyperdriveConfigName("learn-mcp-step-21", target);
-      const body = JSON.parse(hyperdriveCreateBody(name, url, "Pass_word-3"));
-      expect(body).toEqual({
-        name,
-        origin: {
-          scheme: "postgres",
-          host: "ep-quiet-lake-a1b2c3d4.us-east-1.aws.neon.tech",
-          port: 5432,
-          database,
-          user: "stockroom_app",
-          password: "Pass_word-3",
-        },
-        caching: { disabled: true },
-      });
-      expect(JSON.stringify(body)).not.toContain("owner-Secret-9");
-    }
+  it("keeps caching off when it changes the password of one that exists", () => {
+    const body = JSON.parse(hyperdriveEditBody(OWNER_URL, "Pass_word-4"));
+    expect(body).toMatchObject({ origin: { user: "stockroom_app", password: "Pass_word-4" }, caching: { disabled: true } });
+    expect(body).not.toHaveProperty("name");
   });
 
-  it("give an existing configuration the new password, keeping caching off", () => {
-    const body = JSON.parse(hyperdriveEditBody(SAFFRON_URL, "-Pass_word-3"));
-    expect(body.origin).toMatchObject({ database: "tenant_saffron", user: "stockroom_app", password: "-Pass_word-3" });
-    expect(body.caching).toEqual({ disabled: true });
-    // The direct host, never -pooler: Hyperdrive does the pooling itself.
-    expect(body.origin.host).not.toContain("-pooler");
-  });
-
-  it("never show the password in what is printed", () => {
-    const output = "Error: password authentication failed for Pass_word-4 (Pass_word-4)";
-    expect(withoutPassword(output, "Pass_word-4")).toBe("Error: password authentication failed for *** (***)");
+  it("is never shown with the password in it", () => {
+    const body = hyperdriveCreateBody("x", OWNER_URL, "Pass_word-5");
+    expect(withoutPassword(`cf failed on ${body}`, "Pass_word-5")).not.toContain("Pass_word-5");
   });
 });

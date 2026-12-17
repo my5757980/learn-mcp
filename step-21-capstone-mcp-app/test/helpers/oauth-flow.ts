@@ -1,10 +1,10 @@
 import { env, exports } from "cloudflare:workers";
+import { SCOPES } from "./scopes";
 
-// The real OAuth flow, driven the way an MCP client and its user's browser drive it
-// (specs/step-04-auth/research.md, R18): a dynamically registered app, then sign-up or sign-in on
-// the server's own pages, the company choice when it is shown, consent, and a token exchange with
-// PKCE. Every request goes to the same Worker entry as step 03's helpers, as its own request, and
-// redirects are followed by hand, so a test can stop at any page and look at it.
+// The real OAuth flow, driven the way an MCP client and its user's browser drive it: a dynamically registered app, then
+// sign-up or sign-in on the server's own pages, the company choice when it is shown, consent, and a token exchange with
+// PKCE. Every request goes to the Worker's own entry as a request of its own, and redirects are followed one by one, so
+// a test can stop at any page and look at it.
 
 /** The server's origin in the tests (vitest.config.ts sets BETTER_AUTH_URL). */
 export const ORIGIN = env.BETTER_AUTH_URL;
@@ -27,8 +27,7 @@ export function send(target: string | URL, init: RequestInit = {}): Promise<Resp
 }
 
 // Each browser and each app gets its own client address (cf-connecting-ip), as on the internet,
-// because the rate limits count requests per address (research R14). The start is random so two
-// test files don't share addresses.
+// because the rate limits count requests per address. The start is random so two test files don't share addresses.
 let nextAddress = Math.floor(Math.random() * 60_000);
 
 /** A client address no other browser or app in this test file has used. */
@@ -97,7 +96,7 @@ export interface TestClient {
   clientId: string;
 }
 
-/** Registers an app the way an MCP client without a client document does (research R8). */
+/** Registers an app the way an MCP client without a client document does. */
 export async function registerTestClient(metadata: Record<string, unknown> = {}): Promise<TestClient> {
   const response = await send("/api/auth/oauth2/register", {
     method: "POST",
@@ -147,7 +146,7 @@ export async function startAuthorization(
     response_type: "code",
     client_id: client.clientId,
     redirect_uri: redirectUri,
-    scope: options.scope ?? "sales sales:write company:admin offline_access",
+    scope: options.scope ?? `${SCOPES} offline_access`,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",

@@ -19,9 +19,9 @@ const toWorker: Send = (request) => exports.default.fetch(request);
 export interface ConnectClientOptions {
   /** The access token to send. Without one, the default test person's token is used. */
   token?: string;
-  /** How requests reach the Worker; test/capabilities.test.ts says why it changes this. */
+  /** How requests reach the Worker; workerWith (worker-with.ts) sends them to one with other bindings. */
   send?: Send;
-  /** Step 09: what the client says it supports, such as the MCP Apps extension. Nothing by default. */
+  /** What the client says it supports, such as forms or the MCP Apps extension. Nothing by default. */
   capabilities?: ClientCapabilities;
 }
 
@@ -60,26 +60,27 @@ export async function connectClient(era: Era = "modern", options: ConnectClientO
 /** What a tool call returned, in the shape the tests need. */
 export interface ToolCall {
   isError: boolean;
-  /** The text of the first content block: what clients that read only text see. */
+  /** The text of the first content block: the answer itself. */
   text: string;
+  /** The text of every content block: the answer, then a note or what to call next. */
+  texts: string[];
   structured: Record<string, unknown> | undefined;
 }
 
 /**
- * Step 16: the sealed confirmation in a first call's answer, from a client without forms
- * (src/security/confirm.ts), or undefined when the answer asks for none.
+ * The sealed confirmation in a first call's answer to a client without forms (src/security/confirm.ts), or undefined
+ * when the answer asks for none.
  */
 export function confirmationIn(answer: ToolCall): string | undefined {
   if (!answer.isError) return undefined;
-  const sealed = /confirmation set to ("v1\.[^"]+")/.exec(answer.text)?.[1];
+  const sealed = /confirmation set to ("v1\.[^"]+")/.exec(answer.texts.join("\n"))?.[1];
   return sealed === undefined ? undefined : (JSON.parse(sealed) as string);
 }
 
 /**
- * Calls a tool through the real MCP client and returns its result. Step 16: a destructive tool's first
- * call only asks for a confirmation, so this confirms it straight away with a second call, as a person
- * who agreed would; the earlier steps' tests are about what the tool then does. test/security/ checks
- * the confirmation itself with callOnce.
+ * Calls a tool through the real MCP client and returns its result. The first call of a tool that needs a confirmation
+ * only asks for it, so this confirms at once with a second call, as a person who agreed would. The confirmation itself
+ * is tested with callOnce (test/security/confirm.test.ts).
  */
 export async function call(
   client: Client,
@@ -98,10 +99,11 @@ export async function callOnce(
   args: Record<string, unknown> = {},
 ): Promise<ToolCall> {
   const result = await client.callTool({ name, arguments: args });
-  const first = result.content[0];
+  const texts = result.content.flatMap((block) => (block.type === "text" ? [block.text] : []));
   return {
     isError: result.isError === true,
-    text: first?.type === "text" ? first.text : "",
+    text: texts[0] ?? "",
+    texts,
     structured: result.structuredContent as Record<string, unknown> | undefined,
   };
 }

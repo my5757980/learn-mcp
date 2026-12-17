@@ -2,9 +2,8 @@ import { env } from "cloudflare:workers";
 import type { Role } from "../../src/tenant";
 import { TEST_CLIENT_ID, serverSignedToken } from "./tokens";
 
-// People, companies and memberships seeded straight into D1 with SQL, for tests that need a role
-// the sign-up flow doesn't give, or many quick connections (specs/step-04-auth/research.md, R18).
-// The column names are the generated schema's (migrations/0001_better_auth.sql).
+// People, companies and memberships seeded straight into D1 with SQL, for tests that need a role the sign-up flow
+// doesn't give, or many quick connections. The column names are the generated schema's (migrations/0001_better_auth.sql).
 
 export interface SeedOptions {
   userId: string;
@@ -15,8 +14,8 @@ export interface SeedOptions {
 }
 
 /**
- * Who a seeded person is: the parts of the tenant context that come from the token and D1. The guard
- * adds the tier and a request ID on each request.
+ * Who a seeded person is: the parts of the tenant context that come from the token and D1. The guard adds a request ID
+ * on each request.
  */
 export interface SeededIdentity {
   userId: string;
@@ -37,7 +36,7 @@ export interface TestPerson {
  */
 export async function seedPerson(options: SeedOptions): Promise<TestPerson> {
   const now = new Date().toISOString();
-  const role = options.role ?? "member";
+  const role = options.role ?? "staff";
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO "user" (id, name, email, emailVerified, image, createdAt, updatedAt)
@@ -88,7 +87,7 @@ export async function addMembership(
     .run();
 }
 
-/** Changes a person's role in a company with SQL, as an admin would. */
+/** Changes a person's role in a company with SQL, as a manager would. */
 export async function setRole(userId: string, orgId: string, role: Role | string): Promise<void> {
   await env.DB.prepare(`UPDATE member SET role = ?3 WHERE userId = ?1 AND organizationId = ?2`)
     .bind(userId, orgId, role)
@@ -129,16 +128,16 @@ export async function removeMembership(userId: string, orgId: string): Promise<v
   await env.DB.prepare(`DELETE FROM member WHERE userId = ?1 AND organizationId = ?2`).bind(userId, orgId).run();
 }
 
-/** The person step 03's adapted tests act as: an admin of their own test company. */
+/** The person a test acts as when it doesn't say who: a manager of their own company. */
 export const DEFAULT_IDENTITY: SeededIdentity = {
   userId: "test_user",
   orgId: "test_org",
-  role: "admin",
+  role: "manager",
   clientId: TEST_CLIENT_ID,
 };
 
 /** Seeds the default person (once is enough, but again is harmless) and returns a fresh token. */
 export async function defaultToken(): Promise<string> {
-  const person = await seedPerson({ userId: DEFAULT_IDENTITY.userId, orgId: DEFAULT_IDENTITY.orgId, role: "admin" });
+  const person = await seedPerson({ userId: DEFAULT_IDENTITY.userId, orgId: DEFAULT_IDENTITY.orgId, role: "manager" });
   return person.token;
 }

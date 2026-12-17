@@ -20,9 +20,8 @@ import {
   startAuthorization,
 } from "./helpers/oauth-flow";
 
-// Sign-in, consent and the personal company, through the server's own pages
-// (FR-004 to FR-007, FR-017, FR-018, FR-020, SC-004, SC-008;
-// specs/step-04-auth/contracts/http-and-mcp.md, sections 1 and 5).
+// Sign-in, consent and the personal company, through the server's own pages, the way an app and its person's browser go
+// through them.
 
 const WRONG_CREDENTIALS = "The email address or password is wrong.";
 const TOO_MANY = "Too many attempts. Wait a minute and try again.";
@@ -67,21 +66,19 @@ describe("connecting through the sign-in pages", () => {
     expect([claims.aud].flat()).toContain(RESOURCE);
     expect(claims.sub).toBe(connection.userId);
     expect(claims.org_id).toBe(connection.orgId);
-    expect(String(claims.scope).split(" ")).toContain("sales");
+    expect(String(claims.scope).split(" ")).toEqual(expect.arrayContaining(["inventory:read", "inventory:write", "company:manage"]));
 
     const client = await connectClient("modern", { token: connection.accessToken });
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(["list_company_members"]),
-    );
+    expect(tools.map((tool) => tool.name)).toContain("show_stock");
     await client.close();
   });
 
-  it("creates exactly one personal company at sign-up, with the person as admin, and none at sign-in", async () => {
+  it("creates exactly one personal company at sign-up, with the person as its manager, and none at sign-in", async () => {
     const person = newPerson("Bilal Khan");
     const first = await connect({ person, mode: "sign-up" });
     expect(await companiesOf(first.userId)).toEqual([
-      { orgId: first.orgId, name: "Bilal Khan's company", slug: `personal-${first.userId}`, role: "admin" },
+      { orgId: first.orgId, name: "Bilal Khan's company", slug: `personal-${first.userId}`, role: "manager" },
     ]);
 
     const second = await connect({ person, mode: "sign-in" });
@@ -108,7 +105,7 @@ describe("connecting through the sign-in pages", () => {
     const again = await connect({ person, mode: "sign-in" });
     const companies = await companiesOf(again.userId);
     expect(companies).toHaveLength(1);
-    expect(companies[0]).toMatchObject({ orgId: again.orgId, slug: `personal-${again.userId}`, role: "admin" });
+    expect(companies[0]).toMatchObject({ orgId: again.orgId, slug: `personal-${again.userId}`, role: "manager" });
   });
 });
 
@@ -144,28 +141,25 @@ describe("the consent page", () => {
     const client = await registerTestClient({ client_name: "<script>x</script>" });
     const { page, html } = await signUpToConsent(client, newPerson("Sara O'Neil"));
     expect(page.status).toBe(200);
-    expect(html).toContain("&lt;script&gt;x&lt;/script&gt; wants to read your company's Stockroom sales data and record new orders.");
+    expect(html).toContain(
+      "&lt;script&gt;x&lt;/script&gt; wants to read your company's stock, suppliers and purchase orders, and to record changes to them.",
+    );
     expect(html).not.toContain("<script");
     expect(html).toContain("From: client.test");
     expect(html).toContain("Company: Sara O&#39;Neil&#39;s company");
   });
 
-  // create_order records orders, so the page must not promise that the app changes nothing. Step
-  // 05's wording, from when every tool only read, was still there in step 06's T077 live check. In
-  // step 07 an admin can also change the company's settings and its members, so step 06's "It can't
-  // change or delete what is already there." stopped being true too (found before the T084 check).
-  it("says the app can record new orders, and that an admin can change settings and members, but no order", async () => {
+  // The page promises nothing that a tool breaks: it says what staff can do, and what only managers can.
+  it("says what the app can do for staff and for managers, and that the history stays", async () => {
     const { html } = await signUpToConsent();
-    expect(html).toContain("the app can read this company's sales data and settings, and record new orders in it.");
-    expect(html).toContain("If you are an admin, it can also change the company's settings, and invite, list and remove its members.");
-    expect(html).toContain("It can't change or delete the orders already there.");
-    expect(html).not.toContain("It can't change or delete what is already there.");
-    expect(html).not.toContain("It can't change anything.");
+    expect(html).toContain("the app can do what you can do here.");
+    expect(html).toContain("Staff can see this company's stock, suppliers and orders, record stock and make orders.");
+    expect(html).toContain("Managers can also change products, prices and settings, approve orders, and invite and remove people.");
+    expect(html).toContain("What was recorded stays in the history.");
   });
 
-  // Better Auth remembers an Allow per app, person and company, and skips this page when the app
-  // doesn't send prompt=consent, as ChatGPT doesn't (found in the T085 check). FR-005 asks for the
-  // page before every token, so the server asks for consent on every connection.
+  // Better Auth remembers an Allow per app, person and company, and skips this page when the app doesn't send
+  // prompt=consent, as ChatGPT doesn't. This server asks on every connection.
   it("shows the consent page on every connection, even for an app and company already allowed", async () => {
     const client = await registerTestClient();
     const { browser, html } = await signUpToConsent(client);
@@ -181,8 +175,7 @@ describe("the consent page", () => {
     expect(redirectTarget(again.response).pathname).toBe("/consent");
   });
 
-  // prompt=none asks for no page, so it can't show the consent page FR-005 requires: an earlier
-  // Allow must not bring a code without it (found in the T093 review).
+  // prompt=none asks for no page, so an earlier Allow must not bring a code without one.
   it("answers prompt=none with consent_required and no code, even after an Allow", async () => {
     const client = await registerTestClient();
     const { browser, html } = await signUpToConsent(client);
@@ -201,9 +194,9 @@ describe("the consent page", () => {
     expect(back.searchParams.get("state")).toBe(silent.state);
   });
 
-  // The page looks the app's name up through Better Auth, and that lookup is rate limited. Without
-  // the visitor's address, Better Auth counts every visitor in one shared "no-trusted-ip" bucket, so
-  // a busy minute would turn the name into the bare host (found in the T058 live check).
+  // The page looks the app's name up through Better Auth, and that lookup is rate limited. Without the visitor's
+  // address, Better Auth counts every visitor in one shared "no-trusted-ip" bucket, so a busy minute would turn the name
+  // into the bare host.
   it("counts the app-name lookup against the visitor's own address, never one shared bucket", async () => {
     const { browser, page } = await signUpToConsent();
     expect(page.status).toBe(200);
@@ -257,9 +250,8 @@ describe("refusals", () => {
     },
   );
 
-  // Referrer-Policy is same-origin, never no-referrer: under no-referrer a real browser sends
-  // `Origin: null` on the form post, and the Origin check refuses it. These tests set Origin
-  // themselves, so only the header value guards against that (found in the T038 browser check).
+  // Referrer-Policy is same-origin, never no-referrer: under no-referrer a real browser sends `Origin: null` on the form
+  // post, and the Origin check refuses it. These tests set Origin themselves, so only the header's value shows that.
   it("sends the security headers on every page, with no form-action", async () => {
     const { page: signIn } = await openSignIn();
     const { page: consent } = await signUpToConsent();

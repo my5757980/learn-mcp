@@ -1,10 +1,10 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { describe, expect, it } from "vitest";
-import { callTool, readFailure } from "../../widgets/shared/call-tool.ts";
+import { callTool, readFailure, readResult } from "../../widgets/shared/call-tool.ts";
 
-// How a screen reads its own tool calls (widgets/shared/call-tool.ts), in Node. A refusal is an
-// answer, in the tool's own words; a call that throws brought no answer, so the screen can't know
-// whether the tool ran (an order may have been saved), and says so.
+// How a screen reads its own tool calls (widgets/shared/call-tool.ts), in Node. A refusal is an answer, in the tool's own
+// words. A call that throws brought no answer, so the screen can't know whether the tool ran (an order may have been
+// made), and says so.
 
 /** A stand-in for the host connection: callTool uses nothing of it but callServerTool. */
 function host(callServerTool: () => Promise<unknown>): App {
@@ -14,21 +14,33 @@ function host(callServerTool: () => Promise<unknown>): App {
 
 describe("a screen's own tool call", () => {
   it("gives the tool's structured content when it answered", async () => {
-    const answer = { content: [{ type: "text", text: "2 orders." }], structuredContent: { orders: [] } };
-    expect(await callTool(host(async () => answer), "list_orders", {})).toEqual({ ok: true, data: { orders: [] } });
+    const answer = { content: [{ type: "text", text: "2 products." }], structuredContent: { rows: [] } };
+    expect(await callTool(host(async () => answer), "show_stock", {})).toEqual({ ok: true, data: { rows: [] } });
   });
 
   it("gives a refusal in the tool's own words, as an answer", async () => {
-    const message = "Customer 9 isn't one of this company's customers.";
+    const message = 'No product here is called "ketchup".';
     const answer = { content: [{ type: "text", text: message }], isError: true };
-    expect(await callTool(host(async () => answer), "create_order", {})).toEqual({ ok: false, answered: true, message });
+    expect(await callTool(host(async () => answer), "create_purchase_order", {})).toEqual({ ok: false, answered: true, message });
+  });
+
+  it("shows the person what a tool wants to know, and leaves out what it says to the model after that", () => {
+    const waiting = {
+      content: [
+        { type: "text" as const, text: "Not done yet: this needs the person's confirmation." },
+        { type: "text" as const, text: 'Ask them. Only if they agree, call approve_purchase_order again with confirmation set to "v1.abc.def".' },
+      ],
+      isError: true,
+    };
+    expect(readResult(waiting)).toEqual({ ok: false, answered: true, message: "Not done yet: this needs the person's confirmation." });
+    expect(readResult({ content: [] })).toMatchObject({ ok: false, message: "The server sent nothing back. Ask again in the chat." });
   });
 
   it("says no answer came back when the host's call fails, with the words it failed with", async () => {
     const lost = host(async () => {
       throw new Error("MCP error -32001: Request timed out");
     });
-    expect(await callTool(lost, "create_order", {})).toEqual({
+    expect(await callTool(lost, "create_purchase_order", {})).toEqual({
       ok: false,
       answered: false,
       message: "No answer came back from the server (MCP error -32001: Request timed out).",
@@ -36,7 +48,7 @@ describe("a screen's own tool call", () => {
     const silent = host(async () => {
       throw new Error("");
     });
-    expect(await callTool(silent, "list_orders", {})).toEqual({
+    expect(await callTool(silent, "show_stock", {})).toEqual({
       ok: false,
       answered: false,
       message: "No answer came back from the server.",
@@ -47,8 +59,7 @@ describe("a screen's own tool call", () => {
     expect(readFailure({ ok: false, answered: false, message: "No answer came back from the server." })).toBe(
       "No answer came back from the server. Try again, or ask in the chat.",
     );
-    expect(readFailure({ ok: false, answered: true, message: "page_size must be from 1 to 50." })).toBe(
-      "page_size must be from 1 to 50.",
-    );
+    const refused = "That page marker isn't valid. Call again without a cursor to start from the first page.";
+    expect(readFailure({ ok: false, answered: true, message: refused })).toBe(refused);
   });
 });

@@ -9,15 +9,15 @@ import {
 } from "../../scripts/widget-bundles.ts";
 import { SCREENS } from "../../src/widgets/bundles.generated.ts";
 
-// Each screen is one HTML file the Worker serves as a ui:// resource (research R3). It must fit the
-// 500 KB budget, carry everything it needs inside it (the host's default sandbox blocks loading
-// anything), and change its address whenever its content changes, so no host shows a stale copy.
+// Each screen is one HTML file that the Worker serves as a ui:// resource. It must fit the 500 KB budget, carry everything
+// it needs inside it (the host's default sandbox blocks loading anything), and change its address whenever its content
+// changes, so no host shows a stale copy.
 
 describe("the screens' budget and generated module", () => {
   it("allows 500 KB and refuses a byte more, naming the screen and its size", () => {
     expect(BUDGET_BYTES).toBe(500 * 1024);
-    expect(() => checkBudget("orders-table", BUDGET_BYTES)).not.toThrow();
-    expect(() => checkBudget("sales-chart", BUDGET_BYTES + 1)).toThrow("sales-chart is 501 KB, over the 500 KB budget");
+    expect(() => checkBudget("stock-table", BUDGET_BYTES)).not.toThrow();
+    expect(() => checkBudget("dashboard", BUDGET_BYTES + 1)).toThrow("dashboard is 501 KB, over the 500 KB budget");
   });
 
   it("puts a content hash in each address, so a changed screen gets a new one", () => {
@@ -25,16 +25,16 @@ describe("the screens' budget and generated module", () => {
     expect(hash).toMatch(/^[0-9a-f]{12}$/);
     expect(contentHash("<p>one</p>")).toBe(hash);
     expect(contentHash("<p>two</p>")).not.toBe(hash);
-    expect(screenUri("order-form", hash)).toBe(`ui://stockroom/order-form-${hash}.html`);
+    expect(screenUri("order-card", hash)).toBe(`ui://stockroom/order-card-${hash}.html`);
   });
 
   it("writes a module whose HTML reads back exactly as built", () => {
     const html = '<!doctype html><script>const s = "</p> \\"quoted\\"";</script>';
-    const text = screenModule([{ name: "orders-table", html }]);
+    const text = screenModule([{ name: "stock-table", html }]);
     const json = text.slice(text.indexOf("= {") + 2, text.lastIndexOf(";"));
-    const entry = JSON.parse(json)["orders-table"];
+    const entry = JSON.parse(json)["stock-table"];
     expect(entry).toEqual({
-      uri: screenUri("orders-table", contentHash(html)),
+      uri: screenUri("stock-table", contentHash(html)),
       hash: contentHash(html),
       bytes: Buffer.byteLength(html, "utf8"),
       html,
@@ -42,8 +42,8 @@ describe("the screens' budget and generated module", () => {
   });
 
   it("refuses to write a module for a screen over the budget", () => {
-    expect(() => screenModule([{ name: "order-form", html: "x".repeat(BUDGET_BYTES + 1024) }])).toThrow(
-      "order-form is 501 KB, over the 500 KB budget",
+    expect(() => screenModule([{ name: "reorder-form", html: "x".repeat(BUDGET_BYTES + 1024) }])).toThrow(
+      "reorder-form is 501 KB, over the 500 KB budget",
     );
   });
 
@@ -60,9 +60,9 @@ describe("the screens' budget and generated module", () => {
     }
   });
 
-  // light-dark() follows the color-scheme the host's theme sets. Vite's minifier rewrites it for
-  // older browsers into variables that follow the computer's theme instead, which would show a
-  // light screen in a dark chat, so the build must leave it as written.
+  // light-dark() follows the color-scheme that the host's theme sets. Vite's minifier rewrites it for older browsers into
+  // variables that follow the computer's theme instead, which would show a light screen in a dark chat, so the build must
+  // leave it as written.
   it("keeps light-dark() as written, so the screens follow the host's theme", () => {
     for (const name of SCREEN_NAMES) {
       expect(SCREENS[name].html).toContain("light-dark(");

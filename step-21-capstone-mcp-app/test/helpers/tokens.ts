@@ -1,9 +1,10 @@
 import { env } from "cloudflare:workers";
 import { createAuth } from "../../src/auth/auth";
 import { ISSUER, RESOURCE, base64Url } from "./oauth-flow";
+import { SCOPES } from "./scopes";
 
-// Access tokens the real flow can't produce, for the cases /mcp must refuse or that need a role
-// seeded with SQL (specs/step-04-auth/research.md, R18).
+// Access tokens that the real flow can't produce: for the cases /mcp must refuse, and for people whose role was seeded
+// with SQL.
 
 /** The claims a test may set. A claim set to undefined is left out of the token. */
 export interface TokenClaims {
@@ -27,8 +28,8 @@ function withDefaults(claims: TokenClaims): Record<string, unknown> {
     iss: ISSUER,
     aud: RESOURCE,
     azp: TEST_CLIENT_ID,
-    // Step 16: every scope a tool can need (src/security/scopes.ts); a test that wants fewer sets its own.
-    scope: "sales sales:write company:admin",
+    // Every scope a tool can need (src/security/scopes.ts). A test that wants fewer sets its own.
+    scope: SCOPES,
     iat: now,
     exp: now + 3600,
     ...claims,

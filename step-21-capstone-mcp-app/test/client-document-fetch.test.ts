@@ -5,9 +5,8 @@ import {
   createClientDocumentFetch,
 } from "../src/auth/client-document-fetch";
 
-// The fetcher given to the client-document plugin (FR-019; research R9;
-// specs/step-04-auth/contracts/http-and-mcp.md, section 7). Every test injects its own fetch, so no
-// network is touched, and records what reached it.
+// The fetcher given to the client-document plugin: the one place where the server loads an address that a stranger
+// chose. Every test injects its own fetch, so no network is touched, and records what reached it.
 
 const DOCUMENT_URL = "https://app.example.com/oauth/client.json";
 const DOCUMENT = JSON.stringify({ client_id: DOCUMENT_URL, client_name: "App", redirect_uris: ["https://app.example.com/cb"] });

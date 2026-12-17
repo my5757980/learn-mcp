@@ -1,230 +1,243 @@
 import { createRequestStateCodec } from "@modelcontextprotocol/server";
-import { createExecutionContext } from "cloudflare:test";
-import { env, withEnv } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import worker from "../../src/index";
-import { bindValue } from "../../src/security/confirm";
-import type { UserState } from "../../src/state/user-state";
-import { type Send, callOnce, confirmationIn, connectClient } from "../helpers/mcp-client";
-import { type TasksClient, tasksClient } from "../helpers/tasks-client";
-import { newSharedCompany, personIn } from "../helpers/tenancy";
-import type { TestPerson } from "../helpers/seed";
+import { env } from "cloudflare:workers";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { CONFIRM_INPUT, ConfirmationSpentError, bindValue, spend } from "../../src/security/confirm";
+import { callOnce, confirmationIn, connectClient } from "../helpers/mcp-client";
+import { asOwner } from "../helpers/pg";
+import { type RawAnswer, rawClient, textOf } from "../helpers/raw-client";
+import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, newShop, personIn, refusal, rowsOf } from "../helpers/shop";
+import { workerWith } from "../helpers/worker-with";
 
-// Step 16, confirmations (spec.md US3, FR-003 to FR-005): a destructive tool asks the person first, with
-// a form where the client declares forms and a two-call confirmation where it doesn't, and refuses a
-// confirmation that is missing, changed, expired or made for another call, person or company.
+// A tool that commits money or takes something away asks the person first: with a form where the client has one, and
+// with a second call where it doesn't. A confirmation that is missing, changed, expired, used already, or made for
+// another call, person or company is refused, and nothing changes.
 
-const NOTHING_DONE = "Nothing was changed.";
+const NOTHING = "Nothing was changed.";
+const OTHER_CALL = "Not done: the confirmation was made for a different call: other arguments, another person or another company.";
 
-/** A seeded person's email address (test/helpers/seed.ts). */
-const emailOf = (someone: TestPerson) => `${someone.identity.userId}@stockroom.test`;
+let shop: Shop;
 
-/** A company with an admin and two members the admin could remove. */
-async function companyWithMembers() {
-  const company = await newSharedCompany();
-  const admin = await personIn(company.orgId, "admin");
-  const first = await personIn(company.orgId, "member");
-  const second = await personIn(company.orgId, "member");
-  return { company, admin, first, second };
+/** Two orders wait for a manager: 1, of two bags of rice for 13,000, and 2, of ten kilos of sugar. */
+async function shopWithOrders(): Promise<Shop> {
+  const made = await newShop();
+  const staff = await callerFor(made.staff);
+  data(await staff("create_purchase_order", { supplier: "1", lines: [{ product: "RICE", quantity: 2 }] }));
+  data(await staff("create_purchase_order", { supplier: "1", lines: [{ product: "SUGAR", quantity: 10 }] }));
+  return made;
 }
 
-/** A raw client that declares forms (and not Tasks), as claude.ai does. */
-function formClient(someone: TestPerson): Promise<TasksClient> {
-  return tasksClient({ token: someone.token, withoutTasks: true });
-}
-
-/** Retries a call with the form's answer and the sealed state, as a client does after asking. */
-function retry(client: TasksClient, name: string, args: Record<string, unknown>, answer: unknown, requestState?: unknown) {
-  return client.request("tools/call", {
-    name,
-    arguments: args,
-    inputResponses: { confirm: answer },
-    ...(requestState === undefined ? {} : { requestState }),
+/** Where an order stands, straight from the database. */
+async function statusOf(orgId: string, order: number): Promise<string | undefined> {
+  return asOwner(async (owner) => {
+    const { rows } = await owner.query<{ status: string }>(
+      "SELECT status FROM public.purchase_order_events WHERE org_id = $1 AND order_number = $2 ORDER BY event_number DESC LIMIT 1",
+      [orgId, order],
+    );
+    return rows[0]?.status;
   });
 }
 
-/** The text of a tool result in a raw answer. */
-const textOf = (result: Record<string, unknown> | undefined) =>
-  ((result?.content as { text?: string }[] | undefined) ?? []).map((block) => block.text ?? "").join("\n");
+beforeEach(async () => {
+  shop = await shopWithOrders();
+});
+afterAll(closeCallers);
 
-/** Whether `someone` can still list the company's orders, which a removed member can't. */
-async function stillMember(someone: TestPerson): Promise<boolean> {
-  const answer = await (await tasksClient({ token: someone.token, withoutTasks: true })).callTool("list_orders", {});
-  return answer.status === 200 && answer.result !== undefined && answer.result.isError !== true;
-}
+/** A caller that sends exactly what the test says, with no confirmation added. */
+const asking = (person: Shop["manager"]) => callerFor(person, callOnce);
 
-describe("a form confirmation, for a client that declares forms", () => {
-  it("asks before removing, removes after the typed word, and nothing before", async () => {
-    const { admin, first } = await companyWithMembers();
-    const client = await formClient(admin);
-    const args = { email: emailOf(first) };
+describe("a form, for a client that has them", () => {
+  /** What a client sends back once the person has filled in the form. */
+  const filledIn = (typed: string, asked?: RawAnswer) => ({
+    inputResponses: { [CONFIRM_INPUT]: { action: "accept", content: { typed } } },
+    ...(asked === undefined ? {} : { requestState: asked.result?.requestState }),
+  });
 
-    const asked = await client.callTool("remove_member", args);
+  it("says exactly what will happen, and the tool acts only after the typed word", async () => {
+    const client = rawClient(shop.manager.token);
+    const asked = await client.callTool("approve_purchase_order", { order_number: 1 });
     expect(asked.result, asked.raw).toMatchObject({ resultType: "input_required", requestState: expect.any(String) });
-    expect(JSON.stringify(asked.result?.inputRequests)).toContain("Type REMOVE to confirm.");
-    expect(await stillMember(first)).toBe(true);
+    const form = (asked.result?.inputRequests as Record<string, { params: { message: string } }>)[CONFIRM_INPUT]!.params.message;
+    expect(form).toBe(
+      'This approves purchase order 1 to "Karim Traders": 1 product for 13,000.00 PKR. ' +
+        "It waits because: Every order here needs an approval. Type APPROVE to confirm.",
+    );
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
 
-    const done = await retry(client, "remove_member", args, { action: "accept", content: { typed: " remove " } }, asked.result?.requestState);
+    const done = await client.callTool("approve_purchase_order", { order_number: 1 }, filledIn(" approve ", asked));
     expect(done.result?.isError, done.raw).not.toBe(true);
-    expect(textOf(done.result)).toContain("Removed ");
-    expect(await stillMember(first)).toBe(false);
+    expect(textOf(done)).toContain("Approved.");
+    expect(await statusOf(shop.orgId, 1)).toBe("approved");
   });
 
-  it("does nothing when the person declines or types another word", async () => {
-    const { admin, first } = await companyWithMembers();
-    const client = await formClient(admin);
-    const args = { email: emailOf(first) };
-    const asked = await client.callTool("remove_member", args);
-    const state = asked.result?.requestState;
-
-    const declined = await retry(client, "remove_member", args, { action: "decline" }, state);
-    expect(textOf(declined.result)).toBe(`Not done: the person didn't confirm. ${NOTHING_DONE}`);
-    const mistyped = await retry(client, "remove_member", args, { action: "accept", content: { typed: "DELETE" } }, state);
-    expect(textOf(mistyped.result)).toBe(`Not done: the typed word didn't match REMOVE. ${NOTHING_DONE}`);
-    expect(await stillMember(first)).toBe(true);
+  it("changes nothing when the person declines, closes the form or types another word", async () => {
+    const client = rawClient(shop.manager.token);
+    const asked = await client.callTool("approve_purchase_order", { order_number: 1 });
+    const { requestState } = asked.result as { requestState: string };
+    for (const action of ["decline", "cancel"]) {
+      const answer = await client.callTool("approve_purchase_order", { order_number: 1 }, { inputResponses: { [CONFIRM_INPUT]: { action } }, requestState });
+      expect(textOf(answer), action).toBe(`Not done: the person didn't confirm. ${NOTHING}`);
+    }
+    const mistyped = await client.callTool("approve_purchase_order", { order_number: 1 }, filledIn("yes", asked));
+    expect(textOf(mistyped)).toBe(`Not done: the typed word didn't match APPROVE. ${NOTHING}`);
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
   });
 
-  it("refuses an answer without the sealed state, or with a state made for another member", async () => {
-    const { admin, first, second } = await companyWithMembers();
-    const client = await formClient(admin);
-    const asked = await client.callTool("remove_member", { email: emailOf(first) });
-    const typed = { action: "accept", content: { typed: "REMOVE" } };
-
-    const missing = await retry(client, "remove_member", { email: emailOf(first) }, typed);
-    expect(textOf(missing.result)).toContain("Not done: the confirmation is missing.");
-    const moved = await retry(client, "remove_member", { email: emailOf(second) }, typed, asked.result?.requestState);
-    expect(textOf(moved.result)).toContain("Not done: the confirmation was made for a different call");
-    expect(await stillMember(first)).toBe(true);
-    expect(await stillMember(second)).toBe(true);
+  it("refuses an answer without its seal, and one whose seal was made for another order", async () => {
+    const client = rawClient(shop.manager.token);
+    const asked = await client.callTool("approve_purchase_order", { order_number: 1 });
+    expect(textOf(await client.callTool("approve_purchase_order", { order_number: 1 }, filledIn("APPROVE")))).toContain(
+      "Not done: the confirmation is missing.",
+    );
+    expect(textOf(await client.callTool("approve_purchase_order", { order_number: 2 }, filledIn("APPROVE", asked)))).toContain(OTHER_CALL);
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
+    expect(await statusOf(shop.orgId, 2)).toBe("waiting_for_approval");
   });
 });
 
-describe("a two-call confirmation, for a client without forms", () => {
-  it("answers the first call with what would happen and a confirmation, and acts on the second", async () => {
-    const { admin, first } = await companyWithMembers();
-    const client = await connectClient("modern", { token: admin.token });
-    const args = { email: emailOf(first) };
+describe("a second call, for a client without forms", () => {
+  let manager: Caller;
+  beforeEach(async () => {
+    manager = await asking(shop.manager);
+  });
 
-    const asked = await callOnce(client, "remove_member", args);
+  it("changes nothing on the first call, says what would happen, and acts on the second", async () => {
+    const asked = await manager("cancel_purchase_order", { order_number: 1, reason: "Too much rice" });
     expect(asked.isError).toBe(true);
-    expect(asked.text).toContain("Not done yet: this needs the person's confirmation. This removes ");
-    expect(asked.text).toContain("Ask them. Only if they agree");
-    const confirmation = confirmationIn(asked);
-    expect(confirmation).toMatch(/^v1\./);
-    expect(await stillMember(first)).toBe(true);
-
-    const done = await callOnce(client, "remove_member", { ...args, confirmation });
-    expect(done.isError, done.text).toBe(false);
-    expect(await stillMember(first)).toBe(false);
-  });
-
-  it("does the thing once: the same confirmed call, sent again, changes nothing and says why", async () => {
-    const { orgId } = await newSharedCompany();
-    const client = await connectClient("modern", { token: (await personIn(orgId, "admin")).token });
-    const args = { sales_threshold: "4321" };
-    const confirmation = confirmationIn(await callOnce(client, "update_company_settings", args))!;
-    const first = await callOnce(client, "update_company_settings", { ...args, confirmation });
-    expect(first.isError, first.text).toBe(false);
-
-    const again = await callOnce(client, "update_company_settings", { ...args, confirmation });
-    expect(again.isError).toBe(true);
-    // Not "nothing was changed": the first call did change it.
-    expect(again.text).toBe(
-      "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so check that first. " +
-        "To do it once more, call update_company_settings again without a confirmation.",
+    // The first block is for the person, and the second one tells the model what to do next.
+    expect(asked.texts).toHaveLength(2);
+    expect(asked.texts[0]).toBe(
+      'Not done yet: this needs the person\'s confirmation. This cancels purchase order 1 to "Karim Traders" for 13,000.00 PKR, ' +
+        'which is waiting for approval. Reason: "Too much rice". It can\'t be undone.',
     );
-    // Asking again gives another confirmation, which works.
-    const next = confirmationIn(await callOnce(client, "update_company_settings", args))!;
-    expect(next).not.toBe(confirmation);
-    expect((await callOnce(client, "update_company_settings", { ...args, confirmation: next })).isError).toBe(false);
-  });
+    expect(asked.texts[1]).toContain("Ask them. Only if they agree, call cancel_purchase_order again with the same arguments");
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
 
-  it("does nothing when the person's object can't say whether the confirmation was used", async () => {
-    const { orgId } = await newSharedCompany();
-    const { token } = await personIn(orgId, "admin");
-    const args = { sales_threshold: "5432" };
-    const confirmation = confirmationIn(await callOnce(await connectClient("modern", { token }), "update_company_settings", args))!;
-    // The object counts the change, then can't be reached for the confirmation.
-    const real = env.USER_STATE;
-    const failing = {
-      getByName: (name: string) => ({
-        takeWriteSlot: () => real.getByName(name).takeWriteSlot(),
-        useConfirmation: async () => {
-          throw new Error("the object couldn't be reached");
-        },
-      }),
-    } as unknown as DurableObjectNamespace<UserState>;
-    const send: Send = (request) =>
-      withEnv({ ...env, USER_STATE: failing }, () =>
-        worker.fetch(new Request<unknown, IncomingRequestCfProperties>(request), env, createExecutionContext()),
-      ) as Promise<Response>;
-    const refused = await callOnce(await connectClient("modern", { token, send }), "update_company_settings", { ...args, confirmation });
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toMatch(/^Not done: the confirmation couldn't be checked just now\. Nothing was changed\. Try again in a few seconds\. \(ref [0-9a-f-]{36}\)/);
-    // It wasn't used up, so the same confirmation works once the object answers.
-    const done = await callOnce(await connectClient("modern", { token }), "update_company_settings", { ...args, confirmation });
+    const done = await manager("cancel_purchase_order", { order_number: 1, reason: "Too much rice", confirmation: confirmationIn(asked) });
     expect(done.isError, done.text).toBe(false);
+    expect(await statusOf(shop.orgId, 1)).toBe("cancelled");
   });
 
-  it("refuses a changed confirmation, one for other arguments, and one from another person", async () => {
-    const { company, admin, first, second } = await companyWithMembers();
-    const client = await connectClient("modern", { token: admin.token });
-    const confirmation = confirmationIn(await callOnce(client, "remove_member", { email: emailOf(first) }))!;
-
-    const [version, payload, mac] = confirmation.split(".");
-    const changed = `${version}.${payload}.${mac![0] === "A" ? "B" : "A"}${mac!.slice(1)}`;
-    const tampered = await callOnce(client, "remove_member", { email: emailOf(first), confirmation: changed });
-    expect(tampered.text).toBe(
-      `Not done: the confirmation has been changed. ${NOTHING_DONE} Call remove_member again without a confirmation to start over.`,
+  it("works once: the same confirmation, sent again, does nothing and doesn't say that nothing was changed", async () => {
+    const args = { email: "once@example.com" };
+    const confirmation = confirmationIn(await manager("invite_member", args));
+    data(await manager("invite_member", { ...args, confirmation }));
+    expect(refusal(await manager("invite_member", { ...args, confirmation }))).toBe(
+      "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so look first. " +
+        "To do it once more, call the tool again without a confirmation.",
     );
-    const otherMember = await callOnce(client, "remove_member", { email: emailOf(second), confirmation });
-    expect(otherMember.text).toContain("Not done: the confirmation was made for a different call");
-
-    const otherAdmin = await personIn(company.orgId, "admin");
-    const borrowed = await callOnce(await connectClient("modern", { token: otherAdmin.token }), "remove_member", {
-      email: emailOf(first),
-      confirmation,
-    });
-    expect(borrowed.text).toContain("Not done: the confirmation was made for a different call");
-    expect(await stillMember(first)).toBe(true);
-    expect(await stillMember(second)).toBe(true);
+    const made = await env.DB.prepare("SELECT count(*) AS n FROM invitation WHERE email = ?1").bind(args.email).first<{ n: number }>();
+    expect(made?.n).toBe(1);
   });
 
-  it("refuses a confirmation from another company, or for another tool, with the same arguments", async () => {
-    const one = await newSharedCompany();
-    const two = await newSharedCompany();
-    const args = { sales_threshold: "7777" };
-    const adminOne = await connectClient("modern", { token: (await personIn(one.orgId, "admin")).token });
-    const adminTwo = await connectClient("modern", { token: (await personIn(two.orgId, "admin")).token });
-    const confirmation = confirmationIn(await callOnce(adminOne, "update_company_settings", args))!;
-
-    const otherCompany = await callOnce(adminTwo, "update_company_settings", { ...args, confirmation });
-    expect(otherCompany.text).toContain("Not done: the confirmation was made for a different call");
-    const otherTool = await callOnce(adminOne, "update_company_playbook", { monthly_order_target: 40, confirmation });
-    expect(otherTool.text).toContain("Not done: the confirmation was made for a different call");
+  it("stays used after somebody has put things back", async () => {
+    const raise = { approval_limit: "90000" };
+    const confirmation = confirmationIn(await manager("update_company_settings", raise));
+    data(await manager("update_company_settings", { ...raise, confirmation }));
+    data(await manager("update_company_settings", { approval_limit: "0" }));
+    expect(refusal(await manager("update_company_settings", { ...raise, confirmation }))).toContain("Not done again:");
+    expect(data<{ approval_limit: string }>(await manager("get_company")).approval_limit).toBe("0.00");
   });
 
-  it("refuses an expired confirmation and one this server didn't make", async () => {
-    const company = await newSharedCompany();
-    const admin = await personIn(company.orgId, "admin");
-    const client = await connectClient("modern", { token: admin.token });
-    const args = { sales_threshold: "8888" };
-    // Sealed with the server's own key and this call's binding, but a one-second life.
-    const shortLived = createRequestStateCodec<{ tool: string }>({
+  it("refuses a changed confirmation, and one made for another order, another tool or another person", async () => {
+    const confirmation = confirmationIn(await manager("approve_purchase_order", { order_number: 1 }))!;
+    const [version, payload, seal] = confirmation.split(".") as [string, string, string];
+    const changed = `${version}.${payload}.${seal.startsWith("A") ? "B" : "A"}${seal.slice(1)}`;
+    expect(refusal(await manager("approve_purchase_order", { order_number: 1, confirmation: changed }))).toBe(
+      `Not done: the confirmation has been changed. ${NOTHING} Call approve_purchase_order again without a confirmation to start over.`,
+    );
+    const another = await asking(await personIn(shop.orgId, "manager"));
+    for (const [caller, tool, args] of [
+      [manager, "approve_purchase_order", { order_number: 2 }],
+      [manager, "cancel_purchase_order", { order_number: 1, reason: "No" }],
+      [another, "approve_purchase_order", { order_number: 1 }],
+    ] as const) {
+      expect(refusal(await caller(tool, { ...args, confirmation })), tool).toContain(OTHER_CALL);
+    }
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
+    expect(await statusOf(shop.orgId, 2)).toBe("waiting_for_approval");
+  });
+
+  it("refuses one company's confirmation in another, for an order of the same number", async () => {
+    const other = await shopWithOrders();
+    const confirmation = confirmationIn(await manager("approve_purchase_order", { order_number: 1 }));
+    expect(refusal(await (await asking(other.manager))("approve_purchase_order", { order_number: 1, confirmation }))).toContain(OTHER_CALL);
+    expect(await statusOf(other.orgId, 1)).toBe("waiting_for_approval");
+  });
+
+  it("refuses an expired confirmation, and one that this server didn't make", async () => {
+    const args = { order_number: 1 };
+    // Sealed with the server's own key, for this very call, but for one second.
+    const shortLived = createRequestStateCodec<{ tool: string; id: string }>({
       key: env.CONFIRM_STATE_KEY,
       ttlSeconds: 1,
-      bind: () => bindValue(admin.identity, "update_company_settings", args),
+      bind: () => bindValue(shop.manager.identity, "approve_purchase_order", args),
     });
-    // The codec asks for the call's context when it binds; this binding doesn't read it.
-    const sealed = await shortLived.mint({ tool: "update_company_settings" }, {} as never);
+    // The codec hands the call's context to `bind`, which doesn't read it here.
+    const confirmation = await shortLived.mint({ tool: "approve_purchase_order", id: crypto.randomUUID() }, {} as never);
     await new Promise((resolve) => setTimeout(resolve, 2_100));
+    expect(refusal(await manager("approve_purchase_order", { ...args, confirmation }))).toContain(
+      "Not done: the confirmation has expired (a confirmation lasts 5 minutes).",
+    );
+    expect(refusal(await manager("approve_purchase_order", { ...args, confirmation: "v1.e30.AAAA" }))).toContain("Not done: the confirmation ");
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
+  });
 
-    const expired = await callOnce(client, "update_company_settings", { ...args, confirmation: sealed });
-    expect(expired.text).toContain("Not done: the confirmation has expired (a confirmation lasts 5 minutes).");
-    const forged = await callOnce(client, "update_company_settings", { ...args, confirmation: "v1.e30.AAAA" });
-    expect(forged.isError).toBe(true);
-    expect(forged.text).toContain("Not done: the confirmation ");
-    const settings = await callOnce(client, "get_company_settings", {});
-    expect(settings.text).not.toMatch(/8,?888/);
+  it("asks nobody about what can't be done, and checks again at the moment of doing it", async () => {
+    const confirmation = confirmationIn(await manager("approve_purchase_order", { order_number: 1 }));
+    // Somebody cancels the order while the first manager is still reading the question.
+    const another = await callerFor(await personIn(shop.orgId, "manager"));
+    data(await another("cancel_purchase_order", { order_number: 1, reason: "Ordered twice" }));
+    const late = refusal(await manager("approve_purchase_order", { order_number: 1, confirmation }));
+    expect(late).toBe(`Purchase order 1 is cancelled, so it can't be approved. ${NOTHING}`);
+    expect(confirmationIn(await manager("approve_purchase_order", { order_number: 1 }))).toBeUndefined();
+  });
+});
+
+describe("spending a confirmation", () => {
+  it("is saved together with the change it allowed, or not at all", async () => {
+    const id = crypto.randomUUID();
+    const failing = inCompany(shop.orgId, async (db) => {
+      await spend(db, id);
+      throw new Error("the change failed");
+    });
+    await expect(failing).rejects.toThrow("the change failed");
+    expect(await rowsOf(shop.orgId, "used_confirmations")).toBe(0);
+    // So the call can be sent again, and then it counts.
+    await inCompany(shop.orgId, (db) => spend(db, id));
+    await expect(inCompany(shop.orgId, (db) => spend(db, id))).rejects.toBeInstanceOf(ConfirmationSpentError);
+  });
+
+  it("lets one of two calls through that arrive together", async () => {
+    const manager = await asking(shop.manager);
+    const args = { order_number: 1 };
+    const confirmation = confirmationIn(await manager("approve_purchase_order", args));
+    const both = await Promise.all([manager, await asking(shop.manager)].map((caller) => caller("approve_purchase_order", { ...args, confirmation })));
+    expect(both.filter((answer) => !answer.isError)).toHaveLength(1);
+    expect(await rowsOf(shop.orgId, "used_confirmations")).toBe(1);
+  });
+
+  it("forgets the ones that have expired, and only those", async () => {
+    await asOwner((owner) =>
+      owner.query(
+        "INSERT INTO public.used_confirmations (org_id, confirmation_id, expires_at) VALUES ($1, gen_random_uuid(), now() - interval '1 minute'), ($1, gen_random_uuid(), now() + interval '1 minute')",
+        [shop.orgId],
+      ),
+    );
+    await inCompany(shop.orgId, (db) => spend(db, crypto.randomUUID()));
+    expect(await rowsOf(shop.orgId, "used_confirmations")).toBe(2);
+  });
+});
+
+describe("without the key that seals confirmations", () => {
+  it("refuses every action that needs one, and leaves the others alone", async () => {
+    const client = await connectClient("modern", { token: shop.manager.token, send: workerWith({ CONFIRM_STATE_KEY: "too short" }) });
+    try {
+      const refused = await callOnce(client, "approve_purchase_order", { order_number: 1 });
+      expect(refusal(refused)).toBe("approve_purchase_order can't ask for a confirmation on this server yet, so nothing was changed.");
+      data(await callOnce(client, "show_purchase_order", { order_number: 1 }));
+    } finally {
+      await client.close();
+    }
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
   });
 });

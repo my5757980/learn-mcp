@@ -1,98 +1,105 @@
-import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import { ADMIN_SCOPE, SALES_SCOPE, TOOL_SCOPES, WRITE_SCOPE } from "../../src/security/scopes";
-import { call, connectClient } from "../helpers/mcp-client";
-import { tasksClient } from "../helpers/tasks-client";
-import { newSharedCompany, personIn } from "../helpers/tenancy";
-import { serverSignedToken } from "../helpers/tokens";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MANAGE_SCOPE, READ_SCOPE, TOOL_SCOPES, WRITE_SCOPE, forManagers } from "../../src/security/scopes";
+import { auditRows } from "../helpers/logs";
+import { callOnce, connectClient } from "../helpers/mcp-client";
+import { RESOURCE } from "../helpers/oauth-flow";
+import { type RawAnswer, rawClient } from "../helpers/raw-client";
 import type { TestPerson } from "../helpers/seed";
-import { auditRows, countRows } from "./db";
+import { type Shop, callerFor, closeCallers, data, ledger, newShop } from "../helpers/shop";
+import { serverSignedToken } from "../helpers/tokens";
+import { VALID_ARGUMENTS } from "../helpers/tool-arguments";
 
-// Step 16, permission per tool (specs/step-16-security-hardening/spec.md US2, FR-001, FR-002): the scope
-// gate in front of the MCP handler, and the role check that still runs inside each tool.
+// Permission per tool, checked twice: the app's, which is in the token's scopes, and the person's, which is their role
+// in the database. Both must allow a call.
 
-const METADATA_URL = "http://localhost:8787/.well-known/oauth-protected-resource/mcp";
+let shop: Shop;
+beforeAll(async () => {
+  shop = await newShop();
+});
+afterAll(closeCallers);
 
-/** A token for this person with exactly these scopes. */
-function tokenWith(person: TestPerson, scope: string): Promise<string> {
-  return serverSignedToken({ sub: person.identity.userId, org_id: person.identity.orgId, scope });
+/** Calls a tool with a token that has exactly these scopes, and returns the whole HTTP answer. */
+async function callWith(person: TestPerson, scopes: string[], tool: string): Promise<RawAnswer> {
+  const { userId, orgId } = person.identity;
+  const token = await serverSignedToken({ sub: userId, org_id: orgId, scope: scopes.join(" ") });
+  return rawClient(token).callTool(tool, VALID_ARGUMENTS[tool] ?? {});
 }
 
-/** Sends one raw tools/call with this token and returns the HTTP answer, headers and all. */
-async function rawCall(token: string, name: string, args: Record<string, unknown>): Promise<Response> {
-  const client = await tasksClient({ token });
-  return exports.default.fetch(client.build("tools/call", { name, arguments: args }));
-}
-
-describe("the scope table", () => {
-  it("names every tool, and every tool that isn't read-only needs sales:write", async () => {
-    const client = await connectClient("modern");
+describe("the table of scopes", () => {
+  it("has every tool, and asks for inventory:write exactly where a tool changes something", async () => {
+    const client = await connectClient("modern", { token: shop.manager.token });
     const { tools } = await client.listTools();
+    await client.close();
     expect(Object.keys(TOOL_SCOPES).sort()).toEqual(tools.map((tool) => tool.name).sort());
     for (const tool of tools) {
-      const needs = TOOL_SCOPES[tool.name]!;
-      expect(needs, tool.name).toContain(SALES_SCOPE);
-      if (tool.annotations?.readOnlyHint === true) expect(needs, tool.name).not.toContain(WRITE_SCOPE);
-      else expect(needs, tool.name).toContain(WRITE_SCOPE);
+      expect(TOOL_SCOPES[tool.name], tool.name).toContain(READ_SCOPE);
+      expect(TOOL_SCOPES[tool.name]!.includes(WRITE_SCOPE), tool.name).toBe(tool.annotations?.readOnlyHint !== true);
+    }
+  });
+
+  it("asks for company:manage exactly where the tool itself refuses a member of staff", async () => {
+    const staff = await callerFor(shop.staff, callOnce);
+    for (const [tool, args] of Object.entries(VALID_ARGUMENTS)) {
+      const answer = await staff(tool, args);
+      const onlyManagers = /^Only a manager can .+\. Your role in this company is staff\. Nothing was changed\.$/.test(answer.text);
+      expect(onlyManagers, `${tool}: ${answer.text}`).toBe(forManagers(tool));
+      if (onlyManagers) expect(answer.structured, tool).toBeUndefined();
     }
   });
 });
 
-describe("the scope gate", () => {
-  it("refuses a write with 403 insufficient_scope for a token with only sales, changes nothing, and logs it", async () => {
-    const company = await newSharedCompany();
-    const rep = await personIn(company.orgId, "member");
-    const before = await countRows(company.orgId, "orders");
-
-    const response = await rawCall(await tokenWith(rep, SALES_SCOPE), "create_order", {
-      customer_id: 1,
-      lines: [{ product_code: "P-1", quantity: 1 }],
-    });
-    expect(response.status).toBe(403);
-    const challenge = response.headers.get("WWW-Authenticate") ?? "";
+describe("a token with fewer scopes", () => {
+  it("is refused a change with 403 and what to ask for, before the tool runs, and the audit log has it", async () => {
+    const before = await ledger(shop.orgId);
+    const refused = await callWith(shop.staff, [READ_SCOPE], "record_stock_movements");
+    expect(refused.status).toBe(403);
+    const challenge = refused.headers.get("WWW-Authenticate") ?? "";
     expect(challenge).toContain('error="insufficient_scope"');
-    expect(challenge).toContain(`scope="${SALES_SCOPE} ${WRITE_SCOPE}"`);
-    expect(challenge).toContain(`resource_metadata="${METADATA_URL}"`);
-    expect(await response.json()).toMatchObject({ error: "insufficient_scope" });
-
-    expect(await countRows(company.orgId, "orders")).toBe(before);
-    expect(await auditRows(company.orgId, rep.identity.userId)).toEqual([
-      expect.objectContaining({ tool: "create_order", outcome: "insufficient_scope" }),
-    ]);
-  });
-
-  it("lets the same token read", async () => {
-    const company = await newSharedCompany();
-    const rep = await personIn(company.orgId, "member");
-    const client = await connectClient("modern", { token: await tokenWith(rep, SALES_SCOPE) });
-    const listed = await call(client, "list_orders", {});
-    expect(listed.isError, listed.text).toBe(false);
-  });
-
-  it("asks for company:admin for an admin tool, even from an admin with sales:write", async () => {
-    const company = await newSharedCompany();
-    const admin = await personIn(company.orgId, "admin");
-    const response = await rawCall(await tokenWith(admin, `${SALES_SCOPE} ${WRITE_SCOPE}`), "remove_member", {
-      email: "someone@stockroom.test",
+    expect(challenge).toContain(`scope="${READ_SCOPE} ${WRITE_SCOPE}"`);
+    expect(challenge).toContain(`resource_metadata="${new URL("/.well-known/oauth-protected-resource/mcp", RESOURCE)}"`);
+    expect(await ledger(shop.orgId)).toEqual(before);
+    expect((await auditRows(shop.orgId, shop.staff.identity.userId)).at(-1)).toMatchObject({
+      tool: "record_stock_movements",
+      outcome: "insufficient_scope",
     });
-    expect(response.status).toBe(403);
-    expect(response.headers.get("WWW-Authenticate") ?? "").toContain(`scope="${SALES_SCOPE} ${WRITE_SCOPE} ${ADMIN_SCOPE}"`);
   });
 
-  it("still checks the role in the database: a member with every scope can't remove anyone", async () => {
-    const company = await newSharedCompany();
-    const member = await personIn(company.orgId, "member");
-    const client = await connectClient("modern", { token: member.token });
-    const refused = await call(client, "remove_member", { email: "someone@stockroom.test" });
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toBe("Only company admins can remove people. Your role in this company is member.");
+  it("still reads", async () => {
+    const answer = await callWith(shop.staff, [READ_SCOPE], "show_stock");
+    expect(answer.status).toBe(200);
+    expect(answer.result?.isError, answer.raw).not.toBe(true);
   });
 
-  it("names a tool it doesn't know as unknown_tool, never with the caller's text", async () => {
-    const company = await newSharedCompany();
-    const rep = await personIn(company.orgId, "member");
-    const response = await rawCall(await tokenWith(rep, SALES_SCOPE), 'made"up tool', {});
-    expect(response.status).toBe(403);
-    expect(response.headers.get("WWW-Authenticate") ?? "").not.toContain("made");
+  it("can't do a manager's work for a manager who didn't allow the app to", async () => {
+    const refused = await callWith(shop.manager, [READ_SCOPE, WRITE_SCOPE], "add_product");
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("WWW-Authenticate")).toContain(`scope="${READ_SCOPE} ${WRITE_SCOPE} ${MANAGE_SCOPE}"`);
+  });
+
+  it("gets nowhere at all without inventory:read", async () => {
+    const refused = await callWith(shop.manager, [WRITE_SCOPE, MANAGE_SCOPE], "show_stock");
+    expect([401, 403]).toContain(refused.status);
+    expect(refused.result).toBeUndefined();
+  });
+
+  it("learns nothing from a name that isn't a tool, and the name goes nowhere", async () => {
+    const refused = await callWith(shop.staff, [READ_SCOPE], 'made"up tool');
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("WWW-Authenticate")).not.toContain("made");
+    expect((await auditRows(shop.orgId, shop.staff.identity.userId)).at(-1)?.tool).toBe("unknown_tool");
+  });
+});
+
+describe("a token with every scope", () => {
+  it("doesn't make a manager of a member of staff", async () => {
+    const answer = await callWith(shop.staff, [READ_SCOPE, WRITE_SCOPE, MANAGE_SCOPE], "approve_purchase_order");
+    expect(answer.status).toBe(200);
+    expect(answer.result?.isError).toBe(true);
+    expect(answer.raw).toContain("Only a manager can approve orders.");
+  });
+
+  it("works for the manager", async () => {
+    const manager = await callerFor(shop.manager);
+    data(await manager("add_product", VALID_ARGUMENTS.add_product));
   });
 });

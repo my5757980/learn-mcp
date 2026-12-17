@@ -2,37 +2,36 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { call, connectClient } from "./helpers/mcp-client";
 import { Browser, ORIGIN, type Person, formField, newPerson, redirectTarget } from "./helpers/oauth-flow";
-import { uniqueOrgId } from "./helpers/pg";
+import { uniqueId } from "./helpers/pg";
 import { createCompany, seedPerson, setRole } from "./helpers/seed";
 
-// The page where an invited person accepts (specs/step-07-multi-tenancy/contracts/pages.md; FR-030,
-// FR-031, SC-006). Invitations are made with invite_member, as an admin would, and the page is used
-// as a browser would use it: a cookie jar, page loads and form posts.
+// The page where an invited person accepts. Invitations are made with invite_member, as a manager would, and the page is
+// used as a browser would use it: a cookie jar, page loads and form posts.
 
 const PAGE = "/accept-invitation";
 const NOT_VALID = "This invitation link isn't valid.";
 const REFUSED =
-  "This invitation can't be used by the account you're signed in with. Ask the company's admin for a new link.";
+  "This invitation can't be used by the account you're signed in with. Ask the company's manager for a new link.";
 const WRONG_ORIGIN = "This form must be sent from the Stockroom sign-in page.";
 const WRONG_CREDENTIALS = "The email address or password is wrong.";
 
-/** A company made for one test, with one admin who can invite. */
+/** A company made for one test, with one manager who can invite. */
 interface Company {
   orgId: string;
   name: string;
-  adminId: string;
-  adminToken: string;
+  managerId: string;
+  managerToken: string;
 }
 
-async function companyWithAdmin(name: string): Promise<Company> {
+async function companyWithManager(name: string): Promise<Company> {
   const orgId = await createCompany(name);
-  const admin = await seedPerson({ userId: uniqueOrgId("page_admin"), orgId, role: "admin" });
-  return { orgId, name, adminId: admin.identity.userId, adminToken: admin.token };
+  const manager = await seedPerson({ userId: uniqueId("page_manager"), orgId, role: "manager" });
+  return { orgId, name, managerId: manager.identity.userId, managerToken: manager.token };
 }
 
-/** Invites `email` with invite_member, as the company's admin, and returns the ID in the link. */
-async function invite(company: Company, email: string, role?: "admin"): Promise<string> {
-  const client = await connectClient("modern", { token: company.adminToken });
+/** Invites `email` with invite_member, as the company's manager, and returns the ID in the link. */
+async function invite(company: Company, email: string, role?: "manager"): Promise<string> {
+  const client = await connectClient("modern", { token: company.managerToken });
   try {
     const result = await call(client, "invite_member", role === undefined ? { email } : { email, role });
     expect(result.isError, result.text).toBe(false);
@@ -75,7 +74,7 @@ async function signUpOnPage(browser: Browser, id: string, person: Person): Promi
   expect(redirectTarget(answer).href).toBe(new URL(pageOf(id), ORIGIN).href);
 }
 
-/** The person's role in the company, from D1, or null when they aren't a member. */
+/** The person's role in the company, from D1, or null when they don't belong to it. */
 async function roleOf(email: string, orgId: string): Promise<string | null> {
   const row = await env.DB.prepare(
     `SELECT m.role AS role FROM member m JOIN "user" u ON u.id = m.userId WHERE u.email = ?1 AND m.organizationId = ?2`,
@@ -112,7 +111,7 @@ describe("GET /accept-invitation", () => {
   });
 
   it("shows a visitor with no session the sign-in and sign-up forms, both keeping the id, and names no company", async () => {
-    const company = await companyWithAdmin("Visitor Traders");
+    const company = await companyWithManager("Visitor Traders");
     const id = await invite(company, newPerson().email);
     const page = await new Browser().get(pageOf(id));
     expect(page.status).toBe(200);
@@ -126,9 +125,9 @@ describe("GET /accept-invitation", () => {
   });
 
   it("shows the invited person the company, the role and the email, with an Accept button", async () => {
-    const company = await companyWithAdmin("Viewing Traders");
+    const company = await companyWithManager("Viewing Traders");
     const person = newPerson("Sara Khan");
-    const id = await invite(company, person.email, "admin");
+    const id = await invite(company, person.email, "manager");
     const browser = new Browser();
     await signUpOnPage(browser, id, person);
 
@@ -137,7 +136,7 @@ describe("GET /accept-invitation", () => {
     const html = await page.text();
     const text = textOf(html);
     expect(text).toContain("Viewing Traders");
-    expect(text).toContain("as admin");
+    expect(text).toContain("as manager");
     expect(text).toContain(person.email);
     expect(html).toContain('name="action" value="accept"');
     expect(formField(html, "id")).toBe(id);
@@ -148,8 +147,8 @@ describe("GET /accept-invitation", () => {
 });
 
 describe("accepting an invitation", () => {
-  it("makes the person a member with the invited role, closes the invitation, and says to reconnect", async () => {
-    const company = await companyWithAdmin("Accepting Traders");
+  it("adds the person with the invited role, closes the invitation, and says to reconnect", async () => {
+    const company = await companyWithManager("Accepting Traders");
     const person = newPerson("Bilal Ahmed");
     const id = await invite(company, person.email);
     const browser = new Browser();
@@ -158,21 +157,21 @@ describe("accepting an invitation", () => {
     const accepted = await browser.post(PAGE, { action: "accept", id });
     expect(accepted.status).toBe(200);
     expect(textOf(await accepted.text())).toContain(
-      "You are now a member of Accepting Traders as member. To use it in Claude or ChatGPT, disconnect the " +
+      "You now belong to Accepting Traders as staff. To use it in Claude or ChatGPT, disconnect the " +
         "Stockroom server, connect it again, and pick Accepting Traders.",
     );
-    expect(await roleOf(person.email, company.orgId)).toBe("member");
+    expect(await roleOf(person.email, company.orgId)).toBe("staff");
     expect(await statusOf(id)).toBe("accepted");
 
     // The link works once: a second accept, or another look, gets the one message.
     await expectRefused(browser, id, company);
-    expect(await roleOf(person.email, company.orgId)).toBe("member");
+    expect(await roleOf(person.email, company.orgId)).toBe("staff");
   });
 
   it("lets a person with an account sign in on the page, after refusing a wrong password", async () => {
-    const company = await companyWithAdmin("Sign In Traders");
+    const company = await companyWithManager("Sign In Traders");
     const person = newPerson("Ayesha Malik");
-    const id = await invite(company, person.email, "admin");
+    const id = await invite(company, person.email, "manager");
     // The account exists already, made in another browser.
     await signUpOnPage(new Browser(), id, person);
 
@@ -192,13 +191,13 @@ describe("accepting an invitation", () => {
     expect(signedIn.status).toBe(302);
     expect(redirectTarget(signedIn).href).toBe(new URL(pageOf(id), ORIGIN).href);
     expect((await browser.post(PAGE, { action: "accept", id })).status).toBe(200);
-    expect(await roleOf(person.email, company.orgId)).toBe("admin");
+    expect(await roleOf(person.email, company.orgId)).toBe("manager");
   });
 });
 
 describe("refusals: one 403 message that names no company", () => {
   it("refuses an account with another email, and adds no one", async () => {
-    const company = await companyWithAdmin("Other Email Traders");
+    const company = await companyWithManager("Other Email Traders");
     const invited = newPerson("Invited Person");
     const other = newPerson("Someone Else");
     const id = await invite(company, invited.email);
@@ -211,7 +210,7 @@ describe("refusals: one 403 message that names no company", () => {
   });
 
   it("refuses an invitation whose expiry has passed", async () => {
-    const company = await companyWithAdmin("Expired Traders");
+    const company = await companyWithManager("Expired Traders");
     const person = newPerson("Late Person");
     const id = await invite(company, person.email);
     await env.DB.prepare(`UPDATE invitation SET expiresAt = ?1 WHERE id = ?2`)
@@ -225,7 +224,7 @@ describe("refusals: one 403 message that names no company", () => {
   });
 
   it("refuses a canceled invitation, while the newer link for the same email works", async () => {
-    const company = await companyWithAdmin("Canceled Traders");
+    const company = await companyWithManager("Canceled Traders");
     const person = newPerson("Twice Invited");
     const first = await invite(company, person.email);
     const second = await invite(company, person.email);
@@ -235,17 +234,16 @@ describe("refusals: one 403 message that names no company", () => {
 
     await expectRefused(browser, first, company);
     expect((await browser.post(PAGE, { action: "accept", id: second })).status).toBe(200);
-    expect(await roleOf(person.email, company.orgId)).toBe("member");
+    expect(await roleOf(person.email, company.orgId)).toBe("staff");
     expect(await statusOf(first)).toBe("canceled");
   });
 
-  it("refuses an invitation whose inviter is no longer an admin, checked when the link is used", async () => {
-    // The invitation carries the inviter's authority, so it ends with it (AGENTS.md, authority at
-    // run time). Found in the review before the deploy (T076).
-    const company = await companyWithAdmin("Demoted Inviter Traders");
+  it("refuses an invitation whose inviter is no longer a manager, checked when the link is used", async () => {
+    // The invitation carries the inviter's authority, so it ends with it.
+    const company = await companyWithManager("Demoted Inviter Traders");
     const person = newPerson("Stranded Invitee");
-    const id = await invite(company, person.email, "admin");
-    await setRole(company.adminId, company.orgId, "member");
+    const id = await invite(company, person.email, "manager");
+    await setRole(company.managerId, company.orgId, "staff");
     const browser = new Browser();
     await signUpOnPage(browser, id, person);
 
@@ -255,7 +253,7 @@ describe("refusals: one 403 message that names no company", () => {
   });
 
   it("refuses an invitation ID that doesn't exist", async () => {
-    const company = await companyWithAdmin("Unknown Link Traders");
+    const company = await companyWithManager("Unknown Link Traders");
     const person = newPerson("Curious Person");
     const id = await invite(company, person.email);
     const browser = new Browser();
@@ -266,7 +264,7 @@ describe("refusals: one 403 message that names no company", () => {
   });
 
   it("lets a person signed in with the wrong account sign out there, then accept with the right one", async () => {
-    const company = await companyWithAdmin("Switch Account Traders");
+    const company = await companyWithManager("Switch Account Traders");
     const invited = newPerson("Right Person");
     const other = newPerson("Wrong Person");
     const id = await invite(company, invited.email);
@@ -285,14 +283,14 @@ describe("refusals: one 403 message that names no company", () => {
 
     await signUpOnPage(browser, id, invited);
     expect((await browser.post(PAGE, { action: "accept", id })).status).toBe(200);
-    expect(await roleOf(invited.email, company.orgId)).toBe("member");
+    expect(await roleOf(invited.email, company.orgId)).toBe("staff");
     expect(await roleOf(other.email, company.orgId)).toBeNull();
   });
 });
 
 describe("other routes in", () => {
   it("refuses every form post from another site, or with no Origin, with 403, and does nothing", async () => {
-    const company = await companyWithAdmin("Origin Traders");
+    const company = await companyWithManager("Origin Traders");
     const person = newPerson("Origin Person");
     const id = await invite(company, person.email);
     const browser = new Browser();
@@ -332,7 +330,7 @@ describe("other routes in", () => {
   });
 
   it("keeps Better Auth's own accept endpoint off over HTTP, even with the invited person's session", async () => {
-    const company = await companyWithAdmin("Direct Traders");
+    const company = await companyWithManager("Direct Traders");
     const person = newPerson("Direct Person");
     const id = await invite(company, person.email);
     const browser = new Browser();

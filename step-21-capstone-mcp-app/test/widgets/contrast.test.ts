@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// The screens' colours (FR-017; research R11; WCAG 2.2, 1.4.3 and 1.4.11): every text colour reaches
-// 4.5 to 1 against both backgrounds, and the focus ring, the bars and the field borders reach 3 to
-// 1, in light and in dark. It checks the fallbacks in widgets/shared/styles.css, which a host that
-// sends no colours of its own gets; a host that sends its own keeps them readable itself.
+// The screens' colours, by WCAG 2.2 (1.4.3 and 1.4.11): every text colour reaches 4.5 to 1 against both backgrounds, and
+// the focus ring, the bars, the marks and the field borders reach 3 to 1, in light and in dark. It checks the fallbacks in
+// widgets/shared/styles.css, which a host that sends no colours of its own gets. A host that sends its own keeps them
+// readable itself.
 
 const CSS = readFileSync(new URL("../../widgets/shared/styles.css", import.meta.url), "utf8");
 
@@ -34,7 +34,7 @@ function contrast(one: string, other: string): number {
 const COLOURS = fallbacks();
 const BACKGROUNDS = ["bg", "bg-alt"];
 const TEXT = ["text", "muted", "danger", "success"];
-const PARTS = ["ring", "bar", "border"];
+const PARTS = ["ring", "bar", "border", "mark-warning", "mark-bad"];
 const pairs = (fronts: string[]) => fronts.flatMap((front) => BACKGROUNDS.map((back) => [front, back]));
 
 describe("the screens' fallback colours", () => {

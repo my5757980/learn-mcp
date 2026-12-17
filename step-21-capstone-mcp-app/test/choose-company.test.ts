@@ -13,8 +13,8 @@ import {
 } from "./helpers/oauth-flow";
 import { addMembership, createCompany, removeMembership, seedMembers } from "./helpers/seed";
 
-// Choosing a company when a person belongs to more than one (spec US2, scenario 4, and the edge
-// cases; specs/step-04-auth/contracts/http-and-mcp.md, section 5).
+// Choosing a company when a person belongs to more than one. The choice is made once, when they connect, and every token
+// of that connection is for that company.
 
 const WRONG_ORIGIN = "This form must be sent from the Stockroom sign-in page.";
 // As the page writes it: the apostrophes are HTML-escaped.
@@ -46,7 +46,7 @@ describe("a person in two companies", () => {
     const person = newPerson("Zara Malik");
     const own = await connect({ person, mode: "sign-up" });
     const second = await createCompany("<b>Rawal & Sons</b>");
-    await addMembership(own.userId, second, "member");
+    await addMembership(own.userId, second, "staff");
 
     const { page, html } = await reachChooseCompany(person);
     expect(page.status).toBe(200);
@@ -57,14 +57,14 @@ describe("a person in two companies", () => {
     expect(html).toContain(`value="${second}"`);
   });
 
-  // A connection's company is the session's active company when the person presses Allow. Two
-  // connections started in one browser share that session, so choosing a company for the second
-  // would bind the first, whose page still names the first company (found in the T092 review).
+  // A connection's company is the session's active company when the person presses Allow. Two connections started in one
+  // browser share that session, so choosing a company for the second would bind the first, whose page still names the
+  // first company.
   it("refuses an Allow on a consent page whose company was changed in another tab", async () => {
     const person = newPerson("Hina Qureshi");
     const own = await connect({ person, mode: "sign-up" });
     const other = await createCompany("Lahore Linens");
-    await addMembership(own.userId, other, "member");
+    await addMembership(own.userId, other, "staff");
 
     // Tab A: the own company chosen, and the consent page that names it.
     const { browser, html: pickA } = await reachChooseCompany(person);
@@ -91,16 +91,15 @@ describe("a person in two companies", () => {
     const person = newPerson("Omar Farooq");
     const own = await connect({ person, mode: "sign-up" });
     const shared = await createCompany("Islamabad Imports");
-    await addMembership(own.userId, shared, "admin");
-    await seedMembers(shared, [{ name: "Bilal Shared", role: "member", joinedAt: "2026-12-01T00:00:00.000Z" }]);
+    await addMembership(own.userId, shared, "manager");
+    await seedMembers(shared, [{ name: "Bilal Shared", role: "staff", joinedAt: "2026-12-01T00:00:00.000Z" }]);
 
     const inOwn = await connect({ person, mode: "sign-in", chooseOrgId: own.orgId });
     expect(inOwn.orgId).toBe(own.orgId);
     const inShared = await connect({ person, mode: "sign-in", chooseOrgId: shared });
     expect(inShared.orgId).toBe(shared);
 
-    // Step 04 showed this with separate notes. From step 05 there are no notes, so it shows it with
-    // the member list, which an admin of both companies reads per connection.
+    // Shown with the list of people, which a manager of both companies reads through each connection.
     const ownClient = await connectClient("modern", { token: inOwn.accessToken });
     const sharedClient = await connectClient("modern", { token: inShared.accessToken });
     try {
@@ -120,7 +119,7 @@ describe("a person in two companies", () => {
   it("refuses a company the person doesn't belong to with 400, and goes no further", async () => {
     const person = newPerson("Hina Shah");
     const own = await connect({ person, mode: "sign-up" });
-    await addMembership(own.userId, await createCompany("Second Co"), "member");
+    await addMembership(own.userId, await createCompany("Second Co"), "staff");
     const stranger = await createCompany("Not Yours Co");
 
     const { browser, html } = await reachChooseCompany(person);

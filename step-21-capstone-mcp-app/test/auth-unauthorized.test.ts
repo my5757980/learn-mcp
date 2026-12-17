@@ -1,15 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ISSUER, ORIGIN, RESOURCE, send } from "./helpers/oauth-flow";
+import { SCOPES } from "./helpers/scopes";
 import { DEFAULT_IDENTITY, addMembership, defaultToken, seedPerson } from "./helpers/seed";
 import { alteredToken, foreignToken, serverSignedToken } from "./helpers/tokens";
 
-// /mcp answers only to a valid token for this server, and tells clients where to sign in
-// (FR-001, FR-002, SC-001; specs/step-04-auth/contracts/http-and-mcp.md, sections 2 to 4).
+// /mcp answers only to a valid token for this server, and tells clients where to sign in.
 
 const METADATA_URL = `${ORIGIN}/.well-known/oauth-protected-resource/mcp`;
 const NO_COMPANY = "This token names no company. Connect the server again.";
-const NOT_A_MEMBER =
-  "You are not a member of this company any more. Disconnect the Stockroom server and connect it again.";
+const NOT_A_MEMBER = "You don't belong to this company any more. Disconnect the Stockroom server and connect it again.";
+/** The scopes a client asks for when it connects: everything the tools can need. */
+const CHALLENGE = `scope="${SCOPES}"`;
 
 /** A tools/list request to /mcp, as an MCP client sends it, with an optional Authorization value. */
 function callMcp(authorization?: string): Promise<Response> {
@@ -46,7 +47,7 @@ describe("/mcp without a valid token", () => {
     const response = await callMcp();
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate")).toBe(
-      `Bearer resource_metadata="${METADATA_URL}", scope="sales sales:write company:admin"`,
+      `Bearer resource_metadata="${METADATA_URL}", ${CHALLENGE}`,
     );
     await expectChallengeBody(response);
   });
@@ -59,11 +60,11 @@ describe("/mcp without a valid token", () => {
     expect(challenge).toContain(`error="invalid_token"`);
     expect(challenge).toContain(`error_description="`);
     expect(challenge).toContain(`resource_metadata="${METADATA_URL}"`);
-    expect(challenge).toContain(`scope="sales sales:write company:admin"`);
+    expect(challenge).toContain(CHALLENGE);
     await expectChallengeBody(response);
   });
 
-  it("answers a token without the sales scope with 403 insufficient_scope", async () => {
+  it("answers a token without the reading scope with 403 insufficient_scope", async () => {
     const response = await callMcp(`Bearer ${await serverSignedToken({ ...person, scope: "openid profile" })}`);
     expect(response.status).toBe(403);
     expect(response.headers.get("WWW-Authenticate")).toContain(`error="insufficient_scope"`);
@@ -74,7 +75,7 @@ describe("/mcp without a valid token", () => {
     ["no company", { ...person, org_id: undefined }],
     ["a company ID outside the pattern", { ...person, org_id: "test_org:user:x" }],
     ["a user ID outside the pattern", { ...person, sub: "test user" }],
-  ])("answers a token with %s with 401 invalid_token and the contract's description", async (_, claims) => {
+  ])("answers a token with %s with 401 invalid_token, and says to connect again", async (_, claims) => {
     const response = await callMcp(`Bearer ${await serverSignedToken(claims)}`);
     expect(response.status).toBe(401);
     const challenge = response.headers.get("WWW-Authenticate") ?? "";
@@ -86,7 +87,7 @@ describe("/mcp without a valid token", () => {
 });
 
 describe("/mcp with a valid token but no current membership", () => {
-  it("answers 403 with the contract's JSON-RPC body when the person isn't a member", async () => {
+  it("answers 403 with a JSON-RPC body when the person doesn't belong to the company", async () => {
     const token = await serverSignedToken({ sub: "stranger_1", org_id: DEFAULT_IDENTITY.orgId });
     const response = await callMcp(`Bearer ${token}`);
     expect(response.status).toBe(403);
@@ -98,7 +99,7 @@ describe("/mcp with a valid token but no current membership", () => {
     });
   });
 
-  it("answers the same when the stored role is neither member nor admin", async () => {
+  it("answers the same when the stored role is neither staff nor manager", async () => {
     const { token } = await seedPerson({ userId: "owner_1", orgId: DEFAULT_IDENTITY.orgId, role: "owner" });
     const response = await callMcp(`Bearer ${token}`);
     expect(response.status).toBe(403);
@@ -109,7 +110,7 @@ describe("/mcp with a valid token but no current membership", () => {
     const token = await serverSignedToken({ sub: "returning_1", org_id: DEFAULT_IDENTITY.orgId });
     await seedPerson({ userId: "returning_1", orgId: "elsewhere" }); // a person, but not in test_org
     expect((await callMcp(`Bearer ${token}`)).status).toBe(403);
-    await addMembership("returning_1", DEFAULT_IDENTITY.orgId, "member");
+    await addMembership("returning_1", DEFAULT_IDENTITY.orgId, "staff");
     expect((await callMcp(`Bearer ${token}`)).status).toBe(200);
   });
 });
@@ -125,8 +126,7 @@ describe("discovery documents", () => {
         resource: RESOURCE,
         authorization_servers: [ISSUER],
         bearer_methods_supported: ["header"],
-        // Step 16: the three scopes the tools need (src/security/scopes.ts).
-        scopes_supported: ["sales", "sales:write", "company:admin"],
+        scopes_supported: SCOPES.split(" "),
       });
     },
   );
@@ -145,7 +145,7 @@ describe("discovery documents", () => {
       expect(document.client_id_metadata_document_supported).toBe(true);
       expect(document.code_challenge_methods_supported).toContain("S256");
       expect(document.authorization_response_iss_parameter_supported).toBe(true);
-      expect(document.scopes_supported).toEqual(expect.arrayContaining(["sales", "offline_access"]));
+      expect(document.scopes_supported).toEqual(expect.arrayContaining([...SCOPES.split(" "), "offline_access"]));
     },
   );
 

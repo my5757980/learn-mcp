@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PBKDF2_ITERATIONS, hashPassword, verifyPassword } from "../src/auth/password";
 
-// Passwords are stored with Web Crypto PBKDF2, because the sign-in library's default needs more CPU
-// than the free plan allows (specs/step-04-auth/research.md, R10; contracts §8).
+// Passwords are stored with Web Crypto's PBKDF2, because the sign-in library's own default needs more CPU time than
+// Cloudflare's free plan allows (src/auth/password.ts).
 
 /** Decodes standard base64 into bytes. */
 function bytes(base64: string): Uint8Array {
@@ -55,10 +55,8 @@ describe("password storage", () => {
   });
 
   it("runs at 100,000 iterations in workerd", async () => {
-    // Research R10, as found on 2026-12-04: workerd has a check that refuses PBKDF2 counts above a
-    // limit ("Pbkdf2 failed: iteration counts above ..."), but it doesn't fire in local runs, where
-    // 100,001 is accepted. So new hashes use exactly 100,000, and the first live sign-in after the
-    // deploy confirms that count works on Cloudflare (tasks.md, T053).
+    // Cloudflare refuses PBKDF2 counts above 100,000, and a local workerd accepts them. So new hashes use exactly
+    // 100,000, and only a live sign-in can show a higher count failing.
     await expect(hashPassword("pw", 100_000)).resolves.toMatch(/^pbkdf2_sha256\$100000\$/);
   });
 });
