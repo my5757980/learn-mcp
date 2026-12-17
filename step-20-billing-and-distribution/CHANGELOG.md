@@ -1,10 +1,20 @@
 # Changelog
 
 Every release of this server, newest first: step 18 released 1.0.0 and 1.0.1, step 19 released 1.1.0
-and 1.1.1, and step 20 released 1.2.0 to 1.2.3. The version is the one in `package.json` and in the
+and 1.1.1, and step 20 released 1.2.0 to 1.2.4. The version is the one in `package.json` and in the
 server's `serverInfo`, and each deploy tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
+
+## 1.2.4
+
+- Connecting is quick and no longer fails by chance. In the live test of 1.2.3, Claude once said that it
+  "couldn't finish connecting": it waits 10 seconds for its token, and the server needed as long. A
+  connection makes some 25 calls to the sign-in database, one after the other, and that database was in
+  Singapore while Claude's requests arrive in Virginia. The sign-in database is now in the eastern US, next
+  to the business database, and requests are handled there too ([RELEASE.md](RELEASE.md), "Where it runs").
+- Nobody has to sign in again: the accounts, the connections and the signing keys moved along. Going back
+  to 1.2.3 or earlier also goes back to the old sign-in database, without what changed since the move.
 
 ## 1.2.3
 

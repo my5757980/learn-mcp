@@ -104,6 +104,11 @@
     they are the README's and the prompts' own. Released as 1.2.2. The second live test showed that claude.ai
     gives its model the tools' names and the skills' descriptions up front, and not this text. A third skill
     would reach it, but the step doesn't ask for one, so there the person names Stockroom (`BILLING.md`).
+17. **Requests run next to the databases.** The live test's last connection from Claude failed: the token
+    request made 24 sign-in database calls in a row from Virginia to Singapore, and Claude stops waiting at
+    10 seconds. A D1 database can't be moved, so production has a new one in the eastern US, beside Neon,
+    with every row copied, and `placement` runs the Worker there for every caller. Putting only the Worker
+    next to the old database would have made each Neon call slow instead. Released as 1.2.4.
 
 ## Interfaces
 

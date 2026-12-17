@@ -10,7 +10,8 @@ computer.
 
 ## One-time setup
 
-- [ ] **Resources** (Claude runs these): the D1 sign-in database and KV namespace (their IDs go into
+- [ ] **Resources** (Claude runs these): the D1 sign-in database, made with
+      `--primary-location-hint enam` ("Where it runs" below), and the KV namespace (their IDs go into
       `environments.ts`), the D1 auth migrations (`npm run db:auth:production`), the Neon branch
       `step-20` from `step-19` and its migrations (`npm run db:migrate:all:production`), the
       embeddings, and the made-up people (`npm run people:production`).
@@ -96,6 +97,21 @@ npm run rollout:production -- <previous version ID>=100
       longer exists.
 - [ ] Note the rollback, its reason and the version IDs in CHANGELOG.md and NOTES.md, fix the cause,
       and release again as a new version.
+
+## Where it runs
+
+Everything that one request needs is in the eastern US: Neon's project (AWS `us-east-1`), the D1 sign-in
+database (location hint `enam`) and, through `region` in [environments.ts](environments.ts), the Worker.
+Left alone, a Worker runs next to the caller, and D1 puts a new database next to whoever creates it. Both
+are wrong here: one connection from Claude or ChatGPT makes some 25 calls to the sign-in database, one
+after the other, so the distance counts 25 times. The first database was in Singapore, and connecting
+from Claude took 4 to 10 seconds. Claude gives up at 10.
+
+- **Check it:** the answer's `cf-placement` header names the data center that handled the request, and a
+  trace's `d1_all` spans name the database's (`served_by_region`).
+- **Only requests move.** The queues, the Workflow and the hourly job run where Cloudflare starts them.
+- **A database can't be moved.** The way is a new one with the right hint, its migrations, a copy of the
+  rows, and a release with its ID. If Neon's project ever moves, change `region` with it.
 
 ## Custom domain
 

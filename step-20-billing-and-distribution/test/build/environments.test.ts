@@ -98,6 +98,11 @@ describe.each(MODES)("cloudflare.config.ts, %s mode", (mode) => {
     expect(worker.compatibilityDate).toBe(WORKERS.production.compatibilityDate);
   });
 
+  it("runs production next to its databases, and names no region locally", () => {
+    // Step 20: connecting makes some 25 sign-in database calls, one after the other, and Claude waits 10 seconds.
+    expect(worker.placement).toEqual(mode === "production" ? { region: "aws:us-east-1" } : undefined);
+  });
+
   it("gives deployed modes no local connection string", () => {
     if (mode !== "production") return;
     expect(worker.env.HYPERDRIVE).toEqual({ type: "hyperdrive", id: environment.hyperdrive.shared });

@@ -98,6 +98,7 @@ server.
 | A bulk import never finishes | The import's `import.*` lines and the trace's `queue.send` span | The queue's backlog, and the dead-letter queue's lines (`import.dead.*`) |
 | A report stays at "building" | `report.step.error` lines and the trace's `workflow.create` span | The Workflow's instance in the dashboard (errored or terminated), and what `get_report_status` says |
 | A webhook isn't delivered | `event.delivery_failed` (with `reason`, and `final` once it gave up) | `event.budget_exhausted`, the events dead-letter queue, and the hourly `outbox.relay` line (the cron at minute 7) |
+| A client can't finish connecting | The trace of `POST /api/auth/oauth2/token` | `canceled` near 10 seconds: the client gave up waiting. Its D1 spans show how long each call took and from which region (RELEASE.md, "Where it runs") |
 | A call is slow | The trace | Which span took the time: `neon.transaction`, a D1 or KV call, or a fetch |
 
 ## What never goes in a log line or a span

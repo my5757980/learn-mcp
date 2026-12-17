@@ -72,6 +72,8 @@ function worker(environment: Environment, local?: LocalMode) {
     entrypoint,
     // Step 17: logs and traces, the same in every environment.
     observability: { enabled: true, traces: { enabled: true } },
+    // Step 20: requests are handled next to the databases, not next to the caller (environments.ts).
+    ...(environment.region === undefined ? {} : { placement: { region: environment.region } }),
     triggers: workerTriggers,
     env: {
       BETTER_AUTH_URL: bindings.text(environment.betterAuthUrl),

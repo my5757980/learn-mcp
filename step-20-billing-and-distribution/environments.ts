@@ -26,6 +26,11 @@ export interface Environment {
   betterAuthUrl: string;
   /** The D1 sign-in database. */
   d1: { name: string; id: string };
+  /**
+   * Step 20: the cloud region the Worker runs next to, where its databases are. Without it a Worker runs
+   * next to the caller, and each database call crosses the distance (RELEASE.md, "Where it runs").
+   */
+  region?: string;
   /** The KV namespace for company settings and other small cached values. */
   cache: { name: string; id: string };
   /** The Hyperdrive configurations: the shared database and the dedicated company's (tenant_saffron). */
@@ -49,7 +54,9 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
   production: {
     workerName: "learn-mcp-step-20",
     betterAuthUrl: "https://learn-mcp-step-20.yaseen-fde4.workers.dev",
-    d1: { name: "learn-mcp-step-20-auth", id: "8c93fdd1-4bd4-4ec1-a06f-11973637aacb" },
+    // Both databases are in the eastern US: Neon's project, and this one, made with the location hint enam.
+    region: "aws:us-east-1",
+    d1: { name: "learn-mcp-step-20-auth-us", id: "2733dbd1-12c2-49f5-9148-342812dc643d" },
     cache: { name: "learn-mcp-step-20-cache", id: "8b668c69131d46349c58233f4c317d12" },
     hyperdrive: { shared: "63bdaa5286d241fbbf79294237f4602e", saffron: "facc18d9488f4e82877b2ed33e555f77" },
     callLimitNamespace: "1020",

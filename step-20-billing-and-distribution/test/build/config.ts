@@ -31,6 +31,7 @@ export interface WorkerConfig {
   compatibilityDate: string;
   entrypoint: string;
   observability: unknown;
+  placement?: unknown;
   triggers: Entry[];
   env: Record<string, Entry>;
   exports: Record<string, Entry>;
