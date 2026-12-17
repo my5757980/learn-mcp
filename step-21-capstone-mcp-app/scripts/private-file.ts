@@ -1,6 +1,6 @@
-// Step 20: a file with secrets in it, for a tool that takes or keeps them only in a file, such as cf with
-// several at once. It is in a new private folder, and the folder is removed when the tool ends, however it
-// ends. Ctrl-C, or closing the window, stops Node without running a `finally`, so those are handled too.
+// A file with secrets in it, for a tool that takes them only from a file, such as cf with several at once. It is in a
+// new private folder, and the folder is removed when the tool ends, however it ends. Ctrl-C, or closing the window,
+// stops Node without running a `finally`, so those are handled too.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

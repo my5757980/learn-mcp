@@ -1,19 +1,16 @@
-// The migration runner (FR-005, research R5): applies the numbered files in db/migrations/, in
-// order, each one at most once, and records each with its checksum in meta.schema_migrations.
+// The migration runner: applies the numbered files in db/migrations/, in order, each one at most once, and records each
+// with its checksum in meta.schema_migrations.
 //
-// It takes a connected client and the files' text, and never touches the file system, so the same
-// code runs in Node (scripts/migrate.ts and the tests' global setup) and in workerd
-// (test/migrations.test.ts). Node runs this file directly, which is why it uses only erasable
-// TypeScript.
+// It takes a connected client and the files' text, and never touches the file system, so the same code runs in Node
+// (scripts/migrate.ts and the tests' global setup) and in workerd (test/migrations.test.ts). Node runs this file
+// directly, which is why it uses only erasable TypeScript.
 //
 // The rules, all checked before anything runs:
-// - Names look like 0003_second_normal_form.sql, with numbers that only go up.
-// - A file that was applied must not have changed. Editing an applied migration would leave the
-//   databases that ran the old version different from the ones that run the new one, so a change
-//   is always a new file.
+// - Names look like 0003_purchase_orders.sql, with numbers that only go up.
+// - A file that was applied must not have changed. Editing an applied migration would leave the databases that ran the
+//   old version different from the ones that run the new one, so a change is always a new file.
 // - A file that was applied must still exist.
-// Each new file then runs in its own transaction, together with its record, so a failing file
-// leaves no change at all.
+// Each new file then runs in its own transaction, together with its record, so a failing file leaves no change at all.
 
 /** The part of a pg client the runner uses. */
 export interface QueryClient {
@@ -129,35 +126,4 @@ async function checksum(sql: string): Promise<string> {
   const bytes = new TextEncoder().encode(sql.replace(/\r\n/g, "\n"));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** One tenant database for applyMigrationsToEvery: a name for the messages, and a connected client. */
-export type TenantDatabase = { name: string; client: QueryClient };
-
-/** What a run did in one database. */
-export type DatabaseResult = { name: string } & MigrationResult;
-
-/**
- * Applies the same migrations to every tenant database, in the order given (step 07, FR-018;
- * contracts/db-scripts.md): the shared database first, then each dedicated one. It stops at the
- * first failure, with an error that names the database and the migration. Each migration runs in
- * its own transaction, so nothing is half applied, and the next run carries on where this one
- * stopped. The log lines start with the database's name.
- */
-export async function applyMigrationsToEvery(
-  databases: TenantDatabase[],
-  migrations: Migration[],
-  log: (line: string) => void,
-): Promise<DatabaseResult[]> {
-  const results: DatabaseResult[] = [];
-  for (const { name, client } of databases) {
-    try {
-      const result = await applyMigrations(client, migrations, (line) => log(`${name}: ${line}`));
-      results.push({ name, ...result });
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new MigrationError(`${name}: ${reason} The databases before it are migrated; run the command again once it is fixed.`);
-    }
-  }
-  return results;
 }
