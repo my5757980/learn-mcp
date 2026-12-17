@@ -1,0 +1,78 @@
+# Step 21's tests, on every push and pull request that touches step 21 (specs/step-21-capstone-mcp-app/tasks.md).
+#
+# 1. test: the typecheck and every test. The server's tests run in the Workers runtime with a PostgreSQL of their own
+#    and no network, so they need no login and no secret.
+# 2. build: each environment's build, then `cf deploy --prebuilt --dry-run`, which checks it without credentials, so a
+#    release from this commit is known to build.
+name: Step 21 release
+
+on:
+  push:
+    paths:
+      - "step-21-capstone-mcp-app/**"
+      - ".github/workflows/step-21-release.yml"
+  pull_request:
+    paths:
+      - "step-21-capstone-mcp-app/**"
+      - ".github/workflows/step-21-release.yml"
+  # By hand too (Actions, "Step 21 release", "Run workflow"): GitHub can pause a fork's workflows, and the pushes made
+  # meanwhile are never tested afterwards.
+  workflow_dispatch:
+
+# A newer push makes an older run of the same branch pointless.
+concurrency:
+  group: step-21-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+defaults:
+  run:
+    working-directory: step-21-capstone-mcp-app
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      # GitHub's Ubuntu 24.04 image has PostgreSQL 16 already. Installing it is only for an image that doesn't.
+      - name: PostgreSQL 16
+        run: |
+          PG_BIN=/usr/lib/postgresql/16/bin
+          [ -x "$PG_BIN/initdb" ] || { sudo apt-get update && sudo apt-get install -y postgresql-16; }
+          echo "PG_BIN=$PG_BIN" >> "$GITHUB_ENV"
+      - run: npm ci
+      # The tests read the secrets' names from .dev.vars; the example's placeholders are enough.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        environment: [staging, production]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - name: Build for ${{ matrix.environment }}
+        run: npm run build:${{ matrix.environment }}
+      - name: Check the build without credentials
+        run: npx cf deploy --prebuilt --dry-run
