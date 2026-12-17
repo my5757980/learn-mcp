@@ -18,6 +18,9 @@ on:
     paths:
       - "step-20-billing-and-distribution/**"
       - ".github/workflows/step-20-tests.yml"
+  # By hand too (Actions, "Step 20 tests", "Run workflow"): GitHub can pause a fork's workflows, and the
+  # pushes made meanwhile are never tested afterwards.
+  workflow_dispatch:
 
 # A newer push makes an older run of the same branch pointless, since nothing here deploys.
 concurrency:
