@@ -1,7 +1,6 @@
-// The page where an invited person accepts an invitation (specs/step-07-multi-tenancy/contracts/
-// pages.md; FR-030, FR-031). Its routes are in src/auth/page-routes.ts, beside step 06's pages, and it
-// has their look, their headers and their escaping. It is a browser page with a session cookie: it
-// never sees an MCP token.
+// The page where an invited person accepts an invitation. Its routes are in src/auth/page-routes.ts, beside the
+// other pages, and it has their look, their headers and their escaping. It is a browser page with a session
+// cookie: it never sees an MCP token.
 
 import { errorLine, escapeHtml, layout } from "./pages";
 
@@ -16,7 +15,7 @@ export const INVITATION_NOT_VALID = "This invitation link isn't valid.";
  * expired, or for another email. It names no company, so a link tells no one else anything.
  */
 export const INVITATION_REFUSED =
-  "This invitation can't be used by the account you're signed in with. Ask the company's admin for a new link.";
+  "This invitation can't be used by the account you're signed in with. Ask the company's manager for a new link.";
 
 /** The page's address for one invitation. */
 export function invitationPath(id: string): string {
@@ -26,7 +25,7 @@ export function invitationPath(id: string): string {
 /** What the page says once the person has joined. */
 export function acceptedMessage(company: string, role: string): string {
   return (
-    `You are now a member of ${company} as ${role}. To use it in Claude or ChatGPT, disconnect the Stockroom ` +
+    `You now belong to ${company} as ${role}. To use it in Claude or ChatGPT, disconnect the Stockroom ` +
     `server, connect it again, and pick ${company}.`
   );
 }

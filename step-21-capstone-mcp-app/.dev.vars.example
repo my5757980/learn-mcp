@@ -1,28 +1,14 @@
 # Copy this file to .dev.vars (git-ignored) and put in real values. Never commit .dev.vars.
 #
-# BETTER_AUTH_SECRET signs the sign-in sessions and encrypts the token-signing keys. It must be at
-# least 32 random characters; the server refuses to start sign-in with anything shorter, including
-# this placeholder. Make one with:
+# BETTER_AUTH_SECRET signs the sign-in sessions and encrypts the keys that sign the access tokens. It must be at least
+# 32 random characters: the server refuses to run with anything shorter, this placeholder included. Make one with:
 #   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 BETTER_AUTH_SECRET=change-me
 #
-# Step 16: CONFIRM_STATE_KEY seals the confirmations of destructive tools (src/security/confirm.ts). At
-# least 32 random characters, different from BETTER_AUTH_SECRET; made the same way.
+# CONFIRM_STATE_KEY seals the confirmations that some tools ask for (src/security/confirm.ts). At least 32 random
+# characters, made the same way, and different from BETTER_AUTH_SECRET.
 CONFIRM_STATE_KEY=change-me
 #
-# Step 20: Stripe, in test mode only (BILLING.md, "Setting up Stripe"). With these placeholders the server
-# runs, counts usage and enforces the limits, and says that payments aren't set up. The key comes from
-# your own Stripe sandbox's dashboard and the signing secret from its webhook endpoint. A live key is
-# never accepted.
-STRIPE_SECRET_KEY=change-me
-STRIPE_WEBHOOK_SECRET=change-me
-#
-# Step 18: BETTER_AUTH_URL isn't here any more. cloudflare.config.ts sets it in every mode, from
-# environments.ts (http://localhost:8787 for npm run dev), and cf dev takes only the secrets above from
-# this file. The deployed secrets are set by npm run secrets:production
-# (scripts/set-secrets.ts) and npm run stripe:setup:production (scripts/stripe-setup.ts), never from
-# this file.
-#
-# There is no database line here. The Worker reaches Neon only through the HYPERDRIVE and
-# HYPERDRIVE_SAFFRON bindings, and `npm run dev` points them at the step-21-dev branch from .env
-# (see .env.example).
+# The server's address isn't a secret: cloudflare.config.ts sets it in every mode, from environments.ts. The deployed
+# secrets are made by npm run secrets:staging and npm run secrets:production (scripts/set-secrets.ts), never from here.
+# The database isn't here either: npm run dev reads its address from .env (see .env.example).

@@ -1,15 +1,13 @@
-// npm run db:auth:local and db:auth:production (step 18; step 20 has no staging): applies the sign-in schema
-// in migrations/ to one environment's D1 database with `cf d1 migrations apply`, which takes the
-// database's ID, not its name, and writes to the remote database unless --local is given
-// (AGENTS.md, Working in a step). The ID comes from environments.ts, so a mode can only ever reach
-// its own database. The tests apply the same files inside workerd (test/setup.ts), so a test can't
-// pass against a schema a deployed Worker doesn't have.
+// npm run db:auth:local, db:auth:staging and db:auth:production: applies the sign-in schema in migrations/ to one
+// environment's D1 database. `cf d1 migrations apply` takes the database's ID, not its name, and writes to the remote
+// database unless it gets --local. The ID comes from environments.ts, so a mode can only reach its own database. The
+// tests apply the same files (test/setup.ts), so they can't pass against a schema that no deployed Worker has.
 import { ENVIRONMENTS, LOCAL, NOT_CREATED } from "../environments.ts";
 import { CfError, runCf } from "./run-cf.ts";
 
 const mode = process.argv[2];
-if (mode !== "development" && mode !== "production") {
-  console.error("Say which environment: development (npm run dev's local D1) or production.");
+if (mode !== "development" && mode !== "staging" && mode !== "production") {
+  console.error("Say which environment: development (npm run dev's local D1), staging or production.");
   process.exit(1);
 }
 

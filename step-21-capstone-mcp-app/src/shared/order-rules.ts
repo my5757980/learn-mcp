@@ -1,40 +1,49 @@
-// The rules for a new order (research R4). create_order's input schema and the order form both use
-// them, so the form can't accept what the tool would refuse. This module imports nothing, so the
-// form's bundle gets none of the server's code. src/sales/orders.ts and src/sales/periods.ts
-// re-export what moved here from them, so their importers didn't change.
+// The rules of a purchase order: where it can stand, and who may move it where. Shared by the server, which
+// enforces them (src/inventory/orders.ts), and the order card, which shows only the buttons that would work.
 
-/** A product code, such as P-01: the input schemas and the catalog use the same rule. */
-export const PRODUCT_CODE_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+import type { Role } from "../tenant";
 
-/** The largest customer number, as Postgres stores it (integer). */
-export const MAX_CUSTOMER_ID = 2_147_483_647;
+/** Where an order can stand. The database checks the same words (db/migrations/0004_purchase_orders.sql). */
+export const ORDER_STATUSES = ["waiting_for_approval", "approved", "sent", "partly_received", "received", "cancelled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-/** The most lines one order may have: the rest go in another order. */
-export const MAX_LINES = 20;
+/** The states in words. */
+export const ORDER_STATUS_WORDS: Readonly<Record<OrderStatus, string>> = {
+  waiting_for_approval: "waiting for approval",
+  approved: "approved, not sent yet",
+  sent: "sent, waiting for the goods",
+  partly_received: "partly received",
+  received: "received",
+  cancelled: "cancelled",
+};
 
-/** The largest quantity one line may have. */
-export const MAX_QUANTITY = 1_000;
+/** The states of an order that isn't finished: goods may still come. */
+export const OPEN_STATUSES = ["waiting_for_approval", "approved", "sent", "partly_received"] as const satisfies readonly OrderStatus[];
 
-/** A YYYY-MM-DD date. The input schemas use the same pattern, then check the calendar too. */
-export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** What can be done to an order, and the states it can be done in. */
+export const ORDER_ACTIONS = {
+  approve: ["waiting_for_approval"],
+  // Also for an order that was sent already, when the supplier gives a new date.
+  send: ["approved", "sent", "partly_received"],
+  // A supplier sometimes brings the goods before anybody has marked the order as sent.
+  receive: ["approved", "sent", "partly_received"],
+  cancel: ["waiting_for_approval", "approved", "sent", "partly_received"],
+} as const satisfies Record<string, readonly OrderStatus[]>;
+export type OrderAction = keyof typeof ORDER_ACTIONS;
 
-/**
- * True for a real calendar date written YYYY-MM-DD, from 0001-01-01 to 9999-12-31, so 2026-02-30
- * and 2026-13-01 are refused before Postgres sees them. setUTCFullYear keeps years below 100 as
- * they are, where Date.UTC would read 0050 as 1950.
- */
-export function isRealDate(text: string): boolean {
-  if (!DATE_PATTERN.test(text)) return false;
-  const [year, month, day] = text.split("-").map(Number);
-  if (year < 1) return false;
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+/** The actions that commit the company's money or take it back, so only a manager may. */
+const MANAGERS_ONLY: ReadonlySet<OrderAction> = new Set(["approve", "cancel"]);
+
+/** Whether the order's state allows the action. */
+export function stateAllows(action: OrderAction, status: OrderStatus): boolean {
+  return (ORDER_ACTIONS[action] as readonly OrderStatus[]).includes(status);
 }
 
-// How create_order words each refusal, for the model. The form says the same limits in its own
-// words beside each field.
-export const CUSTOMER_ERROR = `customer_id must be a customer number, a whole number from 1 to ${MAX_CUSTOMER_ID}`;
-export const PRODUCT_ERROR = "product_code must be a product code of 1 to 32 letters, digits, - or _, such as P-01";
-export const QUANTITY_ERROR = `quantity must be a whole number from 1 to ${MAX_QUANTITY.toLocaleString("en-US")}`;
-export const DATE_ERROR = "order_date must be a real date written YYYY-MM-DD, such as 2026-12-01";
+/** What this person may do with an order in this state: what the card shows buttons for. */
+export function allowedActions(status: OrderStatus, role: Role): Record<OrderAction, boolean> {
+  const may = (action: OrderAction) => stateAllows(action, status) && (role === "manager" || !MANAGERS_ONLY.has(action));
+  return { approve: may("approve"), send: may("send"), receive: may("receive"), cancel: may("cancel") };
+}
+
+/** The most products on one order. */
+export const MAX_ORDER_LINES = 50;

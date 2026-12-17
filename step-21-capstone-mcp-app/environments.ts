@@ -1,90 +1,87 @@
-// Step 18: what differs between dev and the deployed environments (specs/step-18-deploy-and-test/plan.md,
-// decisions 2 and 4). cloudflare.config.ts builds each mode's complete configuration from this table,
-// and the scripts read it for names and IDs, so a name or an ID is written in one place only.
+// What differs between this computer, staging and production. cloudflare.config.ts builds each mode's whole
+// configuration from this table, and the scripts read it for names and IDs, so a name or an ID is written
+// in one place only.
 //
-// Step 20 deploys production only, as step 19 did, and to a Cloudflare account of its own: the account
-// of steps 16 to 19 holds 10 of its 10 Hyperdrive configurations, and those steps stay live while they
-// are graded (specs/step-20-billing-and-distribution/spec.md, Constraints).
+// Every environment owns its resources: its own Worker, sign-in database, queues, Neon branch, Hyperdrive
+// configuration, secrets and call counters. Nothing here is a secret: the IDs only name resources in the
+// account, and the secrets themselves are set from the learner's own terminal (scripts/set-secrets.ts).
 //
-// Every environment owns its resources: its own Worker, D1 sign-in database, KV namespace, queues,
-// Workflow, Neon branch, Hyperdrive configurations, secrets and call-limit counter. Nothing here is a
-// secret: the IDs only name resources in the account, and the secrets themselves are set with
-// `cf workers secrets update` from the learner's own terminal (scripts/set-secrets.ts). Node 26 runs
-// the scripts that import this file directly, so it uses no TypeScript-only syntax beyond types.
+// Node 26 runs the scripts that import this file directly, so it uses no TypeScript-only syntax beyond types.
 
 /** The modes that deploy to Cloudflare. */
-export type DeployedMode = "production";
+export type DeployedMode = "staging" | "production";
 
 /** The modes that run on the learner's computer: `cf dev` (development) and Vitest (test). */
 export type LocalMode = "development" | "test";
 
 /** One environment's names and IDs. */
 export interface Environment {
-  /** The Worker's name. Queue and Workflow names start with it (src/shared/resource-names.ts). */
+  /** The Worker's name. Its queues' names start with it (src/shared/resource-names.ts). */
   workerName: string;
-  /** The server's public origin: Better Auth's base URL and the token audience's origin. */
+  /** The server's public origin: Better Auth's base URL, and the origin of the tokens' audience. */
   betterAuthUrl: string;
-  /** The D1 sign-in database. */
+  /** The D1 database for sign-in: people, companies, roles, invitations and OAuth. */
   d1: { name: string; id: string };
+  /** The Hyperdrive configuration that reaches this environment's Neon branch. */
+  hyperdrive: string;
   /**
-   * Step 20: the cloud region the Worker runs next to, where its databases are. Without it a Worker runs
-   * next to the caller, and each database call crosses the distance (RELEASE.md, "Where it runs").
+   * The cloud region the Worker runs next to, where its databases are. Without it a Worker runs next to the
+   * caller, and each database call crosses the distance (RELEASE.md, "Where it runs").
    */
   region?: string;
-  /** The KV namespace for company settings and other small cached values. */
-  cache: { name: string; id: string };
-  /** The Hyperdrive configurations: the shared database and the dedicated company's (tenant_saffron). */
-  hyperdrive: { shared: string; saffron: string };
-  /** The call limit's namespace: a number unique in the account, so no two environments share a counter. */
-  callLimitNamespace: string;
-  /** The Neon branch in the learn-mcp-2 project that the Hyperdrive configurations reach. */
+  /** The two rate limits' namespaces: numbers unique in the account, so no two environments share a counter. */
+  limits: { calls: string; changes: string };
+  /** The branch of the stockroom-inventory Neon project that the Hyperdrive configuration reaches. */
   neonBranch: string;
-  /**
-   * Step 20: whether the chat may show plans, prices and upgrade links. "off" is for a server listed in
-   * ChatGPT's directory, whose rules don't allow them; the limits stay (DISTRIBUTION.md).
-   */
-  upgradeLinks: "on" | "off";
 }
 
-/** A resource that hasn't been created yet; deploying with one fails instead of reaching another's. */
+/** A resource that hasn't been created yet. Deploying with one fails instead of reaching another's. */
 export const NOT_CREATED = "not-created-yet";
 
-/** Production, on its own workers.dev address (the learner has no custom domain). */
+/** Both databases are in the eastern US: the Neon project, and the D1 databases made with the hint enam. */
+const NEXT_TO_THE_DATABASES = "aws:us-east-1";
+
 export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
+  // Where every change goes first, with made-up people and data of its own.
+  staging: {
+    workerName: "learn-mcp-step-21-staging",
+    betterAuthUrl: "https://learn-mcp-step-21-staging.yaseen-fde4.workers.dev",
+    d1: { name: "learn-mcp-step-21-staging-auth", id: NOT_CREATED },
+    hyperdrive: NOT_CREATED,
+    region: NEXT_TO_THE_DATABASES,
+    limits: { calls: "2111", changes: "2112" },
+    neonBranch: "staging",
+  },
+  // What clients connect to, on its workers.dev address (the learner has no custom domain).
   production: {
     workerName: "learn-mcp-step-21",
     betterAuthUrl: "https://learn-mcp-step-21.yaseen-fde4.workers.dev",
-    // Both databases are in the eastern US: Neon's project, and this one, made with the location hint enam.
-    region: "aws:us-east-1",
-    d1: { name: "learn-mcp-step-21-auth-us", id: NOT_CREATED },
-    cache: { name: "learn-mcp-step-21-cache", id: NOT_CREATED },
-    hyperdrive: { shared: NOT_CREATED, saffron: NOT_CREATED },
-    callLimitNamespace: "1021",
-    neonBranch: "step-21",
-    upgradeLinks: "on",
+    d1: { name: "learn-mcp-step-21-auth", id: NOT_CREATED },
+    hyperdrive: NOT_CREATED,
+    region: NEXT_TO_THE_DATABASES,
+    limits: { calls: "2101", changes: "2102" },
+    neonBranch: "production",
   },
 };
 
 /**
- * Dev and the tests: everything runs locally (D1, KV, queues, the Workflow and the Durable Object
- * are simulated), and Hyperdrive's local connection strings come from .env (`npm run db:connector`),
- * pointing at the step-21-dev branch. The IDs are only local names.
+ * Dev and the tests: D1, the queues and the rate limits are simulated on this computer, and Hyperdrive's
+ * local connection string comes from .env (`npm run db:connector`), pointing at the dev branch. The IDs are
+ * only local names.
  */
 export const LOCAL: Environment = {
   workerName: "learn-mcp-step-21-dev",
   betterAuthUrl: "http://localhost:8787",
-  // cf's D1 commands take only an ID shaped like a real one, even for --local, so the local
-  // database has a made-up UUID that no remote database has.
+  // cf's D1 commands take only an ID shaped like a real one, even for --local, so the local database has a
+  // made-up UUID that no remote database has.
   d1: { name: "learn-mcp-step-21-dev-auth", id: "00000000-0000-4000-8000-000000003021" },
-  cache: { name: "learn-mcp-step-21-dev-cache", id: "learn-mcp-step-21-dev-cache" },
-  hyperdrive: { shared: "learn-mcp-step-21-dev", saffron: "learn-mcp-step-21-dev-saffron" },
-  callLimitNamespace: "3021",
-  neonBranch: "step-21-dev",
-  upgradeLinks: "on",
+  hyperdrive: "learn-mcp-step-21-dev",
+  limits: { calls: "2191", changes: "2192" },
+  neonBranch: "dev",
 };
 
 /** The environment for a deployed mode, or an error for anything else, so a typo can't deploy. */
 export function deployedEnvironment(mode: string | undefined): Environment {
-  if (mode === "production") return ENVIRONMENTS[mode];
-  throw new Error(`Unknown mode "${mode}": use production (step 20 has no staging).`);
+  if (mode === "staging" || mode === "production") return ENVIRONMENTS[mode];
+  throw new Error(`Unknown mode "${mode}": use staging or production.`);
 }

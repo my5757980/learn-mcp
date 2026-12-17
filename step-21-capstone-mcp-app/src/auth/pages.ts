@@ -1,5 +1,4 @@
-// The sign-in and consent pages: plain HTML forms with no scripts (research R12;
-// specs/step-04-auth/contracts/http-and-mcp.md, section 5).
+// The sign-in and consent pages: plain HTML forms with no scripts.
 //
 // App names, company names and the signed query all come from outside this code, so every value
 // is HTML-escaped where it is written. The pages load nothing and run nothing, and the security
@@ -17,7 +16,7 @@ export function escapeHtml(value: string): string {
 
 /**
  * The headers on every page. There is no form-action directive on purpose: Chrome applies it to
- * the redirect after a form post, which would block the redirect back to the app (research R12).
+ * the redirect after a form post, which would block the redirect back to the app.
  *
  * Referrer-Policy is same-origin, not no-referrer: under no-referrer, browsers send `Origin: null`
  * on a form post, so the Origin check would refuse every real sign-in. same-origin keeps the real
@@ -131,7 +130,7 @@ export function renderChooseCompany(options: {
     "Choose a company",
     `<h1>Which company is this connection for?</h1>
 ${errorLine(options.error)}
-<p>You belong to more than one company. The app will read sales data and record orders in the company you choose, and in no other.</p>
+<p>You belong to more than one company. The app will read and record stock and orders in the company you choose, and in no other.</p>
 <form method="post" action="/choose-company">
 ${oauthField(options.oauthQuery)}
 ${choices}
@@ -153,11 +152,11 @@ export function renderConsent(options: {
 }): string {
   return layout(
     "Allow access",
-    `<h1>Allow access to your sales data?</h1>
-<p>${escapeHtml(options.appName)} wants to read your company's Stockroom sales data and record new orders.</p>
+    `<h1>Allow access to your stockroom?</h1>
+<p>${escapeHtml(options.appName)} wants to read your company's stock, suppliers and purchase orders, and to record changes to them.</p>
 <p>From: ${escapeHtml(options.host)}</p>
 <p>Company: ${escapeHtml(options.companyName)}</p>
-<p class="muted">If you allow it, the app can read this company's sales data and settings, and record new orders in it. If you are an admin, it can also change the company's settings, and invite, list and remove its members. It can't change or delete the orders already there. Access lasts until you disconnect it.</p>
+<p class="muted">If you allow it, the app can do what you can do here. Staff can see this company's stock, suppliers and orders, record stock and make orders. Managers can also change products, prices and settings, approve orders, and invite and remove people. What was recorded stays in the history. Access lasts until you disconnect it.</p>
 <form method="post" action="/consent">
 ${oauthField(options.oauthQuery)}
 <input type="hidden" name="organizationId" value="${escapeHtml(options.orgId)}">

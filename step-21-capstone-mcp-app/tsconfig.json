@@ -8,10 +8,10 @@
     "noEmit": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    // db/ and scripts/ also run in Node 26, which strips the types itself and needs the real .ts
-    // file names in relative imports. noEmit makes this allowed.
+    // db/ and scripts/ also run in Node 26, which strips the types itself and needs the real .ts file names in relative
+    // imports. noEmit makes this allowed.
     "allowImportingTsExtensions": true,
-    // Step 18: the Worker's types come from `cf workers types` (.cloudflare/types, in include below).
+    // The Worker's own types come from `cf workers types` (.cloudflare/types, in include below).
     "types": ["node"]
   },
   "include": [
@@ -27,6 +27,6 @@
     "vitest.widgets.config.ts",
     "auth-schema.config.ts"
   ],
-  // Step 09: the screens and their tests use the DOM and JSX, so widgets/tsconfig.json checks them.
+  // The screens and their tests use the DOM and JSX, so widgets/tsconfig.json checks them.
   "exclude": ["test/widgets"]
 }

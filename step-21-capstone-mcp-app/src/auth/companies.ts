@@ -1,13 +1,14 @@
-// Companies (tenants) and memberships, read and written straight in D1
-// (specs/step-04-auth/data-model.md; research R6 and R7).
+// Companies (tenants) and who belongs to them, read and written straight in D1.
 //
-// Better Auth's organization plugin owns these tables. This file adds the step's own rules on top:
-// every person gets a personal company, and a role other than member or admin grants nothing.
-// Every query uses bound parameters (?1, ?2, ...), so no value is ever spliced into the SQL.
+// Better Auth's organization plugin owns these tables. This file adds the product's own rules on top: every
+// person gets a company of their own, and a role other than staff or manager grants nothing. Every query uses
+// bound parameters (?1, ?2, ...), so no value is ever spliced into the SQL.
 //
 // This file must not import "cloudflare:workers": src/auth/auth.ts uses it, and Better Auth's CLI
 // loads that file in Node to generate the schema.
 
+import { z } from "zod";
+import { readCursor, writeCursor } from "../shared/cursor";
 import { type Role, isRole, isSafeId } from "../tenant";
 
 /** One of a person's companies, with their role in it. */
@@ -24,7 +25,7 @@ export interface Account {
 }
 
 /**
- * How long an invitation link works: 48 hours (FR-031). invite_member writes invitations with this
+ * How long an invitation link works: 48 hours. invite_member writes invitations with this
  * expiry, and the organization plugin is configured with it too (src/auth/auth.ts).
  */
 export const INVITATION_LIFETIME_SECONDS = 48 * 60 * 60;
@@ -35,8 +36,9 @@ export function personalSlug(userId: string): string {
 }
 
 /**
- * Creates the person's personal company, with them as its admin, in one D1 batch. A batch runs as
- * one transaction, so either both rows are written or neither is.
+ * Creates the person's own company, with them as its manager, in one D1 batch. A batch runs as one
+ * transaction, so either both rows are written or neither is. A manager names it with
+ * update_company_settings.
  *
  * Both inserts are conditional: the company only when no company has the person's personal slug,
  * and the membership only when the company was just written. So calling it again, even from two
@@ -47,7 +49,7 @@ export async function createPersonalCompany(db: D1Database, account: Account): P
   const orgId = crypto.randomUUID();
   const now = new Date().toISOString(); // the D1 adapter stores dates as ISO text
   const owner = account.name.trim();
-  const name = owner === "" ? "Personal company" : `${owner}'s company`;
+  const name = owner === "" ? "My company" : `${owner}'s company`;
   try {
     await db.batch([
       db
@@ -60,7 +62,7 @@ export async function createPersonalCompany(db: D1Database, account: Account): P
       db
         .prepare(
           `INSERT INTO member (id, organizationId, userId, role, createdAt)
-           SELECT ?1, ?2, ?3, 'admin', ?4
+           SELECT ?1, ?2, ?3, 'manager', ?4
            WHERE EXISTS (SELECT 1 FROM organization WHERE id = ?2)`,
         )
         .bind(crypto.randomUUID(), orgId, account.id, now),
@@ -73,7 +75,7 @@ export async function createPersonalCompany(db: D1Database, account: Account): P
 }
 
 /**
- * Repairs a missing personal company, as when the sign-up hook failed (research R7). It writes
+ * Repairs a missing personal company, as when the sign-up hook failed. It writes
  * only when no company has the person's personal slug, so on a normal sign-in it is one read.
  */
 export async function ensurePersonalCompany(db: D1Database, account: Account): Promise<void> {
@@ -104,8 +106,8 @@ export async function listMemberships(db: D1Database, userId: string): Promise<M
 }
 
 /**
- * The person's role in one company, read on every /mcp request (research R6), or null when they
- * aren't a member. Any role other than member or admin is null too: it fails closed.
+ * The person's role in one company, read on every /mcp request, or null when they
+ * don't belong to it. Any role other than staff or manager is null too: it fails closed.
  */
 export async function lookupRole(db: D1Database, userId: string, orgId: string): Promise<Role | null> {
   const row = await db
@@ -130,30 +132,25 @@ export interface MemberPage {
   nextCursor?: string;
 }
 
-/** The most members one page holds (FR-015). */
+/** The most members one page holds. */
 export const MEMBERS_PER_PAGE = 50;
 
-/** A page marker this server didn't write, or one that was changed. */
-export class BadCursorError extends Error {
-  constructor() {
-    super("That page marker is not valid.");
-    this.name = "BadCursorError";
-  }
-}
+/** A join date as stored by this server: ISO 8601 in UTC, with or without milliseconds. */
+const STORED_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+/** Where a page ended: the last member's join date, as stored, and their membership ID. */
+const MemberPosition = z.tuple([z.string().regex(STORED_DATE), z.string().refine(isSafeId)]);
 
 /**
  * One page of a company's members, oldest first by (join date, membership ID), with each person's
- * name and email (data-model.md, "Member list"). Only member and admin rows are listed: any other
- * stored role grants nothing in this step.
- *
- * `cursor` is the previous page's nextCursor: the last row's join date and membership ID, in
- * base64url. It is checked before it reaches the query, and a bad one throws BadCursorError.
+ * name and email. Only staff and managers are listed: any other stored role grants nothing.
+ * `cursor` is the previous page's nextCursor.
  */
 export async function listMembers(db: D1Database, orgId: string, cursor?: string): Promise<MemberPage> {
-  const after = cursor === undefined ? null : readCursor(cursor);
+  const after = cursor === undefined ? null : readCursor(cursor, MemberPosition);
   const columns = `SELECT m.id AS id, u.name AS name, u.email AS email, m.role AS role, m.createdAt AS joinedAt
     FROM member m JOIN "user" u ON u.id = m.userId
-    WHERE m.organizationId = ?1 AND m.role IN ('member', 'admin')`;
+    WHERE m.organizationId = ?1 AND m.role IN ('staff', 'manager')`;
   // One row more than a page, to learn whether another page follows.
   const statement =
     after === null
@@ -163,7 +160,7 @@ export async function listMembers(db: D1Database, orgId: string, cursor?: string
             `${columns} AND (m.createdAt > ?2 OR (m.createdAt = ?2 AND m.id > ?3))
              ORDER BY m.createdAt, m.id LIMIT ?4`,
           )
-          .bind(orgId, after.joinedAt, after.id, MEMBERS_PER_PAGE + 1);
+          .bind(orgId, ...after, MEMBERS_PER_PAGE + 1);
   const { results } = await statement.all<{ id: string; name: string; email: string; role: string; joinedAt: string }>();
 
   const rows = results.slice(0, MEMBERS_PER_PAGE);
@@ -172,7 +169,7 @@ export async function listMembers(db: D1Database, orgId: string, cursor?: string
     .map((row) => ({ name: row.name, email: row.email, role: row.role as Role, joinedAt: isoDate(row.joinedAt) }));
   const last = rows.at(-1);
   return results.length > MEMBERS_PER_PAGE && last !== undefined
-    ? { members, nextCursor: writeCursor(last.joinedAt, last.id) }
+    ? { members, nextCursor: writeCursor([last.joinedAt, last.id]) }
     : { members };
 }
 
@@ -182,34 +179,40 @@ export async function companyName(db: D1Database, orgId: string): Promise<string
   return row?.name ?? null;
 }
 
-/** A join date as stored by this server: ISO 8601 in UTC, with or without milliseconds. */
-const STORED_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+/** Names the company. Only its own managers get here (update_company_settings). */
+export async function renameCompany(db: D1Database, orgId: string, name: string): Promise<void> {
+  await db.prepare(`UPDATE organization SET name = ?2 WHERE id = ?1`).bind(orgId, name).run();
+}
+
+/** How a history shows someone who isn't in the company any more. */
+export const FORMER_MEMBER = "a former member";
+
+/**
+ * The names behind the person IDs on a company's rows, for this company's members only. The business data holds IDs
+ * alone, so an ID that isn't a member here gives no name, whoever it belongs to. The list goes in as one JSON
+ * parameter, because D1 takes at most 100 parameters.
+ */
+export async function memberNames(db: D1Database, orgId: string, userIds: Iterable<string>): Promise<(userId: string) => string> {
+  const ids = [...new Set(userIds)];
+  const names = new Map<string, string>();
+  if (ids.length > 0) {
+    const { results } = await db
+      .prepare(
+        `SELECT u.id AS id, u.name AS name
+         FROM member m JOIN "user" u ON u.id = m.userId
+         WHERE m.organizationId = ?1 AND u.id IN (SELECT value FROM json_each(?2))`,
+      )
+      .bind(orgId, JSON.stringify(ids))
+      .all<{ id: string; name: string }>();
+    for (const row of results) names.set(row.id, row.name);
+  }
+  return (userId) => names.get(userId) ?? FORMER_MEMBER;
+}
 
 /** The stored date in the one ISO form the tool returns, or as stored if it isn't a date. */
 function isoDate(stored: string): string {
   const time = Date.parse(stored);
   return Number.isNaN(time) ? stored : new Date(time).toISOString();
-}
-
-function writeCursor(joinedAt: string, id: string): string {
-  return btoa(`${joinedAt}|${id}`).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-/** The position a cursor names. Anything but a stored date and a safe ID is refused. */
-function readCursor(cursor: string): { joinedAt: string; id: string } {
-  if (!/^[A-Za-z0-9_-]{1,200}$/.test(cursor)) throw new BadCursorError();
-  let text: string;
-  try {
-    const base64 = cursor.replaceAll("-", "+").replaceAll("_", "/");
-    text = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "="));
-  } catch {
-    throw new BadCursorError();
-  }
-  const parts = text.split("|");
-  const [joinedAt, id] = parts;
-  if (parts.length !== 2 || joinedAt === undefined || id === undefined) throw new BadCursorError();
-  if (!STORED_DATE.test(joinedAt) || Number.isNaN(Date.parse(joinedAt)) || !isSafeId(id)) throw new BadCursorError();
-  return { joinedAt, id };
 }
 
 /**

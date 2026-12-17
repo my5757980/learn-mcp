@@ -1,6 +1,4 @@
-// The routes behind the sign-in, company and consent pages (research R12;
-// specs/step-04-auth/contracts/http-and-mcp.md, section 5), and step 07 adds the invitation page
-// (specs/step-07-multi-tenancy/contracts/pages.md).
+// The routes behind the sign-in, company, consent and invitation pages.
 //
 // Better Auth's own endpoints accept only JSON, so a plain HTML form can't post to them. Each
 // form posts here instead. The route checks that the form came from this server's own page, turns
@@ -171,7 +169,7 @@ async function submitChooseCompany(request: Request, env: AuthEnv, getAuth: () =
 /**
  * POST /consent: Allow or Deny, forwarded to Better Auth's consent endpoint. An Allow binds the
  * session's active company, and another tab of the same browser can change it after this page
- * opened (found in the T092 review). So the company the page named must still be the one the
+ * opened. So the company the page named must still be the one the
  * connection would get; if not, nothing is granted.
  */
 async function submitConsent(request: Request, env: AuthEnv, getAuth: () => Auth): Promise<Response> {
@@ -202,7 +200,7 @@ async function submitConsent(request: Request, env: AuthEnv, getAuth: () => Auth
 }
 
 /**
- * GET /accept-invitation?id=…: the invitation page (specs/step-07-multi-tenancy/contracts/pages.md).
+ * GET /accept-invitation?id=…: the invitation page.
  * With no session it shows the sign-in forms and names nothing. With one, it shows the invitation
  * only when Better Auth says this person may accept it.
  */
@@ -269,8 +267,8 @@ async function submitInvitationCredentials(
 }
 
 /**
- * Accept: Better Auth's acceptInvitation, called on the server with the browser's session (research
- * R11). Over HTTP that endpoint stays off (DISABLED_PATHS). The page's own check runs first, so the
+ * Accept: Better Auth's acceptInvitation, called on the server with the browser's session.
+ * Over HTTP that endpoint stays off (DISABLED_PATHS). The page's own check runs first, so the
  * button accepts only what the page would show. Better Auth then checks the session, the email, the
  * status and the expiry again, adds the member with the invited role and closes the invitation.
  */
@@ -292,7 +290,7 @@ async function acceptOnPage(request: Request, env: AuthEnv, auth: Auth, id: stri
  * The invitation, if the signed-in person may accept it. Better Auth's getInvitation, called on the
  * server, checks that it exists, is pending and unexpired, is for the session's email, and that its
  * inviter is still a member. Then the inviter's role is read from D1 now: an invitation carries the
- * inviter's authority, so an admin who was demoted since can no longer add anyone (AGENTS.md,
+ * inviter's authority, so a manager who was demoted since can no longer add anyone (AGENTS.md,
  * authority at run time). null for every refusal, so they all get the same words.
  */
 async function usableInvitation(auth: Auth, env: AuthEnv, request: Request, id: string) {
@@ -303,7 +301,7 @@ async function usableInvitation(auth: Auth, env: AuthEnv, request: Request, id: 
     if (error instanceof APIError) return null;
     throw error;
   }
-  return (await lookupRole(env.DB, invitation.inviterId, invitation.organizationId)) === "admin" ? invitation : null;
+  return (await lookupRole(env.DB, invitation.inviterId, invitation.organizationId)) === "manager" ? invitation : null;
 }
 
 /** A 302 back to the invitation page, with the cookies Better Auth set: a new session, or a cleared one. */
@@ -317,7 +315,7 @@ function invitationNotValid(): Response {
   return pageResponse(renderMessage("Invitation link not valid", INVITATION_NOT_VALID), 400);
 }
 
-/** The one refusal, for every invitation this person can't use (contracts/pages.md). */
+/** The one refusal, for every invitation this person can't use. */
 function invitationRefused(id: string): Response {
   return pageResponse(renderInvitationRefused({ id }), 403);
 }
@@ -332,7 +330,7 @@ function ownOrigin(env: Pick<AuthEnv, "BETTER_AUTH_URL">): string {
  * every form POST, and a page on another site can't change it, so this stops cross-site posts. A
  * POST with no Origin at all is refused too.
  */
-export function fromOwnPage(request: Request, env: Pick<AuthEnv, "BETTER_AUTH_URL">): boolean {
+function fromOwnPage(request: Request, env: Pick<AuthEnv, "BETTER_AUTH_URL">): boolean {
   return request.headers.get("Origin") === ownOrigin(env);
 }
 
@@ -396,7 +394,7 @@ async function verifiedQuery(search: string, env: AuthEnv): Promise<string | nul
 }
 
 /** The text fields of a form. Anything that isn't a form gives no fields. */
-export async function readForm(request: Request): Promise<Map<string, string>> {
+async function readForm(request: Request): Promise<Map<string, string>> {
   const fields = new Map<string, string>();
   try {
     for (const [key, value] of await request.formData()) {
@@ -413,9 +411,8 @@ export async function readForm(request: Request): Promise<Map<string, string>> {
  * cookie, the client address (for the rate limit) and the browser's name, and nothing else.
  * `Accept: application/json` makes the OAuth steps answer { redirect, url } instead of a redirect.
  * `setCookies` are cookies an earlier forward in the same request set; they replace the browser's.
- * Step 20's plans page signs people in and out through it too (src/billing/plans-routes.ts).
  */
-export function forward(
+function forward(
   request: Request,
   env: Pick<AuthEnv, "BETTER_AUTH_URL">,
   auth: Auth,
@@ -511,7 +508,7 @@ async function registeredName(request: Request, env: AuthEnv, auth: Auth, client
   url.searchParams.set("client_id", clientId);
   const headers = new Headers({ Accept: "application/json" });
   // The visitor's address goes too, so the rate limit counts this lookup per visitor. Without it,
-  // Better Auth puts every visitor in one shared bucket (found in the T058 live check).
+  // Better Auth puts every visitor in one shared bucket.
   for (const name of ["Cookie", "cf-connecting-ip"]) {
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);

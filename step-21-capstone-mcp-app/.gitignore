@@ -1,17 +1,15 @@
-# Step 09: made by `npm run build:widgets` (scripts/build-widgets.ts) on every build.
+# Made on every build: the screens (npm run build:widgets).
 src/widgets/bundles.generated.ts
 
-# Step 10: made by `npm run build:skills` (scripts/build-skills.ts) on every build.
-src/skills/shared-skills.generated.ts
-
-# wrangler files
-.wrangler
+# Secrets, and the addresses that hold a password. Only the examples are committed.
 .dev.vars*
 !.dev.vars.example
 .env*
 !.env.example
-.cloudflare/
-node_modules/
 
-# Step 18: the made-up people of each deployed environment (scripts/live-sign-in.ts). They hold passwords.
+# The made-up people of each deployed environment (scripts/live-sign-in.ts). They hold passwords.
 live-accounts.*.json
+
+.cloudflare/
+.wrangler
+node_modules/

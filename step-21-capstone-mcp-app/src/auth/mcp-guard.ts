@@ -1,28 +1,25 @@
-// The guard in front of /mcp (research R4 and R6; specs/step-04-auth/contracts/http-and-mcp.md,
-// sections 2 and 3). A request reaches the MCP server only when:
-// 1. its access token is valid for this server: signature, issuer, audience <origin>/mcp, expiry,
-//    the `azp` claim and the `sales` scope (requireMcpAuth, from @better-auth/mcp)
+// The guard in front of /mcp. A request reaches the MCP server only when:
+// 1. its access token is valid for this server: signature, issuer, audience <origin>/mcp, expiry, the `azp`
+//    claim and the `inventory:read` scope (requireMcpAuth, from @better-auth/mcp)
 // 2. the token names a person and a company with safe IDs
-// 3. the person is a member or admin of that company right now, read from D1 on this request, so
-//    a removal or demotion takes effect on the next call
-// It then builds the tenant context once (step 07; research R4): the company and the person from the
-// token, that role, the company's tier, a new request ID and the connected app, and hands it to the
-// MCP server as authInfo.extra.context. Nothing after this point reads the token again.
+// 3. the person is staff or a manager of that company right now, read from D1 on this request, so a removal or
+//    a change of role takes effect on the next call
+// It then builds the tenant context once: the company and the person from the token, that role, a new request ID
+// and the connected app, and hands it to the MCP server as authInfo.extra.context. Nothing after this point reads
+// the token again.
 
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { APIError } from "better-auth/api";
-import { DatabaseUnavailableError } from "../sales/db";
-import { type TierEnv, resolveTier } from "../tenancy/tier";
-import { type TenantContext, type Tier, isSafeId } from "../tenant";
-import { TOOL_SCOPE_SET } from "../security/scopes";
-import { type Auth, type AuthEnv, SALES_SCOPE } from "./auth";
+import { READ_SCOPE, TOOL_SCOPE_SET } from "../security/scopes";
+import { type TenantContext, isSafeId } from "../tenant";
+import type { Auth, AuthEnv } from "./auth";
 import { lookupRole } from "./companies";
 
 export const NO_COMPANY_IN_TOKEN = "This token names no company. Connect the server again.";
 export const NOT_A_MEMBER =
-  "You are not a member of this company any more. Disconnect the Stockroom server and connect it again.";
+  "You don't belong to this company any more. Disconnect the Stockroom server and connect it again.";
 
 /**
  * CORS for /mcp, the Agents wrapper's defaults plus WWW-Authenticate, so a browser-based client
@@ -43,7 +40,7 @@ export interface McpServing {
 }
 
 /** Checks one /mcp request and passes it to the MCP handler, or answers the refusal. */
-export async function guardMcp(request: Request, env: AuthEnv & TierEnv, auth: Auth, mcp: McpServing): Promise<Response> {
+export async function guardMcp(request: Request, env: AuthEnv, auth: Auth, mcp: McpServing): Promise<Response> {
   const resource = `${env.BETTER_AUTH_URL}/mcp`;
   let served = false;
   const guarded = requireMcpAuth(
@@ -56,10 +53,8 @@ export async function guardMcp(request: Request, env: AuthEnv & TierEnv, auth: A
       const role = await lookupRole(env.DB, userId, orgId);
       if (role === null) return notAMember();
 
-      const requestId = crypto.randomUUID();
-      const tier = await tierFor(env, { orgId, requestId });
       const clientId = typeof claims.azp === "string" ? claims.azp : "";
-      const context: TenantContext = { orgId, userId, role, tier, requestId, clientId };
+      const context: TenantContext = { orgId, userId, role, requestId: crypto.randomUUID(), clientId };
       served = true;
       return mcp.fetch(verified, {
         authInfo: {
@@ -72,41 +67,13 @@ export async function guardMcp(request: Request, env: AuthEnv & TierEnv, auth: A
         },
       });
     },
-    // Every request needs `sales`. The 401 challenge names all three scopes (step 16), so a client that
+    // Every request needs `inventory:read`. The 401 challenge names all three scopes, so a client that
     // connects asks for everything the tools may need, and the scope gate checks each tool's own.
-    { resource, requiredScopes: [SALES_SCOPE], challengeScopes: TOOL_SCOPE_SET },
+    { resource, requiredScopes: [READ_SCOPE], challengeScopes: TOOL_SCOPE_SET },
   );
   const response = await guarded(request);
   // The MCP handler adds its own CORS headers. A refusal from the guard gets the same ones.
   return served ? response : withMcpCors(response);
-}
-
-/**
- * The company's tier, or "unknown" with a reference when it can't be read. The request still goes
- * on, so sign-in and the tools that only read D1 keep working, and every database call is refused by
- * the router with step 06's retryable message. No database is ever guessed. list_my_companies, which
- * reads D1 but also reports the tier, gives that same message rather than guess one.
- *
- * forTenant has already logged an unreachable shared database, with the company, the request and
- * this reference. Any other failure is logged here, the same way.
- */
-async function tierFor(env: TierEnv, scope: { orgId: string; requestId: string }): Promise<Tier> {
-  try {
-    return await resolveTier(env, scope);
-  } catch (error) {
-    if (error instanceof DatabaseUnavailableError) return { kind: "unknown", reference: error.reference };
-    const reference = crypto.randomUUID();
-    console.error(
-      JSON.stringify({
-        org: scope.orgId,
-        request: scope.requestId,
-        event: "tier_error",
-        ref: reference,
-        kind: error instanceof Error ? error.name : typeof error,
-      }),
-    );
-    return { kind: "unknown", reference };
-  }
 }
 
 /**
@@ -125,14 +92,14 @@ function noCompany(resource: string, request: Request): Response {
 }
 
 /**
- * 403 for a person who is no longer a member of the token's company, or whose stored role is
- * neither member nor admin. Connecting again can't fix it, so there is no challenge to sign in.
+ * 403 for a person who no longer belongs to the token's company, or whose stored role is neither staff nor
+ * manager. Connecting again can't fix it, so there is no challenge to sign in.
  */
 function notAMember(): Response {
   return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: NOT_A_MEMBER } }, { status: 403 });
 }
 
-/** The same response with the /mcp CORS headers; step 14's Tasks gate answers with them too. */
+/** The same response with the /mcp CORS headers. */
 export function withMcpCors(response: Response): Response {
   const answer = new Response(response.body, response);
   answer.headers.set("Access-Control-Allow-Origin", MCP_CORS.origin);

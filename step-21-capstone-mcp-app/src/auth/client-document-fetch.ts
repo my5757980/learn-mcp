@@ -1,5 +1,4 @@
-// Fetches an app's client ID metadata document for the cimd() plugin (FR-019; research R9;
-// specs/step-04-auth/contracts/http-and-mcp.md, section 7).
+// Fetches an app's client ID metadata document for the cimd() plugin.
 //
 // An app names itself with a URL, and the server fetches that URL. Anyone can type any URL, so
 // the fetch must never become a way to reach things the app shouldn't: internal hosts, redirects

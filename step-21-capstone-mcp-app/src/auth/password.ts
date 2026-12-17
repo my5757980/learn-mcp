@@ -1,4 +1,4 @@
-// Password hashing with Web Crypto PBKDF2-HMAC-SHA256 (specs/step-04-auth/research.md, R10).
+// Password hashing with Web Crypto PBKDF2-HMAC-SHA256.
 //
 // Why not the sign-in library's default: Better Auth hashes with scrypt written in plain
 // JavaScript, which needs far more than the 10 ms of CPU a request gets on the Workers Free plan

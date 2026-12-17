@@ -1,5 +1,4 @@
-// The sign-in service: Better Auth, running inside this same Worker as the OAuth authorization
-// server for /mcp (specs/step-04-auth/research.md, R2).
+// The sign-in service: Better Auth, running inside this same Worker as the OAuth authorization server for /mcp.
 //
 // This file must not import "cloudflare:workers": Better Auth's CLI loads it in Node to generate
 // the D1 schema (auth-schema.config.ts), and Node can't load that module.
@@ -18,7 +17,7 @@ import {
   listMemberships,
 } from "./companies";
 import { hashPassword, verifyPassword } from "./password";
-import { SALES_SCOPE, TOOL_SCOPE_SET } from "../security/scopes";
+import { TOOL_SCOPE_SET } from "../security/scopes";
 
 /**
  * What the sign-in service needs from the Worker's environment. It is a plain interface, not the
@@ -34,20 +33,13 @@ export interface AuthEnv {
 }
 
 /**
- * The one scope an app must ask for, and be granted, to use this server (step 04 research R4).
- * Step 04 called it "notes". From step 05 there are no notes, so it names what the tools use:
- * sales data.
- */
-export { SALES_SCOPE };
-
-/**
  * The organization plugin's HTTP paths, all turned off except `/organization/set-active`, which
- * the company-choice page uses (step 04 research R7). No client calls the others:
+ * the company-choice page uses. No client calls the others:
  * - the member tools invite and remove people through the database adapter, with the token's
  *   company and role (src/tenancy/members.ts)
  * - an invited person accepts on this server's own page, which calls accept-invitation on the
  *   server, never over HTTP (src/auth/page-routes.ts)
- * - creating companies isn't part of this step: each person gets a personal company at sign-up
+ * - a company is made in one way only: each person gets one of their own at sign-up
  */
 const ORGANIZATION_PATHS_OFF = [
   "/organization/accept-invitation",
@@ -90,7 +82,7 @@ const ORGANIZATION_PATHS_OFF = [
 /**
  * The OAuth provider's API for signed-in people to make, change and delete OAuth apps. This step
  * doesn't use it: apps register only with a client ID metadata document or dynamic registration
- * (R8). Left on, it would let anyone with an account make apps with their own settings, such as
+ *. Left on, it would let anyone with an account make apps with their own settings, such as
  * key and logout addresses this server would later fetch. Turned off in the security review.
  */
 const CLIENT_MANAGEMENT_PATHS_OFF = [
@@ -116,7 +108,7 @@ function activeCompany(session: Record<string, unknown>): string | undefined {
 
 /**
  * Builds the Better Auth instance. src/index.ts calls this once per request, so no plugin state
- * (such as a cache of client documents) stays in the Worker's memory between requests (R15).
+ * (such as a cache of client documents) stays in the Worker's memory between requests.
  */
 export function createAuth(env: AuthEnv) {
   const origin = env.BETTER_AUTH_URL;
@@ -124,7 +116,7 @@ export function createAuth(env: AuthEnv) {
     // Better Auth lives under the default /api/auth, so the token issuer is <origin>/api/auth.
     baseURL: origin,
     secret: env.BETTER_AUTH_SECRET,
-    // The Kysely adapter recognizes a D1 binding and talks to it directly (R3).
+    // The Kysely adapter recognizes a D1 binding and talks to it directly.
     database: env.DB,
     // Nothing about this server's users or setup is reported anywhere.
     telemetry: { enabled: false },
@@ -133,12 +125,12 @@ export function createAuth(env: AuthEnv) {
       // Creating an account signs the person in, so the connection carries on to consent.
       autoSignIn: true,
       minPasswordLength: 8,
-      // Web Crypto PBKDF2 instead of the default scrypt, to stay inside 10 ms of CPU (R10).
+      // Web Crypto PBKDF2 instead of the default scrypt, to stay inside 10 ms of CPU.
       password: { hash: (password) => hashPassword(password), verify: verifyPassword },
     },
     // Workers set no NODE_ENV, so Better Auth can't tell it runs in production, where it would
     // turn rate limiting on by itself. It is turned on here, with counts in D1, which every copy of
-    // the Worker shares, instead of memory, which each copy would keep alone (R14).
+    // the Worker shares, instead of memory, which each copy would keep alone.
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -156,7 +148,7 @@ export function createAuth(env: AuthEnv) {
     databaseHooks: {
       user: {
         create: {
-          // Every new account gets a personal company, with the person as its admin (R7). If this
+          // Every new account gets a company of its own, with the person as its manager. If this
           // fails, the account still exists, and the next connection repairs the company
           // (postLogin.shouldRedirect below), so the failure is logged and sign-up goes on.
           after: async (user) => {
@@ -173,14 +165,14 @@ export function createAuth(env: AuthEnv) {
       // Signs the OAuth access tokens (EdDSA, keys kept in D1). Its own session-token header is off,
       // as the plugin recommends when an OAuth provider issues the tokens.
       jwt({ disableSettingJwtHeader: true }),
-      // Companies (tenants) with the roles member and admin. People can't create companies over
-      // HTTP; each person gets a personal company when they sign up.
+      // Companies (tenants) with the roles staff and manager. People can't create companies over
+      // HTTP; each person gets one of their own when they sign up.
       //
       // Invitations last 48 hours. This server sends no email and doesn't verify addresses, so
-      // accepting can't require a verified one: the link is the only proof, and an admin must send
-      // it only to the person invited (TENANCY.md, "The invitation limit").
+      // accepting can't require a verified one: the link is the only proof, and a manager must send
+      // it only to the person invited (SECURITY.md, "Known limits").
       organization({
-        creatorRole: "admin",
+        creatorRole: "manager",
         allowUserToCreateOrganization: false,
         invitationExpiresIn: INVITATION_LIFETIME_SECONDS,
         requireEmailVerificationOnInvitation: false,
@@ -190,13 +182,13 @@ export function createAuth(env: AuthEnv) {
         resource: `${origin}/mcp`,
         loginPage: "/sign-in",
         consentPage: "/consent",
-        // The provider's default scopes, plus the tools' three (step 16, src/security/scopes.ts).
+        // The provider's default scopes, plus the tools' three (src/security/scopes.ts).
         scopes: ["openid", "profile", "email", "offline_access", ...TOOL_SCOPE_SET],
         // Dynamic client registration stays on as the fallback for apps that don't publish a
-        // client ID metadata document (R8). PKCE is required for these apps by default.
+        // client ID metadata document. PKCE is required for these apps by default.
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
-        // After sign-in and before consent: which company this connection is for (R5).
+        // After sign-in and before consent: which company this connection is for.
         postLogin: {
           page: "/choose-company",
           // true sends the person to the company page. One company needs no question. Two or more
@@ -222,11 +214,11 @@ export function createAuth(env: AuthEnv) {
           },
         },
         // The company goes into every access token, including refreshed ones, as org_id. /mcp
-        // reads it from there, never from a tool argument (R5).
+        // reads it from there, never from a tool argument.
         customAccessTokenClaims: ({ referenceId }) => (referenceId ? { org_id: referenceId } : {}),
       }),
-      // Client ID metadata documents: the preferred way for apps to register (R8), fetched with
-      // our own checked fetcher (R9).
+      // Client ID metadata documents: the preferred way for apps to register, fetched with
+      // our own checked fetcher.
       cimd({ fetchClientMetadataResource: createClientDocumentFetch(), metadataProfile: "mcp-2026-07-28" }),
     ],
   });

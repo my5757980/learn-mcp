@@ -1,10 +1,10 @@
-// Step 16: the per-tool scope check, in front of the MCP handler (spec.md US2, FR-001; plan.md, decision 1).
+// The per-tool scope check, in front of the MCP handler.
 //
 // What the SDK's requireScopes checks: that the token's scopes (authInfo.scopes, set by the /mcp guard
 // from the verified token) include every scope the tool's row in src/security/scopes.ts names. Nothing
 // more: it doesn't know who the person is, which company the token is for, or what role they have.
 // That is left to us: the guard reads the membership and role from D1 on every request, and each tool
-// refuses an action the role doesn't allow (needsAdmin in src/tools/results.ts). The gate answers with
+// refuses an action the role doesn't allow (needsManager in src/tools/results.ts). The gate answers with
 // the SDK's bearerAuthChallengeResponse: HTTP 403, `WWW-Authenticate: Bearer error="insufficient_scope"`,
 // the scopes to ask for, and where the protected-resource document is, so a client can ask the person
 // again (step-up) instead of failing.

@@ -1,13 +1,11 @@
-// npm run rollout:production (step 18, RELEASE.md; step 20 has no staging): set which Worker
-// versions serve an environment's traffic, and how much each gets, with `cf workers deployments
-// create --strategy percentage`. The same command is the gradual rollout and the rollback:
+// npm run rollout:production (RELEASE.md): which Worker versions serve the traffic, and how much each gets. The same
+// command is the gradual rollout and the rollback:
 //
 //   npm run rollout:production -- <new version ID>=10 <current version ID>=90   (10% on the new one)
 //   npm run rollout:production -- <new version ID>=100                          (all of it)
 //   npm run rollout:production -- <previous version ID>=100                     (rollback)
 //
-// The version IDs come from npm run versions:<mode>. The shares must be whole numbers adding up to 100.
-// Each Durable Object runs one version at a time, so a split moves whole objects, not single requests.
+// The version IDs come from npm run versions:production. The shares must be whole numbers that add up to 100.
 import { deployedEnvironment } from "../environments.ts";
 import { runCf, scriptArgs } from "./run-cf.ts";
 

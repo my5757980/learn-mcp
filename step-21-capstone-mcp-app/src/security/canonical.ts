@@ -1,4 +1,4 @@
-// Step 16: one spelling of a tool's arguments (plan.md, decision 2). A confirmation binds to what the
+// One spelling of a tool's arguments. A confirmation (src/security/confirm.ts) binds to what the
 // arguments mean, so the same arguments with their keys in another order bind the same, and anything
 // else, even one changed letter, binds differently.
 

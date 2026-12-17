@@ -1,4 +1,4 @@
-// Cross-origin access, kept as narrow as possible (specs/step-04-auth/research.md, R13).
+// Cross-origin access, kept as narrow as possible.
 //
 // Browser-based MCP clients, such as the MCP Inspector, read the discovery documents and call the
 // token, registration and key endpoints from another origin, so those answers carry

@@ -1,4 +1,4 @@
-// Step 16: the Origin check on /mcp (spec.md US5, FR-009; book lesson 17.8).
+// The Origin check on /mcp (book lesson 17.8).
 //
 // A browser adds an Origin header to every request a page sends. The MCP transport spec asks servers to
 // refuse an Origin they don't expect, so a page on another site can't use a browser as a stepping stone
