@@ -2,6 +2,8 @@
 
 **Live MCP server (production):** https://learn-mcp-step-20.yaseen-fde4.workers.dev/mcp
 
+Route: FDE Hackathon
+
 Step 20 isn't a milestone, so it has no defence video.
 
 ## What was built
@@ -160,3 +162,12 @@ upgrade links in a listed plugin.
   signature is covered), and `get_my_plan` on Pro after the test payment.
 - [chatgpt.png](./chatgpt.png): ChatGPT, company B. Left, a year-end report refused at the limit, and the
   plan with all 100 credits used. Right, the button to Stripe's page, and `get_my_plan` on Pro afterwards.
+
+## Reflection
+
+- **What I learned:** I learned that a company's plan should change only when Stripe itself confirms the
+  payment, never because somebody in the chat says that they have paid.
+- **What was hard, and how I got past it:** Claude sometimes couldn't connect, because the sign-in database
+  was far away in Singapore. The server's logs showed the reason, and moving it to the US made connecting
+  quick.
+- **What I will learn next on my own:** Next I will learn how to build a complete MCP app for a client.

@@ -51,4 +51,4 @@
 - [x] T021 `.github/workflows/step-20-tests.yml`, committed on its own.
 - [x] T021a What the live tests showed: 1.2.2 (the introduction, the words), 1.2.3 (a finished upgrade says
   so) and 1.2.4 (requests and the sign-in database next to Neon), each checked again in the clients.
-- [ ] T022 NOTES.md (URL first, Reflection last), scans, commit, tag `step-20-done`, push.
+- [x] T022 NOTES.md (URL first, Reflection last), scans, commit, tag `step-20-done`, push.
