@@ -1,0 +1,69 @@
+# Tasks: Step 21, Capstone: Stockroom Inventory
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md)
+
+`(L)` marks what only the learner can do.
+
+## Phase 1: US1, a new product on its own resources
+
+- [ ] T001 Copy step 20's source and config into `step-21-capstone-mcp-app/` (no README, NOTES, screenshots,
+  node_modules, .cloudflare, dist, .env files, live-accounts files or .dev.vars).
+- [ ] T002 Rename to `learn-mcp-step-21`, compatibility date 2026-12-17, every ID `NOT_CREATED`; packages,
+  typecheck; commit the plain copy.
+- [ ] T003 The new architecture rules and their check, in a commit of their own.
+- [ ] T004 Take out the sales code, its tables, tools, screens, scripts, tests and documents.
+
+## Phase 2: US2, a company with staff and managers
+
+- [ ] T005 Roles `staff` and `manager` in Better Auth, the guard, the pages and the invitations; the three scopes.
+- [ ] T006 Migrations 0001 (the connector role) and 0002 (settings); `get_company`, `update_company_settings`.
+- [ ] T007 Members: list, invite, remove; confirmations spent in Neon; tests.
+
+## Phase 3: US3 and US4, stock and suppliers
+
+- [ ] T008 Migrations 0003 to 0005: the catalog, the suppliers, the movements.
+- [ ] T009 `stock.ts`, `movements.ts`; `show_stock`, `get_product`, `list_stock_movements`,
+  `record_stock_movements`, `record_stock_count`; tests, with two people selling the last one.
+- [ ] T010 `add_product`, `update_product`, `list_suppliers`, `save_supplier`, `set_supplier_prices`; tests.
+- [ ] T011 Two sample companies, and the command that refreshes them.
+
+## Phase 4: US5, purchase orders
+
+- [ ] T012 Migration 0006: orders, lines, events, deliveries.
+- [ ] T013 `create_purchase_order` with the approval rule, `list_purchase_orders`, `show_purchase_order`; tests.
+- [ ] T014 `approve_purchase_order`, `cancel_purchase_order`, `mark_order_sent` with the WhatsApp link; tests.
+- [ ] T015 `receive_delivery`: in parts, twice, too much; tests.
+- [ ] T016 The cross-tenant suite: every tool with a code or a number, every table, the sealed confirmations.
+
+## Phase 5: US6, the right screen
+
+- [ ] T017 The stock table and the reorder form.
+- [ ] T018 The purchase-order card, with its buttons.
+- [ ] T019 The dashboard's parts and its screen.
+
+## Phase 6: US7 and US8, the extras
+
+- [ ] T020 Extra 1: the skill, the playbook, `update_company_playbook`; tests.
+- [ ] T021 Extra 2: the parser, the queue, `import_from_csv`, `get_import_status`; tests, with a demotion in the
+  middle.
+
+## Phase 7: US9 and US10, safe, proven and released
+
+- [ ] T022 `SECURITY.md`: the threat model, a test for each risk, the injection test on notes.
+- [ ] T023 Logs, traces, `OBSERVABILITY.md`.
+- [ ] T024 The workflow: test, build, staging, checks, approval, production. Committed on its own.
+- [ ] T025 Neon project, D1 databases, queues for both environments.
+- [ ] T026 (L) The two commands that hold a secret, for staging and for production.
+- [ ] T027 Staging, its checks, production, its checks; a rollback tried.
+- [ ] T028 (L) The Cloudflare token and the GitHub environments; then one release through the workflow.
+- [ ] T029 The 25 prompts in claude.ai, ChatGPT and Claude Desktop; `claude.png`, `chatgpt.png`.
+
+## Phase 8: US11, a product with a price and a client
+
+- [ ] T030 (L) The interview, with the sheet Claude made.
+- [ ] T031 `CLIENT.md`: the notes, the proposal, the price with its costs.
+- [ ] T032 (L) The live demo, the client's words on it and the five acceptance tests.
+- [ ] T033 `NOTES.md`: architecture, decisions, extras, setup for a new client, limits, demo script, evaluation,
+  price, required reading, Reflection.
+- [ ] T034 (L) The demo video, defence 6, the reading and the Reflection's words.
+- [ ] T035 Scans, a fresh clone tested, commit, tag `step-21-done`, push, the form.
