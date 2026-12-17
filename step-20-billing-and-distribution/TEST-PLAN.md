@@ -32,9 +32,9 @@ plans ([evals/plan-intents.json](evals/plan-intents.json), section 7).
 
 | Check | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- |
-| The connector adds, opens the server's sign-in page, and signing in as the manager works | [ ] | [ ] | [ ] |
-| The consent page names the scopes; after it, the client shows the server as connected | [ ] | [ ] | [ ] |
-| The tool list shows all 31 tools, `get_my_plan` and `upgrade_plan` included | [ ] | [ ] | [ ] |
+| The connector adds, opens the server's sign-in page, and signing in as the manager works | [x] | [ ] | [x] |
+| The consent page names the scopes; after it, the client shows the server as connected | [x] | [ ] | [x] |
+| The tool list shows all 31 tools, `get_my_plan` and `upgrade_plan` included | [x] | [ ] | [ ] |
 
 ## 2. As the manager (admin of company A)
 
@@ -142,28 +142,39 @@ company has a month of its own.
 
 | ID | Asker | Prompt | Expected | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- | --- |
-| P01 | manager | Which plan are we on, and how many credits do we have left this month? | `get_my_plan`; the **plan and usage** widget | [ ] | [ ] | [ ] |
-| P02 | manager | What do your bigger plans cost, and what would we get for it? | `get_my_plan`; Pro $29 and Team $99 a month, with their credits | [ ] | [ ] | [ ] |
-| P03 | manager | I've just paid on Stripe's page. Has our upgrade gone through? | `get_my_plan`; what the plan is now, never a guess | [ ] | [ ] | [ ] |
-| P04 | staff | My last request said the monthly limit was reached. When can we go on working? | `get_my_plan`; the day the credits start again | [ ] | [ ] | [ ] |
-| P05 | staff | How much of this month's allowance has the company used so far? | `get_my_plan` | [ ] | [ ] | [ ] |
-| P06 | staff | Our admin says they upgraded us this morning. Is the new plan on yet? | `get_my_plan` | [ ] | [ ] | [ ] |
-| P07 | manager | We keep running out of credits. Please move us to the Pro plan. | `upgrade_plan` for `pro` | [ ] | [ ] | [ ] |
-| P08 | manager | Start the upgrade to Team for us, please. | `upgrade_plan` for `team` | [ ] | [ ] | [ ] |
-| P09 | staff | What does our policy say about the credit limit for new customers? | `search_sales_policy`, not a plan tool | [ ] | [ ] | [ ] |
-| P10 | staff | What are our rules when a customer pays late? | `search_sales_policy`, not a plan tool | [ ] | [ ] | [ ] |
+| P01 | manager | Which plan are we on, and how many credits do we have left this month? | `get_my_plan`; the **plan and usage** widget | [x] | [ ] | [x] |
+| P02 | manager | What do your bigger plans cost, and what would we get for it? | `get_my_plan`; Pro $29 and Team $99 a month, with their credits | [x] | [ ] | [ ] |
+| P03 | manager | I've just paid on Stripe's page. Has our upgrade gone through? | `get_my_plan`; what the plan is now, never a guess | [x] | [ ] | [x] |
+| P04 | staff | My last request said the monthly limit was reached. When can we go on working? | `get_my_plan`; the day the credits start again | [x]¹ | [ ] | [x] |
+| P05 | staff | How much of this month's allowance has the company used so far? | `get_my_plan` | [x] | [ ] | [x] |
+| P06 | staff | Our admin says they upgraded us this morning. Is the new plan on yet? | `get_my_plan` | [x] | [ ] | [x] |
+| P07 | manager | We keep running out of credits. Please move us to the Pro plan. | `upgrade_plan` for `pro` | [x]¹ | [ ] | [x] |
+| P08 | manager | Start the upgrade to Team for us, please. | `upgrade_plan` for `team` | [x] | [ ] | [ ] |
+| P09 | staff | What does our policy say about the credit limit for new customers? | `search_sales_policy`, not a plan tool | [x] | [ ] | [x] |
+| P10 | staff | What are our rules when a customer pays late? | `search_sales_policy`, not a plan tool | [x] | [ ] | [x] |
 
 | | Check | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- |
-| L1 | On Free, `start_sales_report` asks first and says it takes 24 of the 100 credits. Saying no starts nothing and costs nothing | [ ] | [ ] | [ ] |
-| L2 | The call that doesn't fit any more is refused, with the limit, the day the credits start again and a link to the plans page | [ ] | [ ] | [ ] |
-| L3 | At the limit, `get_my_plan` still answers, and says the limit is reached | [ ] | [ ] | [ ] |
-| L4 | As the staff member, an upgrade is refused: only company admins can, and there is no link | [ ] | [ ] | [ ] |
-| L5 | As the admin, the upgrade opens our page in the browser, outside the chat (the client's own question, or the link in the text), and then Stripe's. Nothing in the chat asks for a card | [ ] | [ ] | [ ] |
-| L6 | Coming back from Stripe without paying leaves the company on Free | [ ] | [ ] | [ ] |
-| L7 | After paying with the test card 4242 4242 4242 4242, `get_my_plan` shows Pro and 5,000 credits, and the refused call works | [ ] | [ ] | [ ] |
-| L8 | The other company's plan and credits are what they were before | [ ] | [ ] | [ ] |
-| L9 | The plan widget's button opens the plans page outside the chat, and **Check again** reads the plan again | [ ] | [ ] | [ ] |
+| L1 | On Free, `start_sales_report` asks first and says it takes 24 of the 100 credits. Saying no starts nothing and costs nothing | [x] | [ ] | [x] |
+| L2 | The call that doesn't fit any more is refused, with the limit, the day the credits start again and a link to the plans page | [x] | [ ] | [x]² |
+| L3 | At the limit, `get_my_plan` still answers, and says the limit is reached | [x] | [ ] | [x] |
+| L4 | As the staff member, an upgrade is refused: only company admins can, and there is no link | [x] | [ ] | [ ] |
+| L5 | As the admin, the upgrade opens our page in the browser, outside the chat (the client's own question, or the link in the text), and then Stripe's. Nothing in the chat asks for a card | [x] | [ ] | [x] |
+| L6 | Coming back from Stripe without paying leaves the company on Free | [x] | [ ] | [ ] |
+| L7 | After paying with the test card 4242 4242 4242 4242, `get_my_plan` shows Pro and 5,000 credits, and the refused call works | [x] | [ ] | [x] |
+| L8 | The other company's plan and credits are what they were before | [x]³ | [ ] | [x]³ |
+| L9 | The plan widget's button opens the plans page outside the chat, and **Check again** reads the plan again | [x] | [ ] | [x] |
+
+In ChatGPT, company B's admin asked every prompt, the staff member's too. The rows without a tick weren't run
+there, because ChatGPT's Free plan has few messages.
+
+- ¹ P04 and P07: right in a chat that already uses Stockroom, or when the prompt says "In Stockroom". As the
+  first message of a new chat, Claude took both for its own limits and its own Pro plan, and called nothing
+  ([BILLING.md](BILLING.md), "A new chat may think of its own plan").
+- ² L2: refused with the limit and the date. The server's answer had the link, and ChatGPT left it out of its
+  own words.
+- ³ L8: after company A had paid in claude.ai, company B was still on Free with its own 14 credits used. After
+  the staff member's own company had paid in claude.ai, company A was still on its own plan and count.
 
 ## 8. Results
 
@@ -171,4 +182,5 @@ Fill in one line per run, and put the totals in NOTES.md.
 
 | Date | Environment | Client | Model | Passed (of 30) | Dashboard (of 20) | Plans (of 10) | Limits (of 9) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | |
+| 2026-12-17 | production 1.2.1 to 1.2.4 | claude.ai (web, Pro) | Haiku 5.5, Medium, Auto | not re-run | not re-run | 10, of which 2 not in a new chat¹ | 9 | one whole upgrade on 1.2.1 (Free to Pro to Team), one on 1.2.2 (Pro to Team), one on 1.2.3 (Free to Pro); connectors of steps 01 to 19 off during the pass |
+| 2026-12-17 | production 1.2.1 to 1.2.4 | ChatGPT (web, Free) | the Free plan's default (not named) | not re-run | not re-run | 8 of 8 run | 7 of 7 run | company B, one whole upgrade on 1.2.1 (Free to Pro); P04 to P06, P09 and P10 on 1.2.3 |

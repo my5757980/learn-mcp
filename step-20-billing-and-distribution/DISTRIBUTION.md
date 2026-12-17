@@ -296,8 +296,8 @@ one of our tools, such as a range of dates or the lines of an order.
 - **The AI app that you connect** gets the answers to what you ask. Its own privacy policy covers what it
   does with them.
 - **The other members of your company,** as their role allows.
-- **Cloudflare** runs the server, the sign-in records and the logs, and the model that turns a search into
-  numbers.
+- **Cloudflare** runs the server, the sign-in records (kept in North America) and the logs, and the model
+  that turns a search into numbers.
 - **Neon** stores the company's records, in the United States.
 - **Stripe** takes the payments, and is responsible for the card details that you give it.
 - **Authorities,** only when the law makes us.

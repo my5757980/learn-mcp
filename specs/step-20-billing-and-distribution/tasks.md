@@ -44,9 +44,11 @@
 
 ## Phase 7: deploy, prove it and wrap up
 
-- [ ] T018 The new Cloudflare account, D1, KV, queues, Neon branches, migrations, Hyperdrive, secrets and
+- [x] T018 The new Cloudflare account, D1, KV, queues, Neon branches, migrations, Hyperdrive, secrets and
   the first deploy; `/mcp` answers; `isolation:production` passes.
-- [ ] T019 Stripe test mode: setup script, webhook, a test purchase.
-- [ ] T020 claude.ai and ChatGPT: reach a limit, upgrade, `get_my_plan`; `claude.png`, `chatgpt.png`.
+- [x] T019 Stripe test mode: setup script, webhook, a test purchase.
+- [x] T020 claude.ai and ChatGPT: reach a limit, upgrade, `get_my_plan`; `claude.png`, `chatgpt.png`.
 - [x] T021 `.github/workflows/step-20-tests.yml`, committed on its own.
+- [x] T021a What the live tests showed: 1.2.2 (the introduction, the words), 1.2.3 (a finished upgrade says
+  so) and 1.2.4 (requests and the sign-in database next to Neon), each checked again in the clients.
 - [ ] T022 NOTES.md (URL first, Reflection last), scans, commit, tag `step-20-done`, push.
