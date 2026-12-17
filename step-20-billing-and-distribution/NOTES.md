@@ -147,7 +147,7 @@ upgrade links in a listed plugin.
   the tools' names and the descriptions of the server's skills. So in a new chat there, say "in Stockroom".
   A skill about plans would reach the model, which is worth knowing for the capstone.
 - **GitHub had paused the fork's workflows** since 13 December, so 1.2.0 was tested on my computer, in
-  batches. I switched them on again on 17 December, and CI has passed on every push since.
+  batches. I switched them on again on 17 December, and CI has passed for each release since.
 - **An address of its own.** The new Cloudflare account had no `workers.dev` name yet, and `cf` has no
   command to choose one, so it was set with one call to Cloudflare's API.
 - **An architecture decision worth a record:** plans in Neon, usage in one Durable Object for each company,
