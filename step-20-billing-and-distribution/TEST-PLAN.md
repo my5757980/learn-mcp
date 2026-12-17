@@ -1,6 +1,6 @@
 # Cross-client test plan
 
-Every tool and widget of the server, checked by hand in claude.ai, Claude Desktop and ChatGPT. Run it
+Every tool and widget of the server, checked in claude.ai, Claude Desktop and ChatGPT. Run it
 on **production** (`https://learn-mcp-step-20.yaseen-fde4.workers.dev/mcp`) for this step's screenshots
 and after every release ([RELEASE.md](RELEASE.md); this step has no staging). The prompts come from the eval
 sets, so a manual pass and the automated evals measure the same thing: the 30 of

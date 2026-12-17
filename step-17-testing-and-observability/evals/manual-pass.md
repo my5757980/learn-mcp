@@ -23,6 +23,8 @@ Dry run: Claude wasn't called.
 
 ## How the pass was run
 
+- **Who typed:** Claude Code, approvals included, through Playwright, in the browser where the learner is
+  signed in to both apps (added on 17 December 2026).
 - **Server:** https://learn-mcp-step-17.yaseen-fde3.workers.dev/mcp, version `4427b51e` for both passes
   (12 December 2026), then `37873a4c`, which changed only four tool descriptions (see the review below).
 - **claude.ai:** model Haiku 5.5, effort Medium, permission mode Auto, with only the step 17 Stockroom

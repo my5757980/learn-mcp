@@ -43,7 +43,11 @@ Each prompt ran in a new conversation on production 1.1.0 on 14 December 2026:
   during the pass.
 - **ChatGPT:** Free plan, with the plugin chosen through **Try in chat**.
 
-I checked every call in the server's log (the `tool.audit` and `dashboard.shown` lines in Workers
+Claude Code typed every prompt and answered every approval, through Playwright, in the browser where I am
+signed in to both apps. I didn't type them myself. (Added on 17 December 2026: this page didn't say so, and
+called one check "by hand".)
+
+Every call was checked in the server's log (the `tool.audit` and `dashboard.shown` lines in Workers
 Observability), because ChatGPT doesn't show a tool's arguments. [TEST-PLAN.md](./TEST-PLAN.md)
 section 6 has the full table and notes.
 
@@ -147,7 +151,7 @@ If D18 and D19 also had to show the task status screen, the totals would be 13 a
   (customer 7, one P-02, PKR 1,450). Company A's dashboard for this month then counted and listed it,
   company B's was unchanged and didn't list it, and the staff member's dashboard showed company A's
   figures. All 23 passed again on 15 December, after 1.1.1 went live (order #1202).
-- **By hand, as company B's admin.** This month's dashboard in claude.ai (07:55 UTC) and in ChatGPT
+- **In both clients, as company B's admin.** This month's dashboard in claude.ai (07:55 UTC) and in ChatGPT
   (08:51 UTC) showed revenue PKR 0.00, no orders and no #1201. Company A's, at 08:36 UTC (D09 in
   ChatGPT), showed #1201's PKR 1,450.
 - **How the server enforces it.** No input names a company or a person. The sales parts run in one
@@ -164,9 +168,9 @@ If D18 and D19 also had to show the task status screen, the totals would be 13 a
 - **Queues.** The first deploy (`npm run secrets:production`) failed: the deploy doesn't create the
   four queues, and they didn't exist yet. I created them with `cf queues create` and added that step to
   [RELEASE.md](./RELEASE.md).
-- **A test pinned to a version.** Step 18's `test/events/extension.test.ts` expects version 1.0.0 in
-  `serverInfo`, so it has failed since step 18 released 1.0.1. Step 19's copy reads `SERVER_VERSION`
-  instead. I left step 18 as it was tagged.
+- **A test pinned to a version.** Step 18's `test/events/extension.test.ts` expected version 1.0.0 in
+  `serverInfo`, so it failed from step 18's release 1.0.1 on. Step 19's copy reads `SERVER_VERSION`
+  instead, and since 17 December 2026 step 18's does too.
 - **Two gaps the full test run found, fixed in 1.1.1.** Before tagging the step, all 125 Workers test
   files ran, and one test failed: `show_sales_dashboard` had no row in step 16's scope table, so it
   asked for every scope, `company:admin` included. The other lists kept per tool showed a second gap:
@@ -179,7 +183,7 @@ If D18 and D19 also had to show the task status screen, the totals would be 13 a
   computer instead: the whole suite before the fix, then on 1.1.1 the files it touches, the contract
   and cross-tenant tests, and the widget and build tests.
 - **The local test database.** The tests read the git-ignored `.env.test` (the local test Postgres's
-  port and binaries), so it doesn't come with a copy of the code. I copied it from step 18 by hand.
+  port and binaries), so it doesn't come with a copy of the code. It was copied from step 18 separately.
   On this 4 GB computer the suite runs three files at a time.
 - **ChatGPT.**
   - The first D01 attempt ended in "Network error" twice, although the server had answered. A new

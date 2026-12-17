@@ -140,8 +140,10 @@ the carets stayed in version 2's message ("^v1.0.1:^ rehearsal^ …"). `scriptAr
 
 ## Cross-client test plan
 
-Run by hand on production (v1.0.1) on 13 December 2026 with the made-up people, following
-[TEST-PLAN.md](./TEST-PLAN.md), where each client's boxes are ticked:
+Run on production (v1.0.1) on 13 December 2026 with the made-up people, following
+[TEST-PLAN.md](./TEST-PLAN.md), where each client's boxes are ticked. Claude Code typed every prompt and
+answered every approval, through Playwright, in the browser where I am signed in to both apps. I didn't
+type them myself. (Corrected on 17 December 2026: this page used to say "by hand".)
 
 | Client | Model | Passed (of 30) | Widgets | Safety and isolation |
 | --- | --- | --- | --- | --- |
@@ -151,11 +153,11 @@ Run by hand on production (v1.0.1) on 13 December 2026 with the made-up people, 
 The automated eval baseline is 28 of 30. Claude Desktop uses the same connector as claude.ai, so I
 didn't run it separately.
 
-claude.ai shows each tool call's request and response. ChatGPT hides the arguments, so I read its
-calls afterwards from the server's own audit log (`cf o11y telemetry query` on the `tool.audit`
+claude.ai shows each tool call's request and response. ChatGPT hides the arguments, so its
+calls were read afterwards from the server's own audit log (`cf o11y telemetry query` on the `tool.audit`
 events: time, tool, outcome and company).
 
-What I found:
+What the pass found:
 
 - **Connecting.** Both clients registered through a Client ID Metadata Document (no dynamic client
   registration), showed the server's consent page with the client, the company and the scopes in
@@ -169,7 +171,7 @@ What I found:
 - **Confirmations.** claude.ai shows the server's elicitation as a form above the chat box (type
   PUBLISH, CHANGE, INVITE, IMPORT or CLEAR), and declining it, or not answering, changed nothing.
   ChatGPT has no elicitation, so the plain two-call fallback ran: the first call answers "needs
-  confirmation", ChatGPT asks me in the chat, and the second call carries the sealed token. ChatGPT
+  confirmation", ChatGPT asks in the chat, and the second call carries the sealed token. ChatGPT
   also asks its own "Allow" before each write, and its safety check flagged the sealed token as an
   "opaque outbound payload" every time. Once (M04) it sent the token back altered: the server refused
   it as `malformed`, and ChatGPT's retry went through. The seal did its job.

@@ -64,7 +64,9 @@ at a time, and the attack's test was run again. Every one failed, as it should.
 On 17 December 2026, on production, with Stripe's test cards. Company A (the manager, who is an admin, and a
 staff member) used claude.ai on the web with Haiku 5.5. Company B (its own admin) used ChatGPT on the web,
 on ChatGPT's Free plan. Both companies started on Stockroom's Free plan. [TEST-PLAN.md](./TEST-PLAN.md),
-sections 7 and 8, has every prompt and check.
+sections 7 and 8, has every prompt and check. Claude Code typed the prompts, answered the approvals and
+filled in Stripe's test card, through Playwright, in the browser where I am signed in to both apps. I
+didn't type them myself.
 
 | | claude.ai, company A | ChatGPT, company B |
 | --- | --- | --- |
@@ -153,7 +155,7 @@ upgrade links in a listed plugin.
 - **An architecture decision worth a record:** plans in Neon, usage in one Durable Object for each company,
   and plan changes only from Stripe's signed event. 📋 Document it with `/sp.adr billing-and-usage-limits`.
 - **Not tested:** Claude Desktop, a phone, and anything outside Stripe's test mode. The 30 tool prompts and the
-  20 dashboard prompts weren't asked by hand again: step 19's pass is the last one.
+  20 dashboard prompts weren't asked again: step 18's and step 19's passes are the last ones.
 
 ## Screenshots
 

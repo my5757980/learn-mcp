@@ -1,6 +1,6 @@
 # Cross-client test plan
 
-Every tool and widget of the server, checked by hand in claude.ai, Claude Desktop and ChatGPT. Run it
+Every tool and widget of the server, checked in claude.ai, Claude Desktop and ChatGPT. Run it
 on **production** (`https://learn-mcp-step-19.yaseen-fde3.workers.dev/mcp`) for this step's
 screenshots and after every release ([RELEASE.md](RELEASE.md); step 19 has no staging). The prompts are the 30 of the eval set
 ([evals/tool-choice.json](evals/tool-choice.json)), so a manual pass and the automated evals measure
@@ -135,7 +135,8 @@ arguments: then judge by the screen's parts and its period label.
 | D20 | staff | Remind me what's in my draft order before I send it. | `view_draft`; no widget | [x] | [ ] | [x] |
 
 **Step 19's pass, 14 December 2026, production 1.1.0:** claude.ai 15 of 20, ChatGPT 17 of 20 (13 and
-15 if D18 and D19 must also show the task status screen). Claude Desktop wasn't run. Each call was
+15 if D18 and D19 must also show the task status screen). Claude Desktop wasn't run. Claude Code
+typed the prompts, through Playwright, in the learner's signed-in browser. Each call was
 checked in the server's log (`tool.audit` and `dashboard.shown`), because ChatGPT hides arguments.
 1.1.1, live since 15 December, adds only the dashboard's scope row and the stored-text note, so it was
 checked with the tests and the live cross-tenant checks (23 of 23), not with this pass.

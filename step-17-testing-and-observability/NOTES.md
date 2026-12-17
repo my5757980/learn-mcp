@@ -25,7 +25,7 @@ configurations (query caching off). On top of step 16 it adds:
 | **Unit tests** | Vitest on one function: the CSV parser, cursors, the HMAC seals, scopes, money, report totals, `errorTypeOf`; the widgets' logic in Node | wrong logic in one function, with exact inputs, in milliseconds | whether the parts fit together over MCP |
 | **Integration tests over MCP** | a real MCP client sends JSON-RPC to the Worker in the Workers runtime, with a signed token, a local Postgres under row-level security, and D1, KV, Durable Objects, queues and the Workflow run locally | the whole path of one call: the token, the tenant context, the schemas, the database rules, the answer's shape and the audit row | which tool a model picks, and anything only production has (real Hyperdrive, real OAuth clients) |
 | **Isolation tests** | the cross-tenant suite (`test/tenancy/`), the data matrix, and each area's authority tests | one company reading or changing another's data, and a removed or demoted person still acting through a queue, Workflow, task or event | a model's choices |
-| **Evals** | 30 prompts from a sales manager and staff, through the Claude API (choice only, plus a connector run) and by hand in claude.ai and ChatGPT | a model picking the wrong tool or arguments because of a name, a description or a schema, and tools that overlap | bugs inside a tool (the choice-only part never runs one) |
+| **Evals** | 30 prompts from a sales manager and staff, through the Claude API (choice only, plus a connector run) and one by one in claude.ai and ChatGPT | a model picking the wrong tool or arguments because of a name, a description or a schema, and tools that overlap | bugs inside a tool (the choice-only part never runs one) |
 | **Logs and traces** | Workers Logs, `wrangler tail`, traces with the custom spans, the audit table | what really happened in production: which call failed, for which person and company (by ID), and where the time went | nothing in advance: they explain a failure, they don't prevent one |
 
 ### What covers each part of the server
@@ -100,6 +100,10 @@ its member for the staff prompts (and for the re-runs after the review). The Wor
 (`wrangler tail`) proves each call. Every call, its arguments and a note on each failure are in
 [evals/manual-pass.md](./evals/manual-pass.md), and the raw records are in
 [evals/manual-pass.json](./evals/manual-pass.json), both scored by `evals/tool-choice-score.ts`.
+
+**Who typed them.** Claude Code typed every prompt and answered every approval, through Playwright, in
+the browser where the learner is signed in to both apps. The learner signed in and chose the account,
+and didn't type the prompts. (Added on 17 December 2026: the table at the top used to say "by hand".)
 
 | Client | First pass | Final |
 | --- | --- | --- |

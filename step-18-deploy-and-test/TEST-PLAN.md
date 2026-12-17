@@ -1,6 +1,6 @@
 # Cross-client test plan
 
-Every tool and widget of the server, checked by hand in claude.ai, Claude Desktop and ChatGPT. Run it
+Every tool and widget of the server, checked in claude.ai, Claude Desktop and ChatGPT. Run it
 on **production** (`https://learn-mcp-step-18.yaseen-fde3.workers.dev/mcp`) for this step's
 screenshots, and on staging (`https://learn-mcp-step-18-staging.yaseen-fde3.workers.dev/mcp`) before
 approving a release ([RELEASE.md](RELEASE.md)). The prompts are the 30 of the eval set
@@ -100,4 +100,6 @@ Fill in one line per run, and put the totals in NOTES.md.
 | 2026-12-13 | production, v1.0.1 | claude.ai (Pro, web) | Haiku 5.5, medium effort | 29 | 4 of 5 | 4 of 4 | M08: listed the members, saw she isn't one, never called `remove_member` (answer right, nothing changed). M14: `generate_sales_report` answered -32021 because claude.ai doesn't declare Tasks, and Claude fell back to `get_sales_summary`. Confirmations came as elicitation forms (type PUBLISH, CHANGE, INVITE, IMPORT, CLEAR). Task status: the result shows, but the run finished in seconds, before its running view could be seen |
 | 2026-12-13 | production, v1.0.1 | ChatGPT (Free, web) | ChatGPT's default | 28 | 4 of 5 | 4 of 4 | M08 as in claude.ai. M14: went straight to `get_sales_summary` (no Tasks), right answer, but not the expected tool. No elicitation, so writes ran the two-call fallback, after ChatGPT's own "Allow" prompt. ChatGPT flagged the sealed token as an "opaque outbound payload" each time, and once (M04) sent it back altered: the server refused it as `malformed`, and the retry passed. Arguments are hidden, so tool calls were read from the server's audit log. Task status as in claude.ai |
 
-Claude Desktop wasn't run separately: it uses the same account's connectors as claude.ai.
+Claude Desktop wasn't run separately: it uses the same account's connectors as claude.ai. In both runs
+Claude Code typed the prompts and answered the approvals, through Playwright, in the learner's signed-in
+browser.
