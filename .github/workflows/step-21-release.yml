@@ -1,7 +1,7 @@
 # Step 21's tests, on every push and pull request that touches step 21 (specs/step-21-capstone-mcp-app/tasks.md).
 #
-# 1. test: the typecheck and every test. The server's tests run in the Workers runtime with a PostgreSQL of their own
-#    and no network, so they need no login and no secret.
+# 1. test: the architecture check, the typecheck and every test. The server's tests run in the Workers runtime with a
+#    PostgreSQL of their own and no network, so they need no login and no secret.
 # 2. build: each environment's build, then `cf deploy --prebuilt --dry-run`, which checks it without credentials, so a
 #    release from this commit is known to build.
 name: Step 21 release
@@ -54,6 +54,7 @@ jobs:
       - run: npm ci
       # The tests read the secrets' names from .dev.vars; the example's placeholders are enough.
       - run: cp .dev.vars.example .dev.vars
+      - run: npm run check:architecture
       - run: npm run typecheck
       - run: npm test
 

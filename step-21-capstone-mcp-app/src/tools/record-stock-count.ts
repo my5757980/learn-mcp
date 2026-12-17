@@ -6,7 +6,7 @@ import { asData, countOf } from "../shared/text";
 import { changeOf, quantityOf } from "../shared/units";
 import { withTenant } from "../tenancy/db";
 import type { TenantContext } from "../tenant";
-import { noteInput, productInput, zeroOrMoreInput } from "./inputs";
+import { countInput, noteInput } from "./inputs";
 import { RecordedOutput, levelOf, withLevels } from "./record-stock-movements";
 import { answer, failedCallResult } from "./results";
 
@@ -20,13 +20,7 @@ const LINES = "lines must list 1 to 100 products, each with product and counted"
 
 const RecordStockCountInput = z.strictObject({
   lines: z
-    .array(
-      z.strictObject({
-        product: productInput,
-        counted: zeroOrMoreInput("counted").describe("How much was on the shelf, in the product's unit. 0 for none."),
-      }),
-      { error: LINES },
-    )
+    .array(countInput, { error: LINES })
     .min(1, { error: LINES })
     .max(100, { error: LINES })
     .describe("Each product that was counted, once. Leave out what wasn't counted."),

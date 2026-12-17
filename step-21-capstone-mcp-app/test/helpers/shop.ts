@@ -1,6 +1,6 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { recordOpening } from "../../src/inventory/movements";
-import { addProduct } from "../../src/inventory/products";
+import { type NewProduct, addProducts } from "../../src/inventory/new-products";
 import { addSupplier, savePrices } from "../../src/inventory/suppliers";
 import { type TenantDb, withTenant } from "../../src/tenancy/db";
 import { saveSettings } from "../../src/tenancy/settings";
@@ -56,29 +56,14 @@ export async function fillCatalog(orgId: string, userId: string, mark = ""): Pro
     });
     await addSupplier(db, { name: `Sohail Wholesale${mark}` });
     const grocery = `Grocery${mark}`;
-    await addProduct(db, {
-      code: "RICE",
-      name: `Basmati rice 25 kg${mark}`,
-      unit: "bag",
-      category: `Rice and flour${mark}`,
-      other_names: [`chawal${mark}`],
-      reorder_level: 5,
-      target_level: 20,
-      usual_supplier: "1",
-    });
-    await addProduct(db, {
-      code: "SUGAR",
-      name: `Sugar${mark}`,
-      unit: "kg",
-      category: grocery,
-      other_names: [`cheeni${mark}`],
-      reorder_level: 50,
-      target_level: 200,
-      usual_supplier: "1",
-    });
-    await addProduct(db, { code: "SOAP", name: `Bath soap${mark}`, unit: "piece", category: `Soap${mark}`, reorder_level: 12, target_level: 48, usual_supplier: "2" });
-    await addProduct(db, { code: "OIL", name: `Cooking oil 1 litre${mark}`, unit: "tin", category: grocery, reorder_level: 10, target_level: 30, usual_supplier: "1" });
-    await addProduct(db, { code: "TEA", name: `Tea 900 g${mark}`, unit: "pack", category: grocery });
+    const rice = `Rice and flour${mark}`;
+    await addAll(db, userId, [
+      { code: "RICE", name: `Basmati rice 25 kg${mark}`, unit: "bag", category: rice, other_names: [`chawal${mark}`], reorder_level: 5, target_level: 20, supplier: "1" },
+      { code: "SUGAR", name: `Sugar${mark}`, unit: "kg", category: grocery, other_names: [`cheeni${mark}`], reorder_level: 50, target_level: 200, supplier: "1" },
+      { code: "SOAP", name: `Bath soap${mark}`, unit: "piece", category: `Soap${mark}`, reorder_level: 12, target_level: 48, supplier: "2" },
+      { code: "OIL", name: `Cooking oil 1 litre${mark}`, unit: "tin", category: grocery, reorder_level: 10, target_level: 30, supplier: "1" },
+      { code: "TEA", name: `Tea 900 g${mark}`, unit: "pack", category: grocery },
+    ]);
     await savePrices(db, 1, [
       { code: "RICE", unit_price: "6500" },
       { code: "SUGAR", unit_price: "150" },
@@ -88,11 +73,18 @@ export async function fillCatalog(orgId: string, userId: string, mark = ""): Pro
       { code: "RICE", unit_price: "6400" },
       { code: "SOAP", unit_price: "85" },
     ]);
-    await recordOpening(db, person, "RICE", 12);
-    await recordOpening(db, person, "SUGAR", 180.5);
-    await recordOpening(db, person, "SOAP", 10);
-    await recordOpening(db, person, "TEA", 3);
+    // One after the other, so that their order in the history is always the same.
+    for (const [code, quantity] of [["RICE", 12], ["SUGAR", 180.5], ["SOAP", 10], ["TEA", 3]] as const) {
+      await recordOpening(db, person, [{ code, quantity }]);
+    }
   });
+}
+
+/** Adds these products as the server does. One that it can't add fails the test. */
+export async function addAll(db: TenantDb, userId: string, products: NewProduct[]): Promise<void> {
+  for (const { problem } of await addProducts(db, { userId }, products)) {
+    if (problem !== undefined) throw new Error(problem);
+  }
 }
 
 /** A new company with a manager and a staff member, filled unless `filled` is false. */

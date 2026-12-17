@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { IMPORT_KINDS } from "../src/imports/kinds";
 import { CURRENCIES } from "../src/shared/money";
 import { ORDER_STATUSES } from "../src/shared/order-rules";
 import { MOVEMENT_REASONS, REASONS_IN } from "../src/shared/stock-rules";
@@ -28,6 +29,8 @@ const ROWS: readonly [table: string, insert: string][] = [
   ["purchase_order_lines", "(org_id, order_number, product_code, quantity, unit_price) VALUES ($1, 1, 'RICE', 2, 6500)"],
   ["purchase_order_events", "(org_id, order_number, event_number, status, done_by) VALUES ($1, 1, 1, 'approved', 'user_1')"],
   ["stock_movements", "(org_id, product_code, recorded_by, reason, quantity) VALUES ($1, 'RICE', 'user_1', 'opening', 5)"],
+  ["imports", "(org_id, import_number, kind, header, started_by) VALUES ($1, 1, 'stock_count', 'product,counted', 'user_1')"],
+  ["import_rows", "(org_id, import_number, line, given) VALUES ($1, 1, 2, 'RICE,5')"],
 ];
 const TABLES = ROWS.map(([table]) => table);
 const VIEWS = ["purchase_order_progress", "purchase_order_states", "stock_levels"];
@@ -221,12 +224,14 @@ describe("the Worker's role", () => {
       purchase_order_lines: ["INSERT", "SELECT"],
       purchase_order_events: ["INSERT (org_id, order_number, event_number, status, done_by, note, delivery_number, expected_on)", "SELECT"],
       stock_movements: ["INSERT (org_id, product_code, recorded_by, reason, quantity, note, order_number, delivery_number)", "SELECT"],
+      imports: ["INSERT (org_id, import_number, kind, header, supplier_number, started_by)", "SELECT"],
+      import_rows: ["INSERT", "SELECT", "UPDATE (product_code, reason)"],
       ...Object.fromEntries(VIEWS.map((view) => [view, ["SELECT"]])),
     });
   });
 
   it("can't rewrite history, or delete what others point at", async () => {
-    for (const table of ["audit_log", "purchase_orders", "purchase_order_lines", "purchase_order_events", "stock_movements"]) {
+    for (const table of ["audit_log", "purchase_orders", "purchase_order_lines", "purchase_order_events", "stock_movements", "imports", "import_rows"]) {
       expect(await attempt(app, ours, `UPDATE public.${table} SET org_id = org_id`), table).toBe(REFUSED_BY_POLICY);
     }
     for (const table of TABLES.filter((name) => !["playbook_lines", "product_names", "supplier_prices", "used_confirmations"].includes(name))) {
@@ -337,6 +342,13 @@ describe("a row that makes no sense", () => {
     for (const changes of ["line = ' Order'", "line = E'Order\\nrice'", "line = ''", "kind = 'targets'", `position = ${Math.max(...Object.values(PLAYBOOK_LINES)) + 1}`]) {
       expect(await attempt(matrix, ours, `UPDATE public.playbook_lines SET ${changes} WHERE org_id = $1`, [ours]), changes).toBe(CHECK);
     }
+    // Prices in a list are one supplier's, and no other list has one.
+    expect(await attempt(matrix, ours, "UPDATE public.imports SET kind = 'supplier_prices' WHERE org_id = $1", [ours])).toBe(CHECK);
+    expect(await attempt(matrix, ours, "UPDATE public.imports SET supplier_number = 1 WHERE org_id = $1", [ours])).toBe(CHECK);
+    // A row of it is done or it failed, never both, and the list's first line is no row.
+    for (const changes of ["product_code = 'RICE', reason = 'No product'", "reason = ''", "line = 1"]) {
+      expect(await attempt(matrix, ours, `UPDATE public.import_rows SET ${changes} WHERE org_id = $1`, [ours]), changes).toBe(CHECK);
+    }
     // The same name twice, however it is written.
     expect(await attempt(matrix, ours, "INSERT INTO public.categories (org_id, category_number, name) VALUES ($1, 2, 'GROCERY')", [ours])).toBe("23505");
   });
@@ -369,6 +381,7 @@ describe("the words that the code and the database share", () => {
     ["stock_movements", "reason", MOVEMENT_REASONS],
     ["company_settings", "currency", CURRENCIES],
     ["playbook_lines", "kind", PLAYBOOK_KINDS],
+    ["imports", "kind", IMPORT_KINDS],
   ] as const)("are the same for %s.%s", async (table, column, words) => {
     expect(await wordsOf(table, column)).toEqual([...words].toSorted());
   });

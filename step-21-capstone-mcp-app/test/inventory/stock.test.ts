@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addProduct } from "../../src/inventory/products";
 import type { StockTable } from "../../src/screens/stock-table";
 import type { ProductView } from "../../src/tools/product-view";
 import { asOwner } from "../helpers/pg";
-import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, newShop, recordDaysAgo, refusal } from "../helpers/shop";
+import { type Caller, type Shop, addAll, callerFor, closeCallers, data, inCompany, newShop, recordDaysAgo, refusal } from "../helpers/shop";
 
 // What is in stock, what is low and what has run out: show_stock and get_product, against the catalog in
 // test/helpers/shop.ts. The last part checks the numbers that follow from the history: how fast a product goes, and how
@@ -141,7 +140,7 @@ describe("how fast a product goes", () => {
   it("counts what was sold, used or found missing in 28 days, and works out the days that are left", async () => {
     const paced = await newShop({ filled: false });
     await inCompany(paced.orgId, async (db) => {
-      for (const code of ["PACE", "OLD", "NEW"]) await addProduct(db, { code, name: `Product ${code}`, unit: "pack" });
+      await addAll(db, paced.manager.identity.userId, ["PACE", "OLD", "NEW"].map((code) => ({ code, name: `Product ${code}`, unit: "pack" as const })));
     });
     await recordDaysAgo(paced.orgId, paced.staff.identity.userId, [
       // 14 days of history: 20 and 10 sold, 2 brought back and 4 missing make 32. What a count found extra isn't taken

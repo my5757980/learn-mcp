@@ -141,10 +141,9 @@ export async function recordCount(
   return recorded;
 }
 
-/** Records what a new product starts with. */
-export async function recordOpening(db: TenantDb, person: Person, code: string, quantity: number): Promise<void> {
-  await lockAndAddUp(db, [code]);
-  await addMovements(db, person, [{ code, reason: "opening", quantity }], undefined);
+/** Records what new products start with. Nobody else sees them before this transaction ends, so there is nothing to lock. */
+export async function recordOpening(db: TenantDb, person: Person, products: { code: string; quantity: number }[]): Promise<void> {
+  if (products.length > 0) await addMovements(db, person, products.map((product) => ({ ...product, reason: "opening" })), undefined);
 }
 
 /**

@@ -1,8 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { addProduct } from "../../src/inventory/products";
 import { addSupplier } from "../../src/inventory/suppliers";
 import type { ReorderForm } from "../../src/screens/reorder-form";
-import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, newShop, refusal, rowsOf } from "../helpers/shop";
+import { type Caller, type Shop, addAll, callerFor, closeCallers, data, inCompany, newShop, refusal, rowsOf } from "../helpers/shop";
 
 // What to order, and from whom: open_reorder_form, against the catalog in test/helpers/shop.ts. Only the oil (out) and
 // the soap (low) need an order there.
@@ -112,7 +111,8 @@ describe("open_reorder_form", () => {
     const big = await newShop({ filled: false });
     await inCompany(big.orgId, async (db) => {
       await addSupplier(db, { name: "Karim Traders" });
-      for (let n = 1; n <= 61; n++) await addProduct(db, { name: `Product ${n}`, unit: "piece", reorder_level: 1, target_level: 10, usual_supplier: "1" });
+      const many = Array.from({ length: 61 }, (_, index) => ({ name: `Product ${index + 1}`, unit: "piece" as const, reorder_level: 1, target_level: 10, supplier: "1" }));
+      await addAll(db, big.manager.identity.userId, many);
     });
     const result = await (await callerFor(big.staff))("open_reorder_form");
     const form = data<ReorderForm>(result);

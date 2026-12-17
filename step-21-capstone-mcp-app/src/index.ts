@@ -1,4 +1,5 @@
-// The Worker's front door: which address goes where, and what is checked before anything else runs.
+// The Worker's front door: which address goes where, and what is checked before anything else runs. And its back door:
+// the queues whose messages it works through.
 
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
@@ -8,10 +9,12 @@ import { type Auth, createAuth } from "./auth/auth";
 import { isCorsPath, preflight, withCors } from "./auth/cors";
 import { MCP_CORS, type McpServing, guardMcp, withMcpCors } from "./auth/mcp-guard";
 import { servePage } from "./auth/page-routes";
+import { handleDeadPieces, handlePieces } from "./imports/consumer";
 import { recordAudit } from "./security/audit";
 import { allowedOriginHosts, refuseOrigin } from "./security/origin";
 import { refuseMissingScopes } from "./security/scope-gate";
 import { createServer } from "./server";
+import { queueNames } from "./shared/resource-names";
 import { contextFrom } from "./tenant";
 
 // Created once, when the Worker loads, and reused for every request. That is safe because the handler holds no
@@ -99,6 +102,7 @@ const notFound = () => textResponse("Not Found", 404);
  */
 interface InventoryWorker {
   fetch(request: Request<unknown, IncomingRequestCfProperties>, env: Env, ctx: ExecutionContext): Promise<Response>;
+  queue(batch: MessageBatch, env: Env): Promise<void>;
 }
 
 const worker: InventoryWorker = {
@@ -148,6 +152,15 @@ const worker: InventoryWorker = {
 
     if (PAGE_PATHS.has(path)) return (await servePage(request, env, getAuth)) ?? notFound();
     return notFound();
+  },
+
+  // The pieces of imports, and the ones that failed on every try.
+  async queue(batch, env) {
+    const queues = queueNames(env.WORKER_NAME);
+    if (batch.queue === queues.imports) return handlePieces(batch, env);
+    if (batch.queue === queues.importsDlq) return handleDeadPieces(batch);
+    // Thrown, so that the messages stay on their queue. This Worker consumes no other one.
+    throw new Error("Messages came from a queue that this Worker doesn't know.");
   },
 };
 

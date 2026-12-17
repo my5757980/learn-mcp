@@ -77,6 +77,46 @@ export function priceInput(field: string) {
 
 export const unitInput = z.enum(UNITS, { error: `unit must be one of ${UNITS.join(", ")}` }).describe(UNIT_HINT);
 
+const CODE = "code must start with a letter or a digit and have at most 24 letters, digits, dots, hyphens or underscores";
+const codeInput = z
+  .string({ error: CODE })
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9._-]{0,23}$/, { error: CODE });
+
+const OTHER_NAMES = "other_names must be a list of at most 10 names";
+export const otherNamesInput = z
+  .array(textInput("each of other_names", MAX_TEXT.productName), { error: OTHER_NAMES })
+  .max(10, { error: OTHER_NAMES });
+
+/** A new product: what add_product takes, and what a row of an imported list must come to (src/imports/rows.ts). */
+export const newProductInput = z
+  .strictObject({
+    name: textInput("name", MAX_TEXT.productName).describe("The product's name with its size, such as Basmati rice 5 kg."),
+    unit: unitInput,
+    code: codeInput.optional().describe("The company's own code for it, if it has one. Leave it out and one is made, such as P-0007."),
+    category: textInput("category", MAX_TEXT.categoryName)
+      .optional()
+      .describe("The group it belongs to, such as Rice and flour. A new name makes a new category."),
+    other_names: otherNamesInput.optional().describe('Other names people here use for it, such as ["chawal"].'),
+    reorder_level: zeroOrMoreInput("reorder_level").optional().describe("At this much or less it counts as low."),
+    target_level: zeroOrMoreInput("target_level")
+      .optional()
+      .describe("How much there should be after an order arrives. Left out, it is twice the reorder level."),
+    supplier: supplierInput.optional().describe("Who it is usually bought from: the supplier's number as text, or its exact name."),
+    unit_price: priceInput("unit_price").optional().describe('What that supplier charges for one, as text such as "2150" or "99.50".'),
+    opening_stock: zeroOrMoreInput("opening_stock").optional().describe("How much there is right now."),
+  })
+  .refine((input) => input.unit_price === undefined || input.supplier !== undefined, {
+    error: "unit_price needs supplier: a price is what one supplier charges.",
+  });
+
+/** What was counted of one product: a line of record_stock_count, or a row of an imported list. */
+export const countInput = z.strictObject({
+  product: productInput,
+  counted: zeroOrMoreInput("counted").describe("How much was on the shelf, in the product's unit. 0 for none."),
+});
+
 const ORDER_NUMBER = "order_number must be the order's number, a whole number such as 12";
 
 /** Which purchase order. They count from 1 in each company. */

@@ -3,7 +3,9 @@
 // declared in every mode without a value.
 import { describe, expect, it } from "vitest";
 import { ENVIRONMENTS, type Environment, LOCAL, NOT_CREATED, deployedEnvironment } from "../../environments.ts";
+import { MAX_RETRIES, retryDelay } from "../../src/imports/retry.ts";
 import { MAX_CALLS_PER_MINUTE, MAX_CHANGES_PER_MINUTE } from "../../src/shared/call-limits.ts";
+import { queueNames } from "../../src/shared/resource-names.ts";
 import { MODES, type Mode, WORKERS, workerFor } from "./config.ts";
 
 const DEPLOYED = Object.entries(ENVIRONMENTS);
@@ -13,6 +15,7 @@ const ALL: [string, Environment][] = [...DEPLOYED, ["local", LOCAL]];
 function ownedBy(environment: Environment): string[] {
   return [
     environment.workerName,
+    ...Object.values(queueNames(environment.workerName)),
     environment.betterAuthUrl,
     environment.d1.name,
     environment.d1.id,
@@ -69,16 +72,30 @@ describe.each(MODES)("cloudflare.config.ts in %s mode", (mode) => {
     expect(worker.name).toBe(environment.workerName);
     const { HYPERDRIVE, ...others } = worker.env;
     expect(others).toEqual({
+      WORKER_NAME: { type: "text", value: environment.workerName },
       BETTER_AUTH_URL: { type: "text", value: environment.betterAuthUrl },
       BETTER_AUTH_SECRET: { type: "secret" },
       CONFIRM_STATE_KEY: { type: "secret" },
       DB: { type: "d1", name: environment.d1.name, id: environment.d1.id },
+      IMPORTS: { type: "queue", name: `${environment.workerName}-imports` },
       CALL_LIMIT: { type: "rate-limit", namespace: environment.limits.calls, simple: { limit: MAX_CALLS_PER_MINUTE, period: 60 } },
       CHANGE_LIMIT: { type: "rate-limit", namespace: environment.limits.changes, simple: { limit: MAX_CHANGES_PER_MINUTE, period: 60 } },
     });
     expect(HYPERDRIVE).toMatchObject({ type: "hyperdrive", id: environment.hyperdrive });
     // Only the local modes have an address in their configuration. A deployed one has the ID and nothing more.
     if (mode !== "test") expect(HYPERDRIVE).toEqual({ type: "hyperdrive", id: environment.hyperdrive });
+  });
+
+  it("works through its own queue one piece at a time, and gives up on a piece after four tries", () => {
+    const { imports, importsDlq } = queueNames(environment.workerName);
+    const each = { type: "queue", maxBatchSize: 1, maxBatchTimeout: 0, maxConcurrency: 1, maxRetries: MAX_RETRIES };
+    expect(worker.triggers).toEqual([
+      { ...each, name: imports, deadLetterQueue: importsDlq },
+      { ...each, name: importsDlq },
+    ]);
+    expect(MAX_RETRIES).toBe(3);
+    // Waits long enough for a database that restarts, and all of them together well within the day a message is kept.
+    expect([1, 2, 3, 4].map(retryDelay)).toEqual([30, 120, 300, 300]);
   });
 
   it("runs src/index.ts, with logs and traces, on the same runtime as the other modes", () => {

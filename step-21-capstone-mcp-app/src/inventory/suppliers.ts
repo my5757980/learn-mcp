@@ -63,6 +63,28 @@ export async function findActiveSupplier(db: TenantDb, ref: string): Promise<Sup
   return supplier;
 }
 
+const LOOK_UP_SUPPLIERS = sql`
+  SELECT given.ref, s.supplier_number AS number, s.name, s.active
+  FROM (SELECT DISTINCT unnest($2::text[]) AS ref) AS given
+  JOIN public.suppliers s ON s.org_id = $1
+   AND (lower(s.name) = lower(given.ref) OR s.supplier_number = CASE WHEN given.ref ~ '^[0-9]{1,9}$' THEN given.ref::integer END)`;
+
+/** The number of the active supplier that a reference names, or why there is none. */
+export type LookedUpSupplier = { number: number; problem?: never } | { problem: string; number?: never };
+
+/** Looks up many references at once, each a number or an exact name, as findActiveSupplier does for one. */
+export async function lookUpSuppliers(db: TenantDb, refs: string[]): Promise<(ref: string) => LookedUpSupplier> {
+  const rows = refs.length === 0 ? [] : await db.query<{ ref: string; number: number; name: string; active: boolean }>(LOOK_UP_SUPPLIERS, refs);
+  const hits = Map.groupBy(rows, (row) => row.ref);
+  return (ref) => {
+    const [hit, ...others] = hits.get(ref) ?? [];
+    if (hit === undefined) return { problem: `No supplier here is called ${asData(ref)}. Add them first with add_supplier.` };
+    if (others.length > 0) return { problem: `${asData(ref)} is one supplier's number and another one's name. Use the number of the one you mean.` };
+    if (!hit.active) return { problem: `${asData(hit.name)} is retired. A manager can bring them back with update_supplier.` };
+    return { number: hit.number };
+  };
+}
+
 /** A supplier in the list, with what makes them worth choosing. */
 export interface SupplierRow extends Supplier {
   products: number;

@@ -4,8 +4,7 @@ import { updateProduct } from "../inventory/products";
 import { MAX_TEXT } from "../shared/text";
 import { withTenant } from "../tenancy/db";
 import type { TenantContext } from "../tenant";
-import { otherNamesInput } from "./add-product";
-import { productInput, supplierInput, textInput, zeroOrMoreInput } from "./inputs";
+import { otherNamesInput, productInput, supplierInput, textInput, zeroOrMoreInput } from "./inputs";
 import { ProductOutput, describeProduct, readProductView } from "./product-view";
 import { answer, failedCallResult, needsManager } from "./results";
 

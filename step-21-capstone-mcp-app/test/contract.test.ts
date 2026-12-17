@@ -1,6 +1,7 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SCREENS } from "../src/widgets/bundles.generated";
+import { saveList } from "./helpers/imports";
 import { callOnce, connectClient } from "./helpers/mcp-client";
 import { type Shop, closeCallers, data, ledger, newShop, refusal, rowsOf } from "./helpers/shop";
 import { CHANGING, READING, VALID_ARGUMENTS } from "./helpers/tool-arguments";
@@ -24,8 +25,9 @@ let tools: Tool[];
 beforeAll(async () => {
   shop = await newShop();
   client = await connectClient("modern", { token: shop.manager.token });
-  // An order, so that the tools about one have something to show.
+  // An order and an import, so that the tools about one have something to show.
   data(await callOnce(client, "create_purchase_order", VALID_ARGUMENTS.create_purchase_order));
+  await saveList(shop.manager, "stock_count", "product,counted\nRICE,12");
   ({ tools } = await client.listTools());
 });
 afterAll(async () => {
@@ -128,7 +130,7 @@ describe("every call", () => {
   });
 
   it("with one more argument changes nothing", async () => {
-    const tables = ["products", "suppliers", "supplier_prices", "purchase_orders", "purchase_order_events", "company_settings", "playbook_lines", "used_confirmations"];
+    const tables = ["products", "suppliers", "supplier_prices", "purchase_orders", "purchase_order_events", "company_settings", "playbook_lines", "imports", "used_confirmations"];
     const state = async () => [await ledger(shop.orgId), ...(await Promise.all(tables.map((table) => rowsOf(shop.orgId, table))))];
     const before = await state();
     for (const [name, args] of Object.entries(CHANGING)) refusal(await callOnce(client, name, { ...args, company: "another-shop" }));

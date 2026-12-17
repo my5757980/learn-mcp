@@ -54,6 +54,8 @@ export const TOOL_SCOPES: Readonly<Record<string, Scopes>> = {
   update_product: MANAGER_CHANGE,
   add_supplier: MANAGER_CHANGE,
   update_supplier: MANAGER_CHANGE,
+  import_from_csv: MANAGER_CHANGE,
+  get_import_status: MANAGER_READ,
   update_company_settings: MANAGER_CHANGE,
   update_company_playbook: MANAGER_CHANGE,
   invite_member: MANAGER_CHANGE,

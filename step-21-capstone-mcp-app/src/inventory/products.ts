@@ -1,4 +1,4 @@
-// What the company stocks: finding a product by what people call it, adding one, and changing one.
+// What the company stocks: finding a product by what people call it, and changing one. Adding is in new-products.ts.
 
 import { Refusal } from "../refusal";
 import { asData, containsPattern } from "../shared/text";
@@ -44,34 +44,56 @@ const CLOSE_PRODUCTS = sql`
   WHERE p.org_id = $1 AND p.active AND matched.hits > 0
   ORDER BY matched.hits DESC, lower(p.name) LIMIT 5`;
 
+/** A product that one of the references leads to. `position` counts the references from 1. */
+interface Hit extends Record<string, unknown>, FoundProduct {
+  position: number;
+}
+
+/** Every product that the references lead to, in the references' order. Most lead to one, some to none. */
+async function hitsOf(db: TenantDb, refs: string[]): Promise<Hit[]> {
+  const rows = await db.query<Omit<Hit, "code"> & { position: number; code: string | null }>(FIND_PRODUCTS, refs);
+  return rows.filter((row): row is Hit => row.code !== null);
+}
+
+/** What a reference leads to: one product, or why not. */
+export type LookedUp = { product: FoundProduct; problem?: never } | { problem: string; unknown: boolean; product?: never };
+
 /**
- * The products that `refs` name, in the same order. Each is a code, an exact name or another name, whatever its
- * capitals. An unknown one is refused with the close ones, and nothing is guessed. Two names for one product are
- * refused too, because a quantity for each would be taken twice.
+ * Looks up all the references at once. Each is a code, an exact name or another name, whatever its capitals. Nothing is
+ * guessed.
+ */
+export async function lookUpProducts(db: TenantDb, refs: string[]): Promise<LookedUp[]> {
+  const hits = Map.groupBy(await hitsOf(db, refs), (hit) => hit.position);
+  return refs.map((ref, index): LookedUp => {
+    const [hit, ...others] = hits.get(index + 1) ?? [];
+    if (hit === undefined) return { problem: `No product here is called ${asData(ref)}.`, unknown: true };
+    if (others.length > 0) {
+      const all = [hit, ...others].map(({ code, name }) => `${code} ${asData(name)}`).join(", ");
+      return { problem: `${asData(ref)} is the name or code of more than one product: ${all}. Use the code of the one you mean.`, unknown: false };
+    }
+    return { product: { code: hit.code, name: hit.name, unit: hit.unit, active: hit.active } };
+  });
+}
+
+/**
+ * The products that `refs` name, in the same order. An unknown one is refused with the close ones. Two names for one
+ * product are refused too, because a quantity for each would be taken twice.
  */
 export async function findProducts(db: TenantDb, refs: string[]): Promise<FoundProduct[]> {
-  type Row = { position: number; code: string | null; name: string; unit: Unit; active: boolean };
-  const rows = await db.query<Row>(FIND_PRODUCTS, refs);
-  const found: FoundProduct[] = [];
-  for (const [index, ref] of refs.entries()) {
-    const matches = rows.filter((row) => row.position === index + 1);
-    const [match] = matches;
-    if (matches.length > 1) {
+  const found = new Map<string, { ref: string; product: FoundProduct }>();
+  for (const [index, looked] of (await lookUpProducts(db, refs)).entries()) {
+    const ref = refs[index]!;
+    if (looked.product === undefined) throw looked.unknown ? await unknownProduct(db, ref) : new Refusal(`${looked.problem} Nothing was changed.`);
+    const { product } = looked;
+    const before = found.get(product.code);
+    if (before !== undefined) {
       throw new Refusal(
-        `${asData(ref)} is the name or code of more than one product: ${matches.map((row) => `${row.code} ${asData(row.name)}`).join(", ")}. ` +
-          "Use the code of the one you mean. Nothing was changed.",
+        `${asData(before.ref)} and ${asData(ref)} are the same product, ${product.code} ${asData(product.name)}. Give it once. Nothing was changed.`,
       );
     }
-    if (match === undefined || match.code === null) throw await unknownProduct(db, ref);
-    const before = found.findIndex((product) => product.code === match.code);
-    if (before !== -1) {
-      throw new Refusal(
-        `${asData(refs[before]!)} and ${asData(ref)} are the same product, ${match.code} ${asData(match.name)}. Give it once. Nothing was changed.`,
-      );
-    }
-    found.push({ code: match.code, name: match.name, unit: match.unit, active: match.active });
+    found.set(product.code, { ref, product });
   }
-  return found;
+  return [...found.values()].map(({ product }) => product);
 }
 
 /** One product, or a refusal. */
@@ -79,14 +101,21 @@ export async function findProduct(db: TenantDb, ref: string): Promise<FoundProdu
   return (await findProducts(db, [ref]))[0]!;
 }
 
-/** The same, for something new: a retired product takes no orders and no movements. */
+/** Why something new can't be recorded for a product: a retired one takes no orders and no movements. */
+export function retiredProblem({ code, name, active }: FoundProduct): string | undefined {
+  return active ? undefined : `${code} ${asData(name)} is retired. A manager can bring it back with update_product.`;
+}
+
+/** The same products, for something new: none of them may be retired. */
 export async function findActiveProducts(db: TenantDb, refs: string[]): Promise<FoundProduct[]> {
   const products = await findProducts(db, refs);
-  const retired = products.find((product) => !product.active);
-  if (retired !== undefined) {
-    throw new Refusal(`${retired.code} ${asData(retired.name)} is retired. A manager can bring it back with update_product. Nothing was changed.`);
-  }
+  for (const product of products) refuseWith(retiredProblem(product));
   return products;
+}
+
+/** Refuses the call when there is a problem. */
+function refuseWith(problem: string | undefined): void {
+  if (problem !== undefined) throw new Refusal(`${problem} Nothing was changed.`);
 }
 
 async function unknownProduct(db: TenantDb, ref: string): Promise<Refusal> {
@@ -100,13 +129,18 @@ async function unknownProduct(db: TenantDb, ref: string): Promise<Refusal> {
   );
 }
 
-/** Refuses a fraction of something that comes in pieces. */
+/** A product whose quantities are checked. One that is being added may not have its code yet. */
+type Measured = Omit<ProductName, "code"> & { code?: string | undefined };
+
+/** Why there can't be this much of a product: something that comes in pieces has no halves. */
+export function quantityProblem({ code, name, unit }: Measured, quantity: number, field: string): string | undefined {
+  if (!isCounted(unit) || Number.isInteger(quantity)) return undefined;
+  return `${code === undefined ? "" : `${code} `}${asData(name)} is counted in whole ${unitWord(2, unit)}, so ${field} can't be ${quantity}.`;
+}
+
+/** Refuses a quantity that there can't be. */
 export function checkQuantity(product: ProductName, quantity: number, field = "quantity"): void {
-  if (isCounted(product.unit) && !Number.isInteger(quantity)) {
-    throw new Refusal(
-      `${product.code} ${asData(product.name)} is counted in whole ${unitWord(2, product.unit)}, so ${field} can't be ${quantity}. Nothing was changed.`,
-    );
-  }
+  refuseWith(quantityProblem(product, quantity, field));
 }
 
 /** Everything the company keeps about a product, without its stock. */
@@ -142,8 +176,8 @@ export async function readProduct(db: TenantDb, code: string): Promise<ProductDe
   return row;
 }
 
-/** What can be said about a product. A field left out takes its default, or keeps its value in an update. */
-export interface ProductFields {
+/** What can change about a product. A field left out keeps its value. */
+export interface ProductChanges {
   name?: string | undefined;
   category?: string | null | undefined;
   other_names?: string[] | undefined;
@@ -153,101 +187,71 @@ export interface ProductFields {
   active?: boolean | undefined;
 }
 
-const NAMES_TAKEN = sql`
-  SELECT given.name AS given, p.product_code AS code, p.name, p.active
-  FROM unnest($2::text[]) AS given(name)
-  JOIN public.products p ON p.org_id = $1
-   AND (lower(p.name) = lower(given.name) OR p.product_code = upper(given.name)
-        OR EXISTS (SELECT FROM public.product_names n
-                    WHERE n.org_id = p.org_id AND n.product_code = p.product_code AND lower(n.name) = lower(given.name)))
-  WHERE p.product_code IS DISTINCT FROM $3
-  LIMIT 1`;
+/** The products that names or codes already lead to, by the name in small letters. */
+export type Taken = Map<string, Omit<FoundProduct, "unit">>;
 
-/** Refuses a name or code that already leads to another product. Call it with the products' naming lock held. */
-async function checkNamesAreFree(db: TenantDb, names: string[], exceptCode: string | null): Promise<void> {
-  const [taken] = await db.query<{ given: string; code: string; name: string; active: boolean }>(NAMES_TAKEN, names, exceptCode);
-  if (taken === undefined) return;
-  throw new Refusal(
-    `${asData(taken.given)} already leads to ${taken.code} ${asData(taken.name)}${taken.active ? "" : " (retired)"}. ` +
-      "A name leads to one product only. Change that one with update_product, or use another name. Nothing was changed.",
+/** Which of these names and codes are taken, by a product other than `except`. Call it with the products' naming lock held. */
+export async function namesTaken(db: TenantDb, names: string[], except?: string): Promise<Taken> {
+  const hits = await hitsOf(db, names);
+  return new Map(hits.filter((hit) => hit.code !== except).map((hit) => [names[hit.position - 1]!.toLowerCase(), hit]));
+}
+
+/** Why one of the names can't be used: it leads to another product. */
+export function nameProblem(names: string[], taken: Taken): string | undefined {
+  const name = names.find((given) => taken.has(given.toLowerCase()));
+  if (name === undefined) return undefined;
+  const by = taken.get(name.toLowerCase())!;
+  return (
+    `${asData(name)} already leads to ${by.code} ${asData(by.name)}${by.active ? "" : " (retired)"}. ` +
+    "A name leads to one product only. Change that one with update_product, or use another name."
   );
 }
 
-const CATEGORY_NUMBER = sql`SELECT category_number AS number FROM public.categories WHERE org_id = $1 AND lower(name) = lower($2)`;
-const ADD_CATEGORY = sql`
+const ADD_CATEGORIES = sql`
   INSERT INTO public.categories (org_id, category_number, name)
-  SELECT $1, coalesce(max(category_number), 0) + 1, $2 FROM public.categories WHERE org_id = $1
-  RETURNING category_number AS number`;
+  SELECT $1, (SELECT coalesce(max(category_number), 0) FROM public.categories WHERE org_id = $1) + row_number() OVER (ORDER BY fresh.position), fresh.name
+  FROM (
+    SELECT DISTINCT ON (lower(given.name)) given.name, given.position
+    FROM unnest($2::text[]) WITH ORDINALITY AS given(name, position)
+    WHERE NOT EXISTS (SELECT FROM public.categories c WHERE c.org_id = $1 AND lower(c.name) = lower(given.name))
+    ORDER BY lower(given.name), given.position
+  ) AS fresh`;
+const CATEGORY_NUMBERS = sql`
+  SELECT given.name AS given, c.category_number AS number
+  FROM unnest($2::text[]) AS given(name)
+  JOIN public.categories c ON c.org_id = $1 AND lower(c.name) = lower(given.name)`;
 
-/** The category's number; a new name gets the next one. Call it with the products' naming lock held. */
-async function categoryNumber(db: TenantDb, name: string | null): Promise<number | null> {
-  if (name === null) return null;
-  const [known] = await db.query<{ number: number }>(CATEGORY_NUMBER, name);
-  if (known !== undefined) return known.number;
-  const [added] = await db.query<{ number: number }>(ADD_CATEGORY, name);
-  return added!.number;
+/** The categories' numbers, by name; a new name gets the next one. Call it with the products' naming lock held. */
+export async function categoryNumbers(db: TenantDb, names: string[]): Promise<Map<string, number>> {
+  if (names.length === 0) return new Map();
+  await db.query(ADD_CATEGORIES, names);
+  const rows = await db.query<{ given: string; number: number }>(CATEGORY_NUMBERS, names);
+  return new Map(rows.map((row) => [row.given, row.number]));
 }
-
-/** The next code of the company's own series: P-0001, P-0002 and so on, past the highest one that is taken. */
-const NEXT_CODE = sql`
-  SELECT 'P-' || lpad((coalesce(max(substring(product_code FROM 3)::integer), 0) + 1)::text, 4, '0') AS code
-  FROM public.products WHERE org_id = $1 AND product_code ~ '^P-[0-9]{1,8}$'`;
-
-const ADD_PRODUCT = sql`
-  INSERT INTO public.products (org_id, product_code, name, category_number, unit, reorder_level, target_level, usual_supplier)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
 const ADD_NAMES = sql`
-  INSERT INTO public.product_names (org_id, product_code, name) SELECT $1, $2, unnest($3::text[])`;
+  INSERT INTO public.product_names (org_id, product_code, name)
+  SELECT $1, line.code, line.name FROM unnest($2::text[], $3::text[]) AS line(code, name)`;
 const REMOVE_NAMES = sql`DELETE FROM public.product_names WHERE org_id = $1 AND product_code = $2`;
 
-/** The levels that go with a unit and with each other, or a refusal. */
-function checkLevels(product: ProductName, reorder: number | null, target: number | null): void {
-  if (reorder !== null) checkQuantity(product, reorder, "reorder_level");
-  if (target !== null) checkQuantity(product, target, "target_level");
+/** Saves other names for products. */
+export async function addNames(db: TenantDb, names: { code: string; name: string }[]): Promise<void> {
+  if (names.length > 0) await db.query(ADD_NAMES, names.map(({ code }) => code), names.map(({ name }) => name));
+}
+
+/** Why a product can't have these levels: they must go with its unit, and with each other. */
+export function levelsProblem(product: Measured, reorder: number | null, target: number | null): string | undefined {
   if (reorder !== null && target !== null && target < reorder) {
-    throw new Refusal(`target_level (${target}) can't be below reorder_level (${reorder}): an order fills the shelf up to the target. Nothing was changed.`);
+    return `target_level (${target}) can't be below reorder_level (${reorder}): an order fills the shelf up to the target.`;
   }
-}
-
-/**
- * The target when only a reorder level was given: twice as much. Without a target nothing can be suggested, and the
- * person can change it at any time.
- */
-function targetFor(reorder: number | null, target: number | null | undefined): number | null {
-  if (target !== undefined) return target;
-  return reorder === null || reorder === 0 ? null : reorder * 2;
-}
-
-/** Adds a product and returns its code. Its opening stock is a movement (src/inventory/movements.ts). */
-export async function addProduct(
-  db: TenantDb,
-  product: ProductFields & { name: string; unit: Unit; code?: string | undefined },
-): Promise<string> {
-  await lockNaming(db, "products");
-  const others = otherNames(product.name, product.other_names ?? []);
-  await checkNamesAreFree(db, [product.name, ...others, ...(product.code === undefined ? [] : [product.code])], null);
-  const code = product.code ?? (await db.query<{ code: string }>(NEXT_CODE))[0]!.code;
-  const reorder = product.reorder_level ?? null;
-  const target = targetFor(reorder, product.target_level);
-  checkLevels({ code, name: product.name, unit: product.unit }, reorder, target);
-  const supplier = product.usual_supplier == null ? null : await findActiveSupplier(db, product.usual_supplier);
-  await db.query(
-    ADD_PRODUCT,
-    code,
-    product.name,
-    await categoryNumber(db, product.category ?? null),
-    product.unit,
-    reorder,
-    target,
-    supplier?.number ?? null,
+  return (
+    (reorder === null ? undefined : quantityProblem(product, reorder, "reorder_level")) ??
+    (target === null ? undefined : quantityProblem(product, target, "target_level"))
   );
-  if (others.length > 0) await db.query(ADD_NAMES, code, others);
-  return code;
 }
 
 /** Other names without repeats, and without the name itself. */
-function otherNames(name: string, names: string[]): string[] {
+export function otherNames(name: string, names: string[]): string[] {
   const seen = new Set([name.toLowerCase()]);
   return names.filter((other) => !seen.has(other.toLowerCase()) && seen.add(other.toLowerCase()));
 }
@@ -265,18 +269,18 @@ const SAVE_PRODUCT = sql`
  * Changes the fields given. Never the code or the unit: the history counts in them. A product with stock, or with
  * goods still coming, can't be retired: it would vanish from the lists while it is still on the shelf.
  */
-export async function updateProduct(db: TenantDb, ref: string, changes: ProductFields): Promise<string> {
+export async function updateProduct(db: TenantDb, ref: string, changes: ProductChanges): Promise<string> {
   await lockNaming(db, "products");
   const { code, unit } = await findProduct(db, ref);
   const before = await readProduct(db, code);
   const after = { ...before, ...withoutUndefined({ name: changes.name, active: changes.active }) };
 
   const newNames = [...(changes.name === undefined ? [] : [changes.name]), ...(changes.other_names ?? [])];
-  if (newNames.length > 0) await checkNamesAreFree(db, newNames, code);
+  if (newNames.length > 0) refuseWith(nameProblem(newNames, await namesTaken(db, newNames, code)));
 
   const reorder = changes.reorder_level === undefined ? before.reorder_level : changes.reorder_level;
   const target = changes.target_level === undefined ? before.target_level : changes.target_level;
-  checkLevels({ code, name: after.name, unit }, reorder, target);
+  refuseWith(levelsProblem({ code, name: after.name, unit }, reorder, target));
 
   let supplier = before.usual_supplier?.number ?? null;
   if (changes.usual_supplier === null) supplier = null;
@@ -294,11 +298,12 @@ export async function updateProduct(db: TenantDb, ref: string, changes: ProductF
       );
     }
   }
+  const category = changes.category === undefined ? before.category : changes.category;
   await db.query(
     SAVE_PRODUCT,
     code,
     after.name,
-    await categoryNumber(db, changes.category === undefined ? before.category : changes.category),
+    category === null ? null : (await categoryNumbers(db, [category])).get(category),
     reorder,
     target,
     supplier,
@@ -306,8 +311,7 @@ export async function updateProduct(db: TenantDb, ref: string, changes: ProductF
   );
   if (changes.other_names !== undefined) {
     await db.query(REMOVE_NAMES, code);
-    const others = otherNames(after.name, changes.other_names);
-    if (others.length > 0) await db.query(ADD_NAMES, code, others);
+    await addNames(db, otherNames(after.name, changes.other_names).map((name) => ({ code, name })));
   }
   return code;
 }

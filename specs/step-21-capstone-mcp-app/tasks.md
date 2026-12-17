@@ -46,7 +46,7 @@
 ## Phase 6: US7 and US8, the extras
 
 - [x] T020 Extra 1: the skill, the playbook, `update_company_playbook`; tests.
-- [ ] T021 Extra 2: the parser, the queue, `import_from_csv`, `get_import_status`; tests, with a demotion in the
+- [x] T021 Extra 2: the parser, the queue, `import_from_csv`, `get_import_status`; tests, with a demotion in the
   middle.
 
 ## Phase 7: US9 and US10, safe, proven and released

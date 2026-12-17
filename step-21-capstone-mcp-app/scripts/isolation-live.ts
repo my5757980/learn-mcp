@@ -5,8 +5,9 @@
 // points against the real sign-in, D1, Hyperdrive and Neon. It signs in the three made-up people of
 // live-accounts.<mode>.json (npm run people:<mode>), whose companies hold the samples (npm run db:samples:<mode>).
 //
-// It makes one small purchase order in company A, which company B must never see, and cancels it at the end. It prints
-// results only, never a token or a password, and exits with 1 when a check fails.
+// It makes one small purchase order in company A, which company B must never see, and cancels it at the end. It also
+// counts one of company A's products in the background, and finds as much as there was. It prints results only, never a
+// token or a password, and exits with 1 when a check fails.
 import { type DeployedMode, deployedEnvironment } from "../environments.ts";
 import { type McpAnswer, loadAccounts, mcpClient, sealedConfirmation, signIn, structured, textOf } from "./live-sign-in.ts";
 
@@ -28,6 +29,12 @@ interface Order {
   number: number;
   status: string;
   supplier: { name: string };
+}
+interface Import {
+  import_number: number;
+  done: number;
+  failed: number;
+  waiting: number;
 }
 
 let failures = 0;
@@ -133,6 +140,7 @@ const attempts: [string, Record<string, unknown>][] = [
   ["set_supplier_prices", { supplier: "2", prices: [{ product: "SOAP", unit_price: "1" }] }],
   ["update_company_settings", { approval_limit: "9999999" }],
   ["update_company_playbook", { approval_rules: [] }],
+  ["import_from_csv", { kind: "stock_count", csv: "product,counted\nSOAP,0" }],
   ["invite_member", { email: "someone@stockroom.test" }],
   ["list_company_members", {}],
 ];
@@ -142,6 +150,22 @@ for (const [tool, args] of attempts) check(refused(await staff.callTool(tool, ar
 const cancelled = await manager.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed });
 check((cancelled.result?.structuredContent as Order | undefined)?.status === "cancelled", "the manager of company A can, and the order is cancelled");
 check(refused(await manager.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed }), ""), "and not a second time");
+
+// 9. Background work stays in its company: a count of as much as there is, and a product that nobody has.
+const UNKNOWN = "Made up by the isolation check";
+const soap = structured<{ on_hand: number }>(await manager.callTool("get_product", { product: "SOAP" }), "get_product");
+const list = { kind: "stock_count", csv: `product,counted\nSOAP,${soap.on_hand}\n${UNKNOWN},1` };
+const agreed = sealedConfirmation(await manager.callTool("import_from_csv", list)) ?? "";
+let progress = structured<Import>(await manager.callTool("import_from_csv", { ...list, confirmation: agreed }), "import_from_csv");
+for (let tries = 0; progress.waiting > 0 && tries < 20; tries += 1) {
+  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  progress = structured<Import>(await manager.callTool("get_import_status", { import_number: progress.import_number }), "get_import_status");
+}
+check(
+  progress.waiting === 0 && progress.done === 1 && progress.failed === 1,
+  `import ${progress.import_number} of company A was worked through: ${progress.done} row done, ${progress.failed} refused, ${progress.waiting} waiting`,
+);
+check(!textOf((await other.callTool("get_import_status")).result).includes(UNKNOWN), "company B's imports don't show it");
 
 console.log(failures === 0 ? "All checks passed." : `${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

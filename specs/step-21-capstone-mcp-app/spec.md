@@ -172,7 +172,7 @@ feedback and five acceptance tests in the client's words.
 ### Extra 2: background work
 
 - **FR-030** An import takes up to 1,000 rows of products, of one supplier's prices, or of a stock count. It
-  asks first, saving how many rows it will try.
+  asks first, saying how many rows it will try.
 - **FR-031** Rows are worked through in pieces on a queue. A piece that is delivered twice changes nothing
   twice. A row that can't be used is reported with its line number and its reason, and doesn't stop the
   others. A piece that keeps failing ends in a dead-letter queue and is reported.

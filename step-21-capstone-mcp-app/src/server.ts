@@ -10,8 +10,10 @@ import { registerApprovePurchaseOrder } from "./tools/approve-purchase-order";
 import { registerCancelPurchaseOrder } from "./tools/cancel-purchase-order";
 import { registerCreatePurchaseOrder } from "./tools/create-purchase-order";
 import { registerGetCompany } from "./tools/get-company";
+import { registerGetImportStatus } from "./tools/get-import-status";
 import { registerGetProduct } from "./tools/get-product";
 import { registerGetSupplier } from "./tools/get-supplier";
+import { registerImportFromCsv } from "./tools/import-from-csv";
 import { registerInviteMember } from "./tools/invite-member";
 import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListPurchaseOrders } from "./tools/list-purchase-orders";
@@ -59,6 +61,8 @@ const TOOLS = [
   registerUpdateProduct,
   registerAddSupplier,
   registerUpdateSupplier,
+  registerImportFromCsv,
+  registerGetImportStatus,
   // The whole picture.
   registerShowInventoryDashboard,
   // The company and its people.

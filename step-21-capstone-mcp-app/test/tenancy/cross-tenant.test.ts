@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { OrderCard } from "../../src/screens/order-card";
 import type { StockTable } from "../../src/screens/stock-table";
 import { runInTenantTransaction, sql, withTenant } from "../../src/tenancy/db";
+import { deliver, saveList } from "../helpers/imports";
 import { type ToolCall, callOnce, confirmationIn } from "../helpers/mcp-client";
 import { appClient, asOwner } from "../helpers/pg";
 import { type Caller, type Shop, callerFor, closeCallers, data, newShop, refusal } from "../helpers/shop";
@@ -26,6 +27,8 @@ async function busyShop(mark: string): Promise<Shop> {
   data(await manager("create_purchase_order", { supplier: "1", lines: [{ product: "RICE", quantity: 10 }], note: `Big one${mark}` }));
   data(await manager("update_company_playbook", { reorder_rules: [`Rice first${mark}`] }));
   data(await manager("invite_member", { email: `friend.${shop.orgId}@example.com` }));
+  // An import that is finished, with a row that failed: nobody here sells anything called "Nothing".
+  await deliver((await saveList(shop.manager, "stock_count", `product,counted\nTEA,4\nNothing${mark},1`)).pieces);
   return shop;
 }
 

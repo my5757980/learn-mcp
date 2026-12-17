@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { FORMER_MEMBER } from "../../src/auth/companies";
-import { addProduct } from "../../src/inventory/products";
 import { asOwner } from "../helpers/pg";
 import { removeMembership } from "../helpers/seed";
-import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, ledger, newShop, personIn, recordDaysAgo, refusal, rowsOf } from "../helpers/shop";
+import { type Caller, type Shop, addAll, callerFor, closeCallers, data, inCompany, ledger, newShop, personIn, recordDaysAgo, refusal, rowsOf } from "../helpers/shop";
 
 // The stock ledger: what went in and out, what was counted, and the history of it. The stock is the sum of the
 // movements, so these tests also read the sum straight from the table.
@@ -100,7 +99,7 @@ describe("record_stock_movements", () => {
   });
 
   it("lets only one of several people sell the last one", async () => {
-    await inCompany(shop.orgId, (db) => addProduct(db, { code: "LAST", name: "The last one", unit: "piece" }));
+    await inCompany(shop.orgId, (db) => addAll(db, shop.manager.identity.userId, [{ code: "LAST", name: "The last one", unit: "piece" }]));
     await staff("record_stock_movements", { reason: "bought", lines: [{ product: "LAST", quantity: 1 }] });
     const people = await Promise.all([shop.staff, shop.manager, await personIn(shop.orgId), await personIn(shop.orgId)].map((person) => callerFor(person)));
     const results = await Promise.all(people.map((person) => person("record_stock_movements", { reason: "sold", lines: [{ product: "LAST", quantity: 1 }] })));

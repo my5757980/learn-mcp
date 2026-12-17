@@ -9,9 +9,11 @@
 // `cf workers secrets update` from the learner's own terminal when deployed (scripts/set-secrets.ts). D1's
 // migrations are in migrations/ (`npm run db:auth:*`), and Neon's are in db/migrations/ (`npm run db:migrate*`).
 import { existsSync } from "node:fs";
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import { ENVIRONMENTS, type Environment, LOCAL, type LocalMode } from "./environments.ts";
+import { MAX_RETRIES } from "./src/imports/retry.ts";
 import { MAX_CALLS_PER_MINUTE, MAX_CHANGES_PER_MINUTE } from "./src/shared/call-limits.ts";
+import { queueNames } from "./src/shared/resource-names.ts";
 // The Worker's entry module, as cf's docs show: cf never loads or runs it here, it only records its path, while
 // TypeScript reads its exports, so the generated Env is typed.
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
@@ -34,6 +36,21 @@ function localConnectionString(mode: LocalMode): string | undefined {
 
 /** One environment's complete Worker configuration; `local` is the local mode, for the dev connection string. */
 function worker(environment: Environment, local?: LocalMode) {
+  const queues = queueNames(environment.workerName);
+  // Outside the `as const` below, because the triggers must be a plain list. A piece of an import is a run of its own,
+  // so a slow one never uses up another one's time. They run one by one: pieces of the same import would only wait for
+  // each other, and that wait counts against the database's five seconds.
+  const workerTriggers = [
+    triggers.queue({
+      name: queues.imports,
+      deadLetterQueue: queues.importsDlq,
+      maxBatchSize: 1,
+      maxBatchTimeout: 0,
+      maxConcurrency: 1,
+      maxRetries: MAX_RETRIES,
+    }),
+    triggers.queue({ name: queues.importsDlq, maxBatchSize: 1, maxBatchTimeout: 0, maxConcurrency: 1, maxRetries: MAX_RETRIES }),
+  ];
   return {
     name: environment.workerName,
     compatibilityDate: COMPATIBILITY_DATE,
@@ -41,7 +58,10 @@ function worker(environment: Environment, local?: LocalMode) {
     observability: { enabled: true, traces: { enabled: true } },
     // Requests are handled next to the databases, not next to the caller (environments.ts).
     ...(environment.region === undefined ? {} : { placement: { region: environment.region } }),
+    triggers: workerTriggers,
     env: {
+      // The queue handler tells its two queues apart by it (src/shared/resource-names.ts).
+      WORKER_NAME: bindings.text(environment.workerName),
       BETTER_AUTH_URL: bindings.text(environment.betterAuthUrl),
       BETTER_AUTH_SECRET: bindings.secret(),
       CONFIRM_STATE_KEY: bindings.secret(),
@@ -50,6 +70,7 @@ function worker(environment: Environment, local?: LocalMode) {
         id: environment.hyperdrive,
         ...(local ? { dev: { connectionString: localConnectionString(local) } } : {}),
       }),
+      IMPORTS: bindings.queue({ name: queues.imports }),
       // Counted per person in their company (src/security/limits.ts).
       CALL_LIMIT: bindings.rateLimit({ namespace: environment.limits.calls, simple: { limit: MAX_CALLS_PER_MINUTE, period: 60 } }),
       CHANGE_LIMIT: bindings.rateLimit({ namespace: environment.limits.changes, simple: { limit: MAX_CHANGES_PER_MINUTE, period: 60 } }),

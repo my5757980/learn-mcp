@@ -1,12 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { recordOpening } from "../../src/inventory/movements";
 import { dayAfter } from "../../src/inventory/orders";
-import { addProduct } from "../../src/inventory/products";
 import { addSupplier, savePrices } from "../../src/inventory/suppliers";
 import type { Dashboard, DashboardPart } from "../../src/screens/dashboard";
 import { PART_NAMES, type PartName } from "../../src/shared/dashboard-parts";
 import { watchLogs } from "../helpers/logs";
-import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, newShop, recordDaysAgo, refusal } from "../helpers/shop";
+import { type Caller, type Shop, addAll, callerFor, closeCallers, data, inCompany, newShop, recordDaysAgo, refusal } from "../helpers/shop";
 
 // The dashboard: each part's numbers, worked out by hand from the catalog in test/helpers/shop.ts and from what each
 // test records. Amounts are at the saved purchase prices: the usual supplier's, or else the lowest.
@@ -117,11 +115,13 @@ describe("a company with more than fits", () => {
     await inCompany(shop.orgId, async (db) => {
       await addSupplier(db, { name: "Karim Traders" });
       // Ten categories worth 1 to 10 rupees, and one product of each with one left, which is low.
-      for (let n = 1; n <= 10; n++) await addProduct(db, { code: `P${n}`, name: `Product ${n}`, unit: "piece", category: `Category ${n}`, reorder_level: 5 });
-      await savePrices(db, 1, Array.from({ length: 10 }, (_, index) => ({ code: `P${index + 1}`, unit_price: String(index + 1) })));
-      for (let n = 1; n <= 10; n++) await recordOpening(db, { userId: shop.manager.identity.userId }, `P${n}`, 1);
-      // Without a category, a price or any stock.
-      await addProduct(db, { code: "P11", name: "Product 11", unit: "piece", reorder_level: 5 });
+      const numbers = Array.from({ length: 10 }, (_, index) => index + 1);
+      await addAll(db, shop.manager.identity.userId, [
+        ...numbers.map((n) => ({ code: `P${n}`, name: `Product ${n}`, unit: "piece" as const, category: `Category ${n}`, reorder_level: 5, opening_stock: 1 })),
+        // Without a category, a price or any stock.
+        { code: "P11", name: "Product 11", unit: "piece", reorder_level: 5 },
+      ]);
+      await savePrices(db, 1, numbers.map((n) => ({ code: `P${n}`, unit_price: String(n) })));
     });
     const staff = await callerFor(shop.staff);
     const bars = barsOf(await partOf(staff, "stock_value_by_category"));
