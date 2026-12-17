@@ -6,9 +6,8 @@ import { confirm, confirmationInput, spend } from "../security/confirm";
 import { CURRENCIES, compareAmounts, formatMoney } from "../shared/money";
 import { MAX_TEXT, asData } from "../shared/text";
 import { withTenant } from "../tenancy/db";
-import { type CompanySettings, readSettings, saveSettings } from "../tenancy/settings";
+import { type CompanySettings, describeLimit, readSettings, saveSettings } from "../tenancy/settings";
 import type { TenantContext } from "../tenant";
-import { describeLimit } from "./get-company";
 import { amountInput, textInput } from "./inputs";
 import { answer, errorResult, failedCallResult, needsManager } from "./results";
 

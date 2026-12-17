@@ -33,6 +33,7 @@ export const CHANGING: Readonly<Record<string, Record<string, unknown>>> = {
   add_supplier: { name: "Bilal Brothers" },
   update_supplier: { supplier: "2", delivery_days: 3 },
   update_company_settings: { company_name: "Al-Noor General Store" },
+  update_company_playbook: { reorder_rules: ["Order rice on Mondays"] },
   invite_member: { email: "new.person@example.com" },
   remove_member: { email: "nobody.here@example.com" },
 };

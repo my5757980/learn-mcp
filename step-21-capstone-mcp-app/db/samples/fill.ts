@@ -6,6 +6,7 @@ import type { SampleRows } from "./history.ts";
 /** Every table a sample fills, each after the ones it points to. */
 const TABLES = [
   "company_settings",
+  "playbook_lines",
   "categories",
   "suppliers",
   "products",

@@ -55,6 +55,15 @@ const emailsOf = async (client: Client) =>
 /** Whole answers, so that nothing of one company hides in a part of the other's that isn't compared. */
 const dashboardOf = async (client: Client) =>
   JSON.stringify(structured(await client.callTool("show_inventory_dashboard", { parts: ["key_figures", "open_orders", "spend_by_supplier"] }), "show_inventory_dashboard"));
+interface Company {
+  playbook: { reorder_rules: string[]; approval_rules: string[] };
+}
+/** The company's own rules, and the skill that the server writes from them. */
+const rulesOf = async (client: Client) => {
+  const { playbook } = structured<Company>(await client.callTool("get_company"), "get_company");
+  const skill = JSON.stringify(await client.readResource("skill://stockroom-inventory/company-playbook/SKILL.md"));
+  return { rules: [...playbook.reorder_rules, ...playbook.approval_rules], skill };
+};
 const refused = (answer: McpAnswer, words: string) => answer.result?.isError === true && textOf(answer.result).includes(words);
 
 console.log(`Checking ${origin}`);
@@ -88,7 +97,14 @@ check((await other.callTool("get_product", { product: ofA?.code ?? "" })).result
 const taken = await other.callTool("record_stock_movements", { reason: "lost", lines: [{ product: ofA?.code ?? "", quantity: 1 }] });
 check(taken.result?.isError === true, "and can't record anything for it");
 
-// 4. Orders: a new one in company A reaches nobody in company B.
+// 4. The companies' own rules.
+const [playbookA, playbookB] = [await rulesOf(staff), await rulesOf(other)];
+const holds = (skill: string, rules: string[]) => rules.filter((rule) => skill.includes(rule)).length;
+check(playbookA.rules.length > 0 && playbookB.rules.length > 0, "both companies have rules in their playbooks");
+check(holds(playbookA.skill, playbookA.rules) === playbookA.rules.length && holds(playbookA.skill, playbookB.rules) === 0, "company A's playbook skill holds its own rules only");
+check(holds(playbookB.skill, playbookB.rules) === playbookB.rules.length && holds(playbookB.skill, playbookA.rules) === 0, "and so does company B's");
+
+// 5. Orders: a new one in company A reaches nobody in company B.
 const [beforeA, beforeB, dashboardBeforeB] = [await ordersOf(manager), await ordersOf(other), await dashboardOf(other)];
 const made = structured<Order>(await staff.callTool("create_purchase_order", { supplier: "2", lines: [{ product: "SOAP", quantity: 12 }] }), "create_purchase_order");
 check(!beforeA.some((order) => order.number === made.number), `a staff member made purchase order ${made.number} in company A`);
@@ -101,7 +117,7 @@ const sameNumber = await other.callTool("show_purchase_order", { order_number: m
 const theirs = sameNumber.result?.structuredContent as Order | undefined;
 check(theirs === undefined || theirs.supplier.name !== made.supplier.name, "the same order number in company B isn't company A's order");
 
-// 5. Confirmations: one made for the manager of company A is of no use to anybody else.
+// 6. Confirmations: one made for the manager of company A is of no use to anybody else.
 const cancel = { order_number: made.number, reason: "Made by the isolation check" };
 const sealed = sealedConfirmation(await manager.callTool("cancel_purchase_order", cancel)) ?? "";
 check(sealed !== "", "cancelling asks the manager for a confirmation first");
@@ -109,19 +125,20 @@ const elsewhere = "another person or another company";
 check(refused(await other.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed }), elsewhere), "the manager of company B can't use it");
 check(refused(await manager.callTool("cancel_purchase_order", { ...cancel, reason: "Another reason", confirmation: sealed }), elsewhere), "nor can it be used for another call");
 
-// 6. Roles: what only managers do is refused at once, not asked about.
+// 7. Roles: what only managers do is refused at once, not asked about.
 const only = "Only a manager can";
 const attempts: [string, Record<string, unknown>][] = [
   ["approve_purchase_order", { order_number: made.number }],
   ["cancel_purchase_order", { ...cancel, confirmation: sealed }],
   ["set_supplier_prices", { supplier: "2", prices: [{ product: "SOAP", unit_price: "1" }] }],
   ["update_company_settings", { approval_limit: "9999999" }],
+  ["update_company_playbook", { approval_rules: [] }],
   ["invite_member", { email: "someone@stockroom.test" }],
   ["list_company_members", {}],
 ];
 for (const [tool, args] of attempts) check(refused(await staff.callTool(tool, args), only), `a staff member can't use ${tool}`);
 
-// 7. The manager it was made for can use it, once.
+// 8. The manager it was made for can use it, once.
 const cancelled = await manager.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed });
 check((cancelled.result?.structuredContent as Order | undefined)?.status === "cancelled", "the manager of company A can, and the order is cancelled");
 check(refused(await manager.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed }), ""), "and not a second time");

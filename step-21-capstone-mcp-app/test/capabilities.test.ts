@@ -34,6 +34,7 @@ const TOOLS = [
   "show_inventory_dashboard",
   "show_purchase_order",
   "show_stock",
+  "update_company_playbook",
   "update_company_settings",
   "update_product",
   "update_supplier",
@@ -80,6 +81,11 @@ describe.each(["modern", "legacy"] as const)("a %s client", (era) => {
     expect(capabilities?.tools?.listChanged ?? false).toBe(false);
     expect(capabilities?.resources?.listChanged ?? false).toBe(false);
     expect(capabilities?.resources?.subscribe ?? false).toBe(false);
+  });
+
+  it("is told about the skills, which an app without them leaves alone", async () => {
+    const capabilities = (await connected(era, { token: shop.staff.token })).getServerCapabilities();
+    expect(capabilities?.extensions?.["io.modelcontextprotocol/skills"]).toEqual({});
   });
 });
 

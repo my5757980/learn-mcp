@@ -128,7 +128,7 @@ describe("every call", () => {
   });
 
   it("with one more argument changes nothing", async () => {
-    const tables = ["products", "suppliers", "supplier_prices", "purchase_orders", "purchase_order_events", "company_settings", "used_confirmations"];
+    const tables = ["products", "suppliers", "supplier_prices", "purchase_orders", "purchase_order_events", "company_settings", "playbook_lines", "used_confirmations"];
     const state = async () => [await ledger(shop.orgId), ...(await Promise.all(tables.map((table) => rowsOf(shop.orgId, table))))];
     const before = await state();
     for (const [name, args] of Object.entries(CHANGING)) refusal(await callOnce(client, name, { ...args, company: "another-shop" }));

@@ -11,31 +11,31 @@
 - [x] T002 Rename to `learn-mcp-step-21`, compatibility date 2026-12-17, every ID `NOT_CREATED`; packages,
   typecheck; commit the plain copy.
 - [x] T003 The new architecture rules and their check, in a commit of their own.
-- [ ] T004 Take out the sales code, its tables, tools, screens, scripts, tests and documents.
+- [x] T004 Take out the sales code, its tables, tools, screens, scripts, tests and documents.
 
 ## Phase 2: US2, a company with staff and managers
 
-- [ ] T005 Roles `staff` and `manager` in Better Auth, the guard, the pages and the invitations; the three scopes.
-- [ ] T006 Migrations 0001 (the connector role) and 0002 (settings); `get_company`, `update_company_settings`.
-- [ ] T007 Members: list, invite, remove; confirmations spent in Neon; tests.
+- [x] T005 Roles `staff` and `manager` in Better Auth, the guard, the pages and the invitations; the three scopes.
+- [x] T006 Migrations 0001 (the connector role) and 0002 (settings); `get_company`, `update_company_settings`.
+- [x] T007 Members: list, invite, remove; confirmations spent in Neon; tests.
 
 ## Phase 3: US3 and US4, stock and suppliers
 
-- [ ] T008 Migrations 0003 (the catalog and the suppliers), 0004 (orders, their lines and events) and 0005 (the
+- [x] T008 Migrations 0003 (the catalog and the suppliers), 0004 (orders, their lines and events) and 0005 (the
   movements, and the views that add everything up).
-- [ ] T009 `stock.ts`, `movements.ts`; `show_stock`, `get_product`, `list_stock_movements`,
+- [x] T009 `stock.ts`, `movements.ts`; `show_stock`, `get_product`, `list_stock_movements`,
   `record_stock_movements`, `record_stock_count`; tests, with two people selling the last one.
-- [ ] T010 `add_product`, `update_product`, `list_suppliers`, `get_supplier`, `add_supplier`, `update_supplier`,
+- [x] T010 `add_product`, `update_product`, `list_suppliers`, `get_supplier`, `add_supplier`, `update_supplier`,
   `set_supplier_prices`; tests.
 - [ ] T011 Two sample companies, and the command that refreshes them.
 
 ## Phase 4: US5, purchase orders
 
-- [ ] T012 `src/inventory/orders.ts`: the one writer of orders, with every move checked against the last event.
-- [ ] T013 `create_purchase_order` with the approval rule, `list_purchase_orders`, `show_purchase_order`; tests.
-- [ ] T014 `approve_purchase_order`, `cancel_purchase_order`, `mark_order_sent` with the WhatsApp link; tests.
-- [ ] T015 `receive_delivery`: in parts, twice, too much; tests.
-- [ ] T016 The cross-tenant suite: every tool with a code or a number, every table, the sealed confirmations.
+- [x] T012 `src/inventory/orders.ts`: the one writer of orders, with every move checked against the last event.
+- [x] T013 `create_purchase_order` with the approval rule, `list_purchase_orders`, `show_purchase_order`; tests.
+- [x] T014 `approve_purchase_order`, `cancel_purchase_order`, `mark_order_sent` with the WhatsApp link; tests.
+- [x] T015 `receive_delivery`: in parts, twice, too much; tests.
+- [x] T016 The cross-tenant suite: every tool with a code or a number, every table, the sealed confirmations.
 
 ## Phase 5: US6, the right screen
 
@@ -45,7 +45,7 @@
 
 ## Phase 6: US7 and US8, the extras
 
-- [ ] T020 Extra 1: the skill, the playbook, `update_company_playbook`; tests.
+- [x] T020 Extra 1: the skill, the playbook, `update_company_playbook`; tests.
 - [ ] T021 Extra 2: the parser, the queue, `import_from_csv`, `get_import_status`; tests, with a demotion in the
   middle.
 

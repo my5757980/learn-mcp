@@ -10,6 +10,17 @@ import type { SampleCompany } from "./history.ts";
 export const AL_NOOR: SampleCompany = {
   currency: "PKR",
   approvalLimit: "50000",
+  playbook: {
+    reorder_rules: [
+      "Two weeks before Ramadan, double the rice, flour, sugar and cooking oil.",
+      "No new mosquito coils or candles before April, even when they are low.",
+      "Cold drinks: order the day before the van comes, on Mondays and Fridays.",
+    ],
+    approval_rules: [
+      "Ayesha approves everything above the limit, and everything from Metro Household Supplies.",
+      "If a price is far from the last one, ring the supplier before approving.",
+    ],
+  },
 
   suppliers: [
     { name: "Karim Traders", phone: "+447700900101", deliveryDays: 2, minimumOrder: "20000", paymentDays: 7, note: "Closed on Fridays. The truck comes after 2 pm.", orderEvery: 11 },

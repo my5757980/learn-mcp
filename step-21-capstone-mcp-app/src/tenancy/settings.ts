@@ -5,7 +5,7 @@
 // company's name isn't here: people and companies are in D1 (src/auth/companies.ts).
 
 import { z } from "zod";
-import { CURRENCIES, type Currency, compareAmounts } from "../shared/money";
+import { CURRENCIES, type Currency, compareAmounts, formatMoney } from "../shared/money";
 import { type TenantDb, sql } from "./db";
 
 /** The settings as stored. The limit has two decimals, as numeric(14, 2) gives it. */
@@ -51,4 +51,11 @@ export async function saveSettings(db: TenantDb, changes: SettingsChanges): Prom
 /** Whether an order of `total` is above the limit, so that it waits for a manager. Compared exactly. */
 export function isAboveLimit(total: string, settings: CompanySettings): boolean {
   return compareAmounts(total, settings.approval_limit) > 0;
+}
+
+/** What the limit means, in a sentence. */
+export function describeLimit(settings: CompanySettings): string {
+  return /[1-9]/.test(settings.approval_limit)
+    ? `A purchase order above ${formatMoney(settings.approval_limit, settings.currency)} waits for a manager's approval.`
+    : "Every purchase order waits for a manager's approval.";
 }

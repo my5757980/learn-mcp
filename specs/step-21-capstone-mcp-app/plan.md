@@ -120,7 +120,7 @@ every foreign key carries it, so a row can't point at another company's.
 | `stock_movements` | company, movement (a random ID) | product, reason, signed quantity, note, who, when, the order and delivery it came in | add |
 | `used_confirmations` | company, confirmation | until when it counts | add, remove the expired |
 | `audit_log` | company, entry (a random ID) | who called which tool, how it ended, how long | add |
-| `playbook_entries` (extra 1) | company, kind, position | one rule or one approver | add, remove |
+| `playbook_lines` (extra 1) | company, kind, position | one rule or one approver | add, remove |
 | `imports`, `import_rows` (extra 2) | company, import (and row) | the list, each row's state and reason | add, change the state |
 
 - Derived and never stored: stock on hand, on order, use per day, days left, an order's total, what was received.

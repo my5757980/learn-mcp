@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { INTRODUCTION } from "./introduction";
 import { auditEveryTool } from "./security/audit";
+import { SKILL_BASE_URI, skillSource } from "./skills/source";
 import type { TenantContext } from "./tenant";
 import { registerAddProduct } from "./tools/add-product";
 import { registerAddSupplier } from "./tools/add-supplier";
@@ -25,6 +27,7 @@ import { registerSetSupplierPrices } from "./tools/set-supplier-prices";
 import { registerShowInventoryDashboard } from "./tools/show-inventory-dashboard";
 import { registerShowPurchaseOrder } from "./tools/show-purchase-order";
 import { registerShowStock } from "./tools/show-stock";
+import { registerUpdateCompanyPlaybook } from "./tools/update-company-playbook";
 import { registerUpdateCompanySettings } from "./tools/update-company-settings";
 import { registerUpdateProduct } from "./tools/update-product";
 import { registerUpdateSupplier } from "./tools/update-supplier";
@@ -61,6 +64,7 @@ const TOOLS = [
   // The company and its people.
   registerGetCompany,
   registerUpdateCompanySettings,
+  registerUpdateCompanyPlaybook,
   registerListCompanyMembers,
   registerInviteMember,
   registerRemoveMember,
@@ -86,5 +90,7 @@ export function createServer(ctx: TenantContext): McpServer {
   auditEveryTool(server, ctx);
   for (const register of TOOLS) register(server, ctx);
   registerScreens(server);
+  // Private and never kept: one of the two is written for the caller's company, as it is at this moment.
+  new SkillsExtension({ source: skillSource(ctx), baseUri: SKILL_BASE_URI, cacheHint: { ttlMs: 0, cacheScope: "private" } }).attach(server);
   return server;
 }

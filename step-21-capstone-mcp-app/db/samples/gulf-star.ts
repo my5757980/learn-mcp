@@ -6,6 +6,10 @@ import type { SampleCompany } from "./history.ts";
 export const GULF_STAR: SampleCompany = {
   currency: "AED",
   approvalLimit: "2000",
+  playbook: {
+    reorder_rules: ["Order cable in full rolls of 100 metres.", "Put paint and thinner on one order, to reach Al Quoz's smallest order."],
+    approval_rules: ["Omar approves every order above the limit himself."],
+  },
 
   suppliers: [
     { name: "Deira Tools Trading", phone: "+447700900201", deliveryDays: 2, minimumOrder: "500", paymentDays: 30, note: "Ask for the trade price on screws.", orderEvery: 14 },

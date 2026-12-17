@@ -9,6 +9,7 @@ import { type Currency, compareAmounts, formatMoney, orderTotal } from "../../sr
 import type { OrderStatus } from "../../src/shared/order-rules.ts";
 import type { MovementReason } from "../../src/shared/stock-rules.ts";
 import type { Unit } from "../../src/shared/units.ts";
+import type { Playbook } from "../../src/tenancy/playbook.ts";
 
 /** Who does things in a sample company. */
 export type SamplePerson = "manager" | "staff";
@@ -83,6 +84,8 @@ export interface SampleEvent {
 export interface SampleCompany {
   currency: Currency;
   approvalLimit: string;
+  /** Its own rules, as its manager would write them down. */
+  playbook: Playbook;
   suppliers: SampleSupplier[];
   products: SampleProduct[];
   orders: SampleOrder[];
@@ -92,6 +95,7 @@ export interface SampleCompany {
 /** The rows of each table, without the company, each table after the ones it points to. */
 export interface SampleRows {
   company_settings: { currency: Currency; approval_limit: string }[];
+  playbook_lines: { kind: string; position: number; line: string }[];
   categories: { category_number: number; name: string }[];
   suppliers: Record<string, unknown>[];
   products: Record<string, unknown>[];
@@ -155,6 +159,7 @@ export function sampleRows(sample: SampleCompany, people: Record<SamplePerson, s
 
   const rows: SampleRows = {
     company_settings: [{ currency: sample.currency, approval_limit: sample.approvalLimit }],
+    playbook_lines: Object.entries(sample.playbook).flatMap(([kind, lines]) => lines.map((line, index) => ({ kind, position: index + 1, line }))),
     categories: categories.map((name, index) => ({ category_number: index + 1, name })),
     suppliers: sample.suppliers.map((supplier, index) => ({
       supplier_number: index + 1,

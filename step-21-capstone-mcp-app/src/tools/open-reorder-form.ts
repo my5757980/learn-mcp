@@ -11,10 +11,9 @@ import { STOCK_WORDS } from "../shared/stock-rules";
 import { asData, countOf } from "../shared/text";
 import { formatQuantity, quantityOf } from "../shared/units";
 import { withTenant } from "../tenancy/db";
-import { readSettings } from "../tenancy/settings";
+import { describeLimit, readSettings } from "../tenancy/settings";
 import type { TenantContext } from "../tenant";
 import { SCREENS } from "../widgets/bundles.generated";
-import { describeLimit } from "./get-company";
 import { productInput, supplierInput } from "./inputs";
 import { IN_COMPANY_CURRENCY, answer, failedCallResult } from "./results";
 

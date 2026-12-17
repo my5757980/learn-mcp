@@ -12,6 +12,7 @@ interface Company {
   your_role: string;
   currency: string;
   approval_limit: string;
+  playbook: { reorder_rules: string[]; approval_rules: string[] };
   other_companies: { name: string; your_role: string }[];
   how_to_switch: string;
 }
@@ -35,6 +36,7 @@ describe("get_company", () => {
       your_role: "staff",
       currency: "PKR",
       approval_limit: "0.00",
+      playbook: { reorder_rules: [], approval_rules: [] },
       other_companies: [],
       how_to_switch: HOW_TO_SWITCH,
     });

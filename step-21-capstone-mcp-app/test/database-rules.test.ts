@@ -6,6 +6,7 @@ import { ORDER_STATUSES } from "../src/shared/order-rules";
 import { MOVEMENT_REASONS, REASONS_IN } from "../src/shared/stock-rules";
 import { UNITS } from "../src/shared/units";
 import { sql, withTenant } from "../src/tenancy/db";
+import { PLAYBOOK_KINDS, PLAYBOOK_LINES } from "../src/tenancy/playbook";
 import { appClient, asOwner, inRolledBackTransaction, matrixClient, ownerClient, uniqueId } from "./helpers/pg";
 
 // The rules that the database itself keeps, whatever the server's code does: a company sees and writes its own rows
@@ -15,6 +16,7 @@ import { appClient, asOwner, inRolledBackTransaction, matrixClient, ownerClient,
 /** A row for each table, for the company in $1, each after the ones it points at. */
 const ROWS: readonly [table: string, insert: string][] = [
   ["company_settings", "(org_id, approval_limit) VALUES ($1, 500)"],
+  ["playbook_lines", "(org_id, kind, position, line) VALUES ($1, 'reorder_rules', 1, 'Order rice on Mondays')"],
   ["used_confirmations", "(org_id, confirmation_id, expires_at) VALUES ($1, gen_random_uuid(), now() - interval '1 minute')"],
   ["audit_log", "(org_id, user_id, tool, outcome, request_id, duration_ms) VALUES ($1, 'user_1', 'show_stock', 'ok', 'req-1', 5)"],
   ["categories", "(org_id, category_number, name) VALUES ($1, 1, 'Grocery')"],
@@ -206,6 +208,7 @@ describe("the Worker's role", () => {
     for (const list of Object.values(rights)) list.sort();
     expect(rights).toEqual({
       company_settings: ["INSERT", "SELECT", "UPDATE (currency, approval_limit)"],
+      playbook_lines: ["DELETE", "INSERT", "SELECT"],
       used_confirmations: ["DELETE", "INSERT", "SELECT"],
       // Not `at`: the database says when something happened, never the server. The same for the two ledgers below.
       audit_log: ["INSERT (org_id, user_id, tool, outcome, request_id, duration_ms)", "SELECT"],
@@ -226,7 +229,7 @@ describe("the Worker's role", () => {
     for (const table of ["audit_log", "purchase_orders", "purchase_order_lines", "purchase_order_events", "stock_movements"]) {
       expect(await attempt(app, ours, `UPDATE public.${table} SET org_id = org_id`), table).toBe(REFUSED_BY_POLICY);
     }
-    for (const table of TABLES.filter((name) => !["product_names", "supplier_prices", "used_confirmations"].includes(name))) {
+    for (const table of TABLES.filter((name) => !["playbook_lines", "product_names", "supplier_prices", "used_confirmations"].includes(name))) {
       expect(await attempt(app, ours, `DELETE FROM public.${table}`), table).toBe(REFUSED_BY_POLICY);
     }
     const backdated = "INSERT INTO public.stock_movements (org_id, product_code, recorded_by, reason, quantity, recorded_at) VALUES ($1, 'RICE', 'user_1', 'sold', -1, '2020-01-01')";
@@ -330,6 +333,10 @@ describe("a row that makes no sense", () => {
     expect(await attempt(matrix, ours, "UPDATE public.supplier_prices SET unit_price = 0")).toBe(CHECK);
     expect(await attempt(matrix, ours, "UPDATE public.suppliers SET phone = '0300 1234567'")).toBe(CHECK);
     expect(await attempt(matrix, ours, "UPDATE public.company_settings SET approval_limit = -1")).toBe(CHECK);
+    // A playbook's line is one line, and a list holds no more lines than the server takes.
+    for (const changes of ["line = ' Order'", "line = E'Order\\nrice'", "line = ''", "kind = 'targets'", `position = ${Math.max(...Object.values(PLAYBOOK_LINES)) + 1}`]) {
+      expect(await attempt(matrix, ours, `UPDATE public.playbook_lines SET ${changes} WHERE org_id = $1`, [ours]), changes).toBe(CHECK);
+    }
     // The same name twice, however it is written.
     expect(await attempt(matrix, ours, "INSERT INTO public.categories (org_id, category_number, name) VALUES ($1, 2, 'GROCERY')", [ours])).toBe("23505");
   });
@@ -361,6 +368,7 @@ describe("the words that the code and the database share", () => {
     ["purchase_order_events", "status", ORDER_STATUSES],
     ["stock_movements", "reason", MOVEMENT_REASONS],
     ["company_settings", "currency", CURRENCIES],
+    ["playbook_lines", "kind", PLAYBOOK_KINDS],
   ] as const)("are the same for %s.%s", async (table, column, words) => {
     expect(await wordsOf(table, column)).toEqual([...words].toSorted());
   });

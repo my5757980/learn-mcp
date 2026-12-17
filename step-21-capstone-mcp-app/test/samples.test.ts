@@ -71,6 +71,11 @@ describe("a company filled with a sample", () => {
     expect(table.rows.filter((row) => row.status === "low").map((row) => row.code).sort()).toEqual(["ATTA-10", "COLA-15", "SOAP", "SUGAR", "TEA-900", "WASH-1"]);
   });
 
+  it("has its manager's rules, and the limit", async () => {
+    const company = data<{ approval_limit: string; playbook: Record<string, string[]> }>(await manager("get_company"));
+    expect(company).toMatchObject({ approval_limit: "50000.00", playbook: AL_NOOR.playbook });
+  });
+
   it("has a form to reorder from, for four suppliers", async () => {
     const form = data<ReorderForm>(await manager("open_reorder_form"));
     const suggested = form.groups.map(({ supplier, lines }) => [supplier.name, lines.map((line) => `${line.code} ${line.suggested}`).sort()]);

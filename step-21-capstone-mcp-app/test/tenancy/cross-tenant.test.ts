@@ -24,6 +24,7 @@ async function busyShop(mark: string): Promise<Shop> {
   data(await manager("mark_order_sent", { order_number: 1 }));
   data(await manager("receive_delivery", { order_number: 1, delivery_number: 1, lines: [{ product: "RICE", quantity: 1 }], note: `One bag short${mark}` }));
   data(await manager("create_purchase_order", { supplier: "1", lines: [{ product: "RICE", quantity: 10 }], note: `Big one${mark}` }));
+  data(await manager("update_company_playbook", { reorder_rules: [`Rice first${mark}`] }));
   data(await manager("invite_member", { email: `friend.${shop.orgId}@example.com` }));
   return shop;
 }

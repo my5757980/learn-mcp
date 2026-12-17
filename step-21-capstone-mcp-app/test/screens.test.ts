@@ -48,7 +48,9 @@ describe("the screens", () => {
       expect(uri).toMatch(new RegExp(`^ui://stockroom/${name}-[0-9a-f]{8,}\\.html$`));
       expect([mimeType, (description ?? "").length > 40]).toEqual([RESOURCE_MIME_TYPE, true]);
     }
-    expect((await client.listResourceTemplates()).resourceTemplates).toEqual([]);
+    // The only other address a client can read is a skill's (test/skills.test.ts).
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates.map(({ uriTemplate }) => uriTemplate)).toEqual(["skill://stockroom-inventory/{+path}"]);
   });
 
   it.each(Object.entries(SCREENS))("%s is the same file for every company, with nobody's data in it", async (_name, { uri }) => {
