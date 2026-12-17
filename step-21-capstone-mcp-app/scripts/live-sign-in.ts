@@ -1,19 +1,16 @@
-// npm run people:production (step 18; step 20 has no staging, specs/step-18-deploy-and-test/
-// plan.md, decision 7): made-up people on a deployed environment, for the live isolation check
-// (scripts/isolation-live.ts) and the eval gate (scripts/evals.ts).
+// npm run people:staging and people:production: made-up people on a deployed environment, for the sample companies
+// (scripts/samples.ts), the live isolation check (scripts/isolation-live.ts) and the evaluation (scripts/evals.ts).
 //
-// It drives the real OAuth flow over HTTP, the way an MCP client and its user's browser drive it,
-// with the same steps as test/helpers/oauth-flow.ts: a dynamically registered app, sign-up or sign-in
-// on the server's own pages, the company choice when it is shown, consent, and a token exchange with
-// PKCE. Redirects are followed by hand, so anything unexpected stops it.
+// It drives the real OAuth flow over HTTP, the way an MCP client and its user's browser do, with the same steps as
+// test/helpers/oauth-flow.ts: a dynamically registered app, sign-up or sign-in on the server's own pages, the company
+// choice when it is shown, consent, and a token exchange with PKCE. Redirects are followed by hand, so anything
+// unexpected stops it.
 //
-// `setup` makes three made-up people once and keeps them in the git-ignored live-accounts.<mode>.json:
-// - manager: signs up, and so gets a personal company (company A), as its admin;
-// - staff: invited into company A by the manager with invite_member, signs up on the invitation page
-//   and accepts, so is a member of A (and the admin of a personal company of their own);
+// `setup` makes three people once and keeps them in the git-ignored live-accounts.<mode>.json:
+// - manager: signs up, and so gets a company, company A, as its manager;
+// - staff: invited into company A with invite_member, signs up on the invitation page and accepts;
 // - other: signs up, and so gets company B.
-// Their passwords are random and never printed; the script prints only roles and company IDs. CI
-// reads the same JSON from the LIVE_ACCOUNTS secret instead of the file.
+// Their passwords are random and never printed. CI reads the same JSON from the LIVE_ACCOUNTS secret instead.
 //
 // The other scripts import `loadAccounts`, `signIn` and `mcpClient` from here.
 import { createHash, randomBytes } from "node:crypto";
@@ -22,21 +19,26 @@ import { request as httpsRequest } from "node:https";
 import { join, resolve } from "node:path";
 import { type DeployedMode, deployedEnvironment } from "../environments.ts";
 
-export type Role = "manager" | "staff" | "other";
+export type LiveRole = "manager" | "staff" | "other";
 
 /** A made-up person's sign-in. */
 export interface LivePerson {
   name: string;
   email: string;
   password: string;
+  /** Their ID, once they have signed up. The sample history is recorded under it. */
+  userId: string;
 }
 
-/** The made-up people of one environment, and the two companies they make up. */
+/** The made-up people of one environment, and the two companies they are in. */
 export interface LiveAccounts {
   origin: string;
   companies: { a: string; b: string };
-  people: Record<Role, LivePerson>;
+  people: Record<LiveRole, LivePerson>;
 }
+
+/** The two companies' names. What they sell is in db/samples/. */
+export const COMPANY_NAMES = { a: "Al-Noor General Store", b: "Gulf Star Hardware" } as const;
 
 /** What a finished sign-in gives: the token, and who and where it is for. */
 export interface SignedIn {
@@ -45,20 +47,22 @@ export interface SignedIn {
   orgId: string;
 }
 
-const STEP = join(import.meta.dirname, "..");
+const PROJECT = join(import.meta.dirname, "..");
 /** The test app's one return address. It is never contacted: the script reads the redirect itself. */
 const REDIRECT_URI = "https://live-check.stockroom.test/callback";
+/** Everything the server has, as claude.ai and ChatGPT ask for it (src/security/scopes.ts). */
+const SCOPES = "inventory:read inventory:write company:manage offline_access";
 
 /** The git-ignored file that keeps one environment's made-up people. */
 export function accountsFile(mode: DeployedMode): string {
-  return join(STEP, `live-accounts.${mode}.json`);
+  return join(PROJECT, `live-accounts.${mode}.json`);
 }
 
 /** The environment's made-up people, from the LIVE_ACCOUNTS secret (CI) or the git-ignored file. */
 export function loadAccounts(mode: DeployedMode): LiveAccounts {
   const file = accountsFile(mode);
   const text = process.env.LIVE_ACCOUNTS?.trim() || (existsSync(file) ? readFileSync(file, "utf8") : "");
-  if (text === "") throw new Error(`No made-up people for ${mode}: set LIVE_ACCOUNTS (in CI, the LIVE_ACCOUNTS_${mode.toUpperCase()} secret) or run npm run people:${mode}.`);
+  if (text === "") throw new Error(`There are no made-up people for ${mode}: run npm run people:${mode}, or set LIVE_ACCOUNTS in CI.`);
   const accounts = JSON.parse(text) as LiveAccounts;
   // A file or secret for one environment must never be used against another.
   if (accounts.origin !== deployedEnvironment(mode).betterAuthUrl) {
@@ -68,9 +72,9 @@ export function loadAccounts(mode: DeployedMode): LiveAccounts {
 }
 
 /**
- * One page request, sent the way a browser navigation is. Not with fetch: Node's fetch always adds
- * `Sec-Fetch-Mode: cors`, and Better Auth answers such a request with a JSON `{ redirect, url }` instead
- * of the 302 a person's browser gets, so the flow would no longer be the one people go through.
+ * One page request, sent the way a browser sends a navigation. Not with fetch: Node's fetch always adds
+ * `Sec-Fetch-Mode: cors`, and Better Auth answers that with JSON instead of the redirect a person's browser gets, so it
+ * wouldn't be the flow that people go through.
  */
 function pageRequest(url: URL, method: string, headers: Headers, body?: string): Promise<Response> {
   return new Promise((resolve, reject) => {
@@ -165,12 +169,12 @@ function claimsOf(token: string): Record<string, unknown> {
 }
 
 /**
- * Signs a person up or in through the whole OAuth flow and returns their access token. `chooseOrgId`
- * is the company to pick when the server asks, which it does when the person belongs to more than one.
+ * Signs a person up or in through the whole OAuth flow and returns their access token. `chooseOrgId` is the company to
+ * pick when the server asks, which it does when the person belongs to more than one.
  */
 export async function signIn(
   origin: string,
-  person: LivePerson,
+  person: Omit<LivePerson, "userId">,
   options: { mode?: "sign-in" | "sign-up"; chooseOrgId?: string } = {},
 ): Promise<SignedIn> {
   const mode = options.mode ?? "sign-in";
@@ -197,7 +201,7 @@ export async function signIn(
     response_type: "code",
     client_id: clientId,
     redirect_uri: REDIRECT_URI,
-    scope: "sales sales:write company:admin offline_access",
+    scope: SCOPES,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -297,7 +301,7 @@ export function mcpClient(origin: string, token: string) {
       "Mcp-Method": method,
       Authorization: `Bearer ${token}`,
     };
-    // tools/call names its tool in a header too, and resources/read its URI, as the spec asks.
+    // tools/call names its tool in a header too, and resources/read its address, as the spec asks.
     const name = method === "resources/read" ? params.uri : method === "tools/call" ? params.name : undefined;
     if (typeof name === "string") headers["Mcp-Name"] = name;
     const _meta = {
@@ -324,8 +328,8 @@ export function mcpClient(origin: string, token: string) {
     callTool,
     readResource: (uri: string) => request("resources/read", { uri }),
     /**
-     * Calls a confirmed tool as a client without forms does (src/security/confirm.ts): the first call
-     * changes nothing and returns a sealed confirmation, and the second call, with it, acts.
+     * Calls a tool that asks for a confirmation, as a client without forms does (src/security/confirm.ts): the first
+     * call changes nothing and returns a sealed confirmation, and the second call, with it, acts.
      */
     async callConfirmed(name: string, args: Record<string, unknown>): Promise<McpAnswer> {
       const first = await callTool(name, args);
@@ -335,69 +339,93 @@ export function mcpClient(origin: string, token: string) {
   };
 }
 
-/** The sealed confirmation a confirmed tool's first call returns to a client without forms, if any. */
+/** The sealed confirmation that a first call returns to a client without forms, or undefined when it asks for none. */
 export function sealedConfirmation(answer: McpAnswer): string | undefined {
+  if (answer.result?.isError !== true) return undefined;
   const quoted = /confirmation set to ("(?:[^"\\]|\\.)*")/.exec(textOf(answer.result))?.[1];
   return quoted === undefined ? undefined : (JSON.parse(quoted) as string);
 }
 
-/** The first text block of a tool result, or "". */
+/** Every text of a tool result: the answer, then what to do next. */
 export function textOf(result: Record<string, unknown> | undefined): string {
   const content = result?.content as { type?: string; text?: string }[] | undefined;
-  return content?.find((block) => block.type === "text")?.text ?? "";
+  return (content ?? []).flatMap((block) => (block.type === "text" ? [block.text ?? ""] : [])).join("\n");
 }
 
-/** A made-up person with a unique address on the reserved .test domain and a random password. */
-function newPerson(name: string, role: Role): LivePerson {
+/** A tool's structured answer, or a stop that says why there is none. */
+export function structured<T>(answer: McpAnswer, tool: string): T {
+  const value = answer.result?.structuredContent;
+  if (answer.result?.isError === true || value === undefined) {
+    throw new Error(`${tool} failed: ${answer.error?.message ?? textOf(answer.result).slice(0, 300)}`);
+  }
+  return value as T;
+}
+
+/** A made-up person with a new address on the reserved .test domain and a random password. */
+function newPerson(name: string, role: LiveRole): Omit<LivePerson, "userId"> {
   return { name, email: `${role}.${randomBytes(4).toString("hex")}@stockroom.test`, password: `pw-${randomBytes(18).toString("base64url")}` };
 }
 
-/** Makes the three made-up people of one environment and keeps them in the git-ignored file. */
+/** Makes the three made-up people of one environment, names their companies, and keeps them in the git-ignored file. */
 async function setup(mode: DeployedMode): Promise<void> {
   const file = accountsFile(mode);
   if (existsSync(file)) {
-    console.log(`${file} exists already, so no one new was made. Delete it first to start over.`);
+    console.log(`${file} exists already, so nobody new was made. Delete it first to start over.`);
     return;
   }
   const origin = deployedEnvironment(mode).betterAuthUrl;
-  const people: Record<Role, LivePerson> = {
-    manager: newPerson("Stockroom Manager", "manager"),
-    staff: newPerson("Stockroom Staff", "staff"),
-    other: newPerson("Other Company Admin", "other"),
+  const people = {
+    manager: newPerson("Ayesha Khan", "manager"),
+    staff: newPerson("Bilal Ahmed", "staff"),
+    other: newPerson("Omar Haddad", "other"),
   };
 
   const manager = await signIn(origin, people.manager, { mode: "sign-up" });
   const other = await signIn(origin, people.other, { mode: "sign-up" });
-  const accounts: LiveAccounts = { origin, companies: { a: manager.orgId, b: other.orgId }, people };
-  // Saved before the invitation, so a failure past this point never loses the two sign-ups.
-  writeFileSync(file, `${JSON.stringify(accounts, null, 2)}\n`, { mode: 0o600 });
+  const accounts: LiveAccounts = {
+    origin,
+    companies: { a: manager.orgId, b: other.orgId },
+    people: {
+      manager: { ...people.manager, userId: manager.userId },
+      staff: { ...people.staff, userId: "" },
+      other: { ...people.other, userId: other.userId },
+    },
+  };
+  const save = () => writeFileSync(file, `${JSON.stringify(accounts, null, 2)}\n`, { mode: 0o600 });
+  // Saved before the invitation, so that a failure after this point never loses the two sign-ups.
+  save();
 
   // The manager invites the staff member, who signs up on the invitation page and accepts.
-  const invited = await mcpClient(origin, manager.accessToken).callConfirmed("invite_member", { email: people.staff.email });
-  const link = (invited.result?.structuredContent as { link?: string } | undefined)?.link;
-  if (link === undefined) throw new Error(`invite_member gave no link: ${invited.error?.message ?? textOf(invited.result).slice(0, 200)}`);
+  const managerClient = mcpClient(origin, manager.accessToken);
+  const invited = await managerClient.callConfirmed("invite_member", { email: people.staff.email });
+  const { link } = structured<{ link: string }>(invited, "invite_member");
   const id = new URL(link).searchParams.get("id") ?? "";
   const browser = new Browser(origin);
-  const signedUp = await browser.post("/accept-invitation", { action: "sign-up", id, name: people.staff.name, email: people.staff.email, password: people.staff.password });
+  const signedUp = await browser.post("/accept-invitation", { action: "sign-up", id, ...people.staff });
   if (signedUp.status !== 302) throw new Error(`The invitation page's sign-up answered HTTP ${signedUp.status}.`);
   const accepted = await browser.post("/accept-invitation", { action: "accept", id });
   if (accepted.status !== 200) throw new Error(`Accepting the invitation answered HTTP ${accepted.status}.`);
-
   const staff = await signIn(origin, people.staff, { chooseOrgId: manager.orgId });
   if (staff.orgId !== manager.orgId) throw new Error("The staff member's token isn't for company A.");
-  console.log(`Made three people on ${mode}, kept in ${file} (git-ignored; passwords never printed):`);
-  console.log(`- manager: admin of company A (${manager.orgId})`);
-  console.log(`- staff: member of company A (${staff.orgId})`);
-  console.log(`- other: admin of company B (${other.orgId})`);
-  console.log(`Seed both companies next: npm run db:seed:${mode} -- ${manager.orgId}, then the same with ${other.orgId}.`);
+  accounts.people.staff.userId = staff.userId;
+  save();
+
+  // Each manager names their own company.
+  structured(await managerClient.callConfirmed("update_company_settings", { company_name: COMPANY_NAMES.a }), "update_company_settings");
+  structured(await mcpClient(origin, other.accessToken).callConfirmed("update_company_settings", { company_name: COMPANY_NAMES.b }), "update_company_settings");
+
+  console.log(`Made three people on ${mode}, kept in ${file} (git-ignored; passwords are never printed):`);
+  console.log(`- manager and staff of company A, ${COMPANY_NAMES.a}`);
+  console.log(`- manager of company B, ${COMPANY_NAMES.b}`);
+  console.log(`Fill both companies next: npm run db:samples:${mode}.`);
 }
 
-// Run directly (`node scripts/live-sign-in.ts production setup`), not when imported.
+// Run directly (`node scripts/live-sign-in.ts staging setup`), not when imported.
 if (process.argv[1] !== undefined && import.meta.filename === resolve(process.argv[1])) {
   const mode = process.argv[2];
   const environment = deployedEnvironment(mode);
   if (process.argv[3] !== "setup") {
-    console.error("Usage: node scripts/live-sign-in.ts production setup");
+    console.error("Usage: node scripts/live-sign-in.ts staging setup");
     process.exit(1);
   }
   try {
