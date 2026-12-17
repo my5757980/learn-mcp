@@ -1,24 +1,15 @@
 #!/usr/bin/env bash
-# The architecture check (ARCHITECTURE.md; specs/step-17-testing-and-observability/spec.md US5, FR-008).
+# The architecture check (ARCHITECTURE.md).
 #
 #   bash scripts/check-architecture.sh      (or: npm run check:architecture)
 #
-# It searches the Worker's code (src/) for every rule in ARCHITECTURE.md that a search can check, and
-# prints "R<n> <rule>: <file>:<line>: <the line>" for each place that crosses one. It exits 1 if any
-# rule is crossed, and 2 if a folder or an allowed file it needs is missing or a search fails, so a
-# broken check never passes quietly. CI runs it on every push (.github/workflows/step-21-tests.yml).
+# It searches the Worker's code (src/) for every rule in ARCHITECTURE.md, and prints
+# "R<n> <rule>: <file>:<line>: <the line>" for each place that crosses one. It exits 1 if any rule is
+# crossed, and 2 if a folder or an allowed file it needs is missing or a search fails, so a broken check
+# never passes quietly. CI runs it on every push (.github/workflows/step-21-release.yml).
 #
-# What it can't catch, because it reads text and doesn't understand the code:
-# - code that reaches the same thing another way: a dynamic import, a renamed re-export of `pg`, a
-#   binding read through a variable (env[name]), a secret copied into another variable and passed on;
-# - a rule crossed in a trailing comment's place: a line that starts with // or * is skipped as a
-#   comment, but any other line counts, even if the match is in a comment at its end;
-# - whether an allowed file uses its permission well: db.ts may import pg, and nothing here checks
-#   what it does with it (the tests do);
-# - a tool's input schema built in another file and imported, or an ID field with an unusual name
-#   (R4 looks only for orgId, userId, companyId and tenantId, in either spelling, in src/tools);
-# - the scripts in scripts/ and db/, which run on the learner's computer with the owner's connection
-#   and are outside the Worker, so these rules don't apply to them.
+# It reads text and doesn't understand the code. ARCHITECTURE.md, "What the check can't catch", says what
+# that leaves to the tests.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -31,13 +22,12 @@ broken() {
   exit 2
 }
 
-for folder in src src/tools db; do
+for folder in src src/tools src/auth db; do
   [ -d "$folder" ] || broken "the folder $folder is missing."
 done
-for file in src/sales/db.ts db/tenant.ts src/tenancy/router.ts src/state/user-state-client.ts \
-  src/tenancy/settings.ts src/tenancy/tier.ts src/auth/auth.ts src/auth/page-routes.ts src/index.ts \
-  src/sales/page-marker.ts src/security/confirm.ts src/billing/usage-client.ts src/billing/upgrade-link.ts \
-  src/billing/stripe.ts src/billing/store.ts src/billing/webhook.ts; do
+for file in db/tenant.ts src/index.ts src/tenancy/db.ts src/tenancy/members.ts src/auth/auth.ts \
+  src/auth/page-routes.ts src/inventory/movements.ts src/inventory/orders.ts src/security/confirm.ts \
+  src/security/limits.ts src/imports/queue.ts; do
   [ -f "$file" ] || broken "$file is missing, so a rule's allowed list is out of date. Update ARCHITECTURE.md first."
 done
 
@@ -57,9 +47,10 @@ search() {
   printf '%s\n' "$found" | awk '{ text = $0; sub(/^[^:]*:[0-9]+:/, "", text); if (text !~ /^[[:space:]]*(\/\/|\*|\/\*)/) print }'
 }
 
-# Reports each match outside the allowed files as a crossing of the rule. The search runs in an
-# assignment, not in a pipe, so a failed search stops the whole check (set -e) instead of only a subshell.
-# Usage: check <rule label> <pattern> <paths, space-separated> [allowed files...]
+# Reports each match outside the allowed places as a crossing of the rule. An allowed place is a file, or a
+# folder written with a slash at its end. The search runs in an assignment, not in a pipe, so a failed
+# search stops the whole check (set -e) instead of only a subshell.
+# Usage: check <rule label> <pattern> <paths, space-separated> [allowed places...]
 check() {
   local rule="$1" pattern="$2" paths="$3"
   shift 3
@@ -71,7 +62,10 @@ check() {
     file="${line%%:*}"
     ok=0
     for allowed in "$@"; do
-      [ "$file" = "$allowed" ] && ok=1
+      case "$allowed" in
+        */) [[ "$file" == "$allowed"* ]] && ok=1 ;;
+        *) [ "$file" = "$allowed" ] && ok=1 ;;
+      esac
     done
     if [ "$ok" -eq 0 ]; then
       echo "$rule: $line"
@@ -80,76 +74,56 @@ check() {
   done <<< "$found"
 }
 
-# R1: in the Worker, only src/sales/db.ts imports the database driver.
-check "R1 database-driver" "(from|require\(|import\()[[:space:]]*['\"]pg(/[^'\"]*)?['\"]" "src" src/sales/db.ts
+# R1: in the Worker, only src/tenancy/db.ts imports the database driver.
+check "R1 database-driver" "(from|require\(|import\()[[:space:]]*['\"]pg(/[^'\"]*)?['\"]" "src" src/tenancy/db.ts
 
-# R2: in the Worker, only src/sales/db.ts starts a transaction and calls setCompany, and only
-# db/tenant.ts (which db.ts imports) calls set_config. The owner's scripts in db/ may do both. Only db.ts
-# asks company_for_checkout, the one question that has no company yet.
-check "R2 transactions" "['\"\`][[:space:]]*(BEGIN|START TRANSACTION)\b" "src" src/sales/db.ts
-check "R2 transactions" "\bsetCompany[[:space:]]*\(" "src" src/sales/db.ts
+# R2: in the Worker, only src/tenancy/db.ts starts a transaction and calls setCompany, and only db/tenant.ts
+# (which db.ts imports) calls set_config. The owner's scripts in db/ may do both.
+check "R2 transactions" "['\"\`][[:space:]]*(BEGIN|START TRANSACTION)\b" "src" src/tenancy/db.ts
+check "R2 transactions" "\bsetCompany[[:space:]]*\(" "src" src/tenancy/db.ts
 check "R2 transactions" "set_config[[:space:]]*\(" "src db" db/tenant.ts
-check "R2 transactions" "\bcompany_for_checkout\b" "src" src/sales/db.ts
 
-# R3: only the tenant router reads a Hyperdrive binding.
-check "R3 hyperdrive" "\bHYPERDRIVE(_[A-Z0-9]+)?\b" "src" src/tenancy/router.ts
+# R3: only src/tenancy/db.ts reads the Hyperdrive binding.
+check "R3 hyperdrive" "\bHYPERDRIVE\b" "src" src/tenancy/db.ts
 
 # R4: no tool's input names a company or a person; both come from the verified token.
 check "R4 tool-inputs" "\b(org|user|company|tenant)_?[iI]d[[:space:]]*:[[:space:]]*z\." "src/tools"
 
-# R5: only the two object clients name a Durable Object, and only with tenantObjectName.
-check "R5 object-names" "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "src" \
-  src/state/user-state-client.ts src/billing/usage-client.ts
-for file in src/state/user-state-client.ts src/billing/usage-client.ts; do
-  named=$(search "\b(getByName|idFromName|idFromString|newUniqueId)[[:space:]]*\(" "$file")
-  [ -n "$named" ] || broken "$file doesn't name a Durable Object. Update ARCHITECTURE.md first."
-  while IFS= read -r line; do
-    case "$line" in
-      *"tenantObjectName("*) ;;
-      *) echo "R5 object-names: $line (the name must come from tenantObjectName)"; crossings=$((crossings + 1)) ;;
-    esac
-  done <<< "$named"
-done
+# R5: only the sign-in code and the members module query D1.
+check "R5 people" "\.prepare[[:space:]]*\(" "src" src/auth/ src/tenancy/members.ts
 
-# R6: only settings.ts and tier.ts use the KV namespace, and there every key comes from tenantKey.
-check "R6 kv-keys" "\bCACHE\b" "src" src/tenancy/settings.ts src/tenancy/tier.ts
-for file in src/tenancy/settings.ts src/tenancy/tier.ts; do
-  uses=$(search "\bCACHE\b" "$file")
-  [ -n "$uses" ] || continue
-  while IFS= read -r line; do
-    case "$line" in
-      *"CACHE: KVNamespace"* | *"tenantKey("* | *", key)"* | *"(key,"*) ;;
-      *) echo "R6 kv-keys: $line (the key must come from tenantKey)"; crossings=$((crossings + 1)) ;;
-    esac
-  done <<< "$uses"
-  # A call that passes `key` needs the file's `const key = tenantKey(...)`.
-  if [[ "$uses" == *", key)"* || "$uses" == *"(key,"* ]]; then
-    made=$(search "const key = tenantKey\(" "$file")
-    if [ -z "$made" ]; then
-      echo "R6 kv-keys: $file uses a key that isn't made with tenantKey"
-      crossings=$((crossings + 1))
-    fi
-  fi
-done
-
-# R7: each secret is read only where it is needed.
-check "R7 secrets" "\b(BETTER_AUTH_SECRET|CONFIRM_STATE_KEY)\b" "src" \
-  src/auth/auth.ts src/auth/page-routes.ts src/index.ts src/sales/page-marker.ts src/security/confirm.ts \
-  src/billing/upgrade-link.ts
-check "R7 secrets" "\b(STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)\b" "src" src/billing/stripe.ts
-
-# R8: only Stripe's webhook changes a company's plan. The statements live in the billing store, the one
-# function that changes a plan is called only by the webhook, and nothing in the server writes the plans.
+# R6 and R7: the stock ledger and the orders' history each have one writer.
 writes="(INSERT INTO|UPDATE|DELETE FROM)[[:space:]]+(public\.)?"
-check "R8 plan-changes" "${writes}(company_plans|checkout_sessions|stripe_events)\b" "src" src/billing/store.ts
-check "R8 plan-changes" "${writes}plans\b" "src"
-check "R8 plan-changes" "\bapplyPlanEvent[[:space:]]*(<[^>]*>)?\(" "src" src/billing/store.ts src/billing/webhook.ts
+check "R6 stock-ledger" "${writes}stock_movements\b" "src" src/inventory/movements.ts
+check "R7 order-history" "${writes}purchase_order(s|_lines|_events)\b" "src" src/inventory/orders.ts
 
-# R9: only the Stripe client file imports Stripe's library.
-check "R9 stripe-client" "(from|require\(|import\()[[:space:]]*['\"]stripe(/[^'\"]*)?['\"]" "src" src/billing/stripe.ts
+# R8: only the confirmation module touches the spent confirmations.
+check "R8 confirmations" "\bused_confirmations\b" "src" src/security/confirm.ts
+
+# R9: only limits.ts uses the rate-limit bindings, and there every key comes from tenantKey.
+check "R9 limits" "\b(CALL_LIMIT|CHANGE_LIMIT)\b" "src" src/security/limits.ts
+keys=$(search "\bkey:" src/security/limits.ts)
+[ -n "$keys" ] || broken "src/security/limits.ts sets no key. Update ARCHITECTURE.md first."
+while IFS= read -r line; do
+  case "$line" in
+    *"key: tenantKey("*) ;;
+    *) echo "R9 limits: $line (the key must come from tenantKey)"; crossings=$((crossings + 1)) ;;
+  esac
+done <<< "$keys"
+
+# R10: only queue.ts sends to a queue, and it builds each message's envelope from the verified context.
+check "R10 queue" "\.send(Batch)?[[:space:]]*\(" "src" src/imports/queue.ts
+[ -n "$(search "\benvelopeFor[[:space:]]*\(" src/imports/queue.ts)" ] || {
+  echo "R10 queue: src/imports/queue.ts sends messages without envelopeFor"
+  crossings=$((crossings + 1))
+}
+
+# R11: each secret is read only where it is needed.
+check "R11 secrets" "\bBETTER_AUTH_SECRET\b" "src" src/auth/auth.ts src/auth/page-routes.ts src/index.ts
+check "R11 secrets" "\bCONFIRM_STATE_KEY\b" "src" src/security/confirm.ts
 
 if [ "$crossings" -gt 0 ]; then
   echo "check-architecture: $crossings place(s) cross a rule in ARCHITECTURE.md." >&2
   exit 1
 fi
-echo "check-architecture: all 9 rules hold."
+echo "check-architecture: all 11 rules hold."
