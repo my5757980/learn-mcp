@@ -32,13 +32,15 @@ for file in db/tenant.ts src/index.ts src/tenancy/db.ts src/tenancy/members.ts s
 done
 
 # Prints every "file:line:text" in the code under the given paths that matches the pattern, skipping
-# lines that are comments. grep's exit 1 means no match; anything above 1 is a failed search.
+# lines that are comments, and the screens' built pages, which never run in the Worker. grep's exit 1 means
+# no match; anything above 1 is a failed search.
 search() {
   local pattern="$1"
   shift
   local found code
   set +e
-  found=$(grep -rnHE --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' -e "$pattern" "$@" 2>&1)
+  found=$(grep -rnHE --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' \
+    --exclude='*.generated.ts' -e "$pattern" "$@" 2>&1)
   code=$?
   set -e
   [ "$code" -le 1 ] || broken "the search for '$pattern' in $* failed: $found"

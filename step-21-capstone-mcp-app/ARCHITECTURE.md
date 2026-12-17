@@ -5,7 +5,7 @@ shape instead (book lesson 15.10). Each rule says which file may do something da
 `scripts/check-architecture.sh` fails CI when a change does it anywhere else.
 
 Step 21 is a new product, so these are its own rules. They were written before its code, in a commit of
-their own. Until that code is there, the check says which files are missing and exits 2.
+their own.
 
 **Changing a rule.** A rule and the code it governs never change in the same commit. Change the rule first, in
 its own commit with the reason, and the code after it. A pull request that moves a boundary then shows up as
@@ -114,6 +114,8 @@ It reads text; it doesn't understand the code. So it misses:
 - whether an allowed file uses its permission well: `db.ts` may import `pg`, and nothing here checks what it does
   with it;
 - a tool's input schema built in another file and imported, or an ID field with an unusual name;
+- the built screens in `src/widgets/bundles.generated.ts`: text that runs in the client's sandbox, never in the
+  Worker, made from the files in `src/widgets/`, which are searched like all others;
 - the scripts in `scripts/` and `db/`, which run with the owner's connection, outside the Worker.
 
 The tests cover what a search can't: row-level security on every table, the connector role's narrow rights, the
