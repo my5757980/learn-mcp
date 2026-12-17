@@ -265,7 +265,7 @@ describe("a deployment that may not show plans (UPGRADE_LINKS is off)", () => {
     expect(usage.text).not.toMatch(/plan|upgrade|\$|https?:/i);
   });
 
-  it("doesn't offer upgrade_plan, and what get_my_plan and its screen say about themselves names no plan either", async () => {
+  it("doesn't offer upgrade_plan, and what the server, get_my_plan and its screen say about themselves names no plan either", async () => {
     const { admin } = await freeCompany();
     const client = await clientOf(admin, linksOff);
     const { tools } = await client.listTools();
@@ -273,8 +273,10 @@ describe("a deployment that may not show plans (UPGRADE_LINKS is off)", () => {
     const { resources } = await client.listResources();
     const shown = [tools.find((tool) => tool.name === "get_my_plan"), resources.find((resource) => resource.name === "plan-usage")];
     expect(shown).not.toContain(undefined);
-    // Everything but the two identifiers: titles, descriptions, the output's fields and their values.
-    const said = JSON.stringify(shown).replaceAll("get_my_plan", "").replaceAll("plan-usage", "");
+    const introduction = client.getInstructions();
+    expect(introduction).toContain("credits");
+    // Everything but the two identifiers: the introduction, titles, descriptions, the output's fields and their values.
+    const said = JSON.stringify([introduction, shown]).replaceAll("get_my_plan", "").replaceAll("plan-usage", "");
     expect(said).not.toMatch(/plan|price|upgrade|\bpro\b|\bteam\b|dollar/i);
   });
 });

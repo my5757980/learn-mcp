@@ -97,6 +97,11 @@
     R8), so a payment whose event never came is not applied from Stripe's API. The company is told, the
     log names it, and the setup script posts every event that Stripe couldn't deliver to the webhook,
     signed.
+16. **The server says whose plans these are.** In a new chat, claude.ai loads a connector's tools only when it
+    expects to need them. In the live test it took our limit and our Pro plan for its own, because the names
+    are the same. So the server sends MCP's `instructions` (`src/introduction.ts`), in under 512 characters:
+    what Stockroom is, that its plan isn't the chat app's, and which tool shows it. The names stay, because
+    they are the README's and the prompts' own. Released as 1.2.2.
 
 ## Interfaces
 
@@ -136,7 +141,7 @@ policy, no TRUNCATE, and column-level UPDATE for the connector role.
 - `src/billing/`: `credits.ts`, `month.ts`, `store.ts`, `usage.ts` (the object), `usage-client.ts`,
   `gate.ts`, `cost-confirmation.ts`, `words.ts`, `links.ts`, `stripe.ts`, `checkout.ts`, `webhook.ts`,
   `upgrade-link.ts`, `plans-page.ts`, `plans-routes.ts`, `run-time-plan.ts`.
-- `src/tools/get-my-plan.ts`, `src/tools/upgrade-plan.ts`; `widgets/plan-usage/`.
+- `src/tools/get-my-plan.ts`, `src/tools/upgrade-plan.ts`; `widgets/plan-usage/`; `src/introduction.ts`.
 - Changed: `src/security/audit.ts`, `scopes.ts`, `src/sales/db.ts`, `src/tenancy/router.ts`,
   `src/index.ts`, `src/server.ts`, the report and import tools, their stores, the consumer and the
   Workflow, `cloudflare.config.ts`, `environments.ts`.

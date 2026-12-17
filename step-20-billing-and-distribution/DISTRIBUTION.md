@@ -45,7 +45,7 @@ scan then lists it as a **Community** connector. A person may review it later, f
 | `title` and the read-only or destructive hint on every tool | Yes | All 31 tools state all four hints as `true` or `false` ([test/contract.test.ts](test/contract.test.ts)). A tool that only adds something, such as `create_order`, says `destructiveHint: false`, as the MCP specification defines it |
 | Names of at most 64 characters | Yes | The longest, `answer_business_question`, has 24 |
 | Reading and writing in separate tools, and no catch-all tool | Yes | No tool takes a method, a path or a query |
-| Narrow descriptions that match what the tool does, with no instructions for anything else | Yes | All 31 read again on 15 December 2026, and `upgrade_plan` reworded |
+| Narrow descriptions that match what the tool does, with no instructions for anything else | Yes | All 31 read again on 15 December 2026, and `upgrade_plan` reworded. The server's introduction ([src/introduction.ts](src/introduction.ts)) says what Stockroom is and that its plans are its own, and promotes nothing |
 | Every tool succeeds with valid arguments | **No** | `generate_sales_report` (missing, 2), and all of them for a new, empty company (missing, 1) |
 | Errors that say what to do | Yes | Each has a reason and a next step, and a `ref` when the fault is ours |
 | Answers of a sensible size | Yes | Lists come in pages of at most 50. Reports show totals and the top 5 |
@@ -154,6 +154,7 @@ So `environments.ts` has a setting for each deployment, `upgradeLinks`. Only `"o
 | A call over the limit | The limit, the reset day, the bigger plan and its link | The limit and the reset day |
 | `get_my_plan` | Plan, price, credits, bigger plans, link | Credits used and left, and the reset day |
 | `upgrade_plan` | Offered | Not in the tool list |
+| The server's introduction | Names the three plans, to tell them from the chat app's own | Speaks of credits only |
 | The plans page | Linked | Still there for a customer who opens our website, never linked |
 
 **How to run it.** The listing needs a second Worker with `upgradeLinks: "off"` and an address of its own.

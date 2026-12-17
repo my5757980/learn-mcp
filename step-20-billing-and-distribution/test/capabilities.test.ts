@@ -122,6 +122,18 @@ describe("server capabilities", () => {
     expect(tools.map((listed) => listed.name).sort()).toEqual(ALL_TOOLS);
   });
 
+  it.each(["modern", "legacy"] as const)("come with an introduction that says whose plans these are (%s era, step 20)", async (era) => {
+    const client = await connectClient(era, { token: await defaultToken(), send: direct });
+    opened.push(client);
+    const introduction = client.getInstructions() ?? "";
+    expect(introduction).toMatch(/^Stockroom is a company's own sales system/);
+    expect(introduction).toContain("separate from the chat app's own plan");
+    expect(introduction).toContain("get_my_plan");
+    // Short enough for an app that reads only the first 512 characters, and no advertisement.
+    expect(introduction.length).toBeLessThanOrEqual(512);
+    expect(introduction).not.toMatch(/upgrade|bigger|\$|https?:/i);
+  });
+
   it("honor no list-changed subscription, since none is declared", async () => {
     const client = await connectClient("modern", { token: await defaultToken(), send: direct });
     opened.push(client);

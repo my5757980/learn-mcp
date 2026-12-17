@@ -1,10 +1,24 @@
 # Changelog
 
 Every release of this server, newest first: step 18 released 1.0.0 and 1.0.1, step 19 released 1.1.0
-and 1.1.1, and step 20 released 1.2.0 and 1.2.1. The version is the one in `package.json` and in the
+and 1.1.1, and step 20 released 1.2.0 to 1.2.2. The version is the one in `package.json` and in the
 server's `serverInfo`, and each deploy tags its Worker version `v<version>` ([RELEASE.md](RELEASE.md)).
 Versions follow semantic versioning: a patch fixes, a minor adds without breaking a client, and a major
 renames or removes a tool or changes its schema in a way a connected client would notice.
+
+## 1.2.2
+
+What the live test of 1.2.1 in claude.ai and ChatGPT showed could be clearer. A whole upgrade worked in
+both. No tool changes.
+
+- The server introduces itself (MCP's `instructions`). In a new chat, claude.ai took "the monthly limit was
+  reached" and "move us to the Pro plan" for Claude's own limit and plan. The introduction says that
+  Stockroom's plans are its own, whatever the chat app's are called, and which tool shows them. With
+  `upgradeLinks: "off"` it speaks of credits only.
+- The question before a payment says that it may close first, and that the person can finish paying all the
+  same. Claude closed it after a minute or two.
+- The thank-you on the plans page is right in both cases. It said "open this page again" also when the new
+  plan was already there.
 
 ## 1.2.1
 

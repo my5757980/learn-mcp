@@ -3,6 +3,7 @@ import { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { env } from "cloudflare:workers";
 import { plansPageUrl } from "./billing/links";
 import { registerEventsExtension } from "./events/extension";
+import { introduction } from "./introduction";
 import { SKILL_BASE_URI } from "./skills/addresses";
 import { skillSource } from "./skills/source";
 import { registerTasksExtension } from "./tasks/extension";
@@ -77,8 +78,10 @@ import { SERVER_VERSION } from "./version";
  *
  * Step 20 adds get_my_plan, for everyone, and upgrade_plan, for admins, where this deployment may link to
  * a payment (src/billing/links.ts). Every tool's cost is counted around it, not in it (src/billing/gate.ts).
+ * It also adds the introduction an app reads before the tools (src/introduction.ts).
  */
 export function createServer(ctx: TenantContext): McpServer {
+  const showsPlans = plansPageUrl(env) !== null;
   const server = new McpServer(
     { name: "learn-mcp-step-20", version: SERVER_VERSION },
     {
@@ -91,6 +94,7 @@ export function createServer(ctx: TenantContext): McpServer {
         tools: { listChanged: false },
         resources: { listChanged: false },
       },
+      instructions: introduction(showsPlans),
     },
   );
   // Step 16: every tool below runs inside the call limit and leaves an audit row (src/security/audit.ts).
@@ -139,7 +143,7 @@ export function createServer(ctx: TenantContext): McpServer {
   registerListRecentEvents(server, ctx);
   // Step 20: the company's plan and usage, and the upgrade where this deployment may offer one.
   registerGetMyPlan(server, ctx);
-  if (plansPageUrl(env) !== null) registerUpgradePlan(server, ctx);
+  if (showsPlans) registerUpgradePlan(server, ctx);
   // Step 09: the screens the order, sales and order-form tools link to.
   registerScreens(server);
   // Step 10: the skills. Every answer is marked private with no lifetime: some depend on the

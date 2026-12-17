@@ -107,7 +107,9 @@ async function upgrade(extra: ServerContext, ctx: TenantContext, planId: PaidPla
   const message =
     `Move your company to the ${wanted.name} plan: ${priceText(wanted)}, ${creditsText(wanted.monthlyCredits)} a month. ` +
     "This opens Stripe's payment page in your browser, after you sign in to Stockroom there. Your card details stay on Stripe's page.";
-  const asked = await askToOpen(extra, ctx, { ...call, message, url });
+  // Claude closes the question by itself, after 90 seconds in some chats, and paying can take longer.
+  const noHurry = "If this question closes before you have paid, finish paying all the same: the plan changes once Stripe confirms it.";
+  const asked = await askToOpen(extra, ctx, { ...call, message: `${message} ${noHurry}`, url });
   if (asked !== null) return asked;
   // A client that can't open links itself: the same link, as text, on a line of its own so that nothing
   // after it can end up in the address.

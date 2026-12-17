@@ -65,7 +65,8 @@ describe("upgrade_plan, for a client that opens links", () => {
     expect(mode).toBe("url");
     expect(message).toBe(
       "Move your company to the Pro plan: $29 a month, 5,000 credits a month. This opens Stripe's payment page in your browser, " +
-        "after you sign in to Stockroom there. Your card details stay on Stripe's page.",
+        "after you sign in to Stockroom there. Your card details stay on Stripe's page. If this question closes before you have " +
+        "paid, finish paying all the same: the plan changes once Stripe confirms it.",
     );
     // Not a form, so there is nowhere to type anything.
     expect(asked.raw).not.toContain("requestedSchema");
@@ -153,6 +154,8 @@ describe("upgrade_plan, for a client that can't open links", () => {
     // On a line of its own, so nothing after it can end up in the address.
     expect(textOf(given).split("\n")).toContain(link);
     expect(textOf(given)).toContain("Nothing has changed yet.");
+    // There is no question here that could close.
+    expect(textOf(given)).not.toContain("question");
   });
 
   it("does the same for a 2025-era client", async () => {

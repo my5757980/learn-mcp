@@ -46,7 +46,7 @@ export const LINK_EXPIRED = "That link has expired. Choose a plan here, or ask f
 export const LINK_NOT_YOURS =
   "That link was made for another account or another company. Sign out and sign in with the account you use in the chat, or choose a plan here.";
 export const THANK_YOU =
-  "Thank you. The new plan shows here as soon as Stripe confirms the payment, usually within a few seconds. Open this page again to see it.";
+  "Thank you. The new plan shows here once Stripe has confirmed the payment, usually within a few seconds. If you still see the old plan, open this page again.";
 
 /** Why a payment didn't start, in words for the person, with the page's HTTP status. */
 const REFUSALS: Record<Extract<PaymentStart, { kind: "refused" }>["why"], { status: number; text: string }> = {

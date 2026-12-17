@@ -104,6 +104,13 @@ Only an admin can. A payment is never inside the chat, and no widget has a check
    agreeing to open the link, changes nothing.
 6. `get_my_plan` shows the new plan, and the next call is counted against it.
 
+**The question in the chat can close first.** Claude takes it away after one to four minutes, and paying can
+take longer. The payment page stays open and the plan changes all the same, so the question says that too.
+
+**The price may be shown in rupees.** Stripe shows the buyer's own currency first, with US dollars beside
+it (its *Adaptive Pricing*). Either is fine: the plan comes from our record of that page, never from the
+amount or the currency.
+
 A company that already pays is sent to **Stripe's customer portal** instead, so it can't end up with two
 subscriptions. There, a bigger plan starts at once and Stripe charges the difference. A smaller plan, or
 a cancellation, starts when the paid month ends.
