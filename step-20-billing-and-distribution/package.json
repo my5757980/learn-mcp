@@ -1,6 +1,6 @@
 {
   "name": "learn-mcp-step-20",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "type": "module",
   "description": "Step 20: Stockroom's sales server with plans, monthly usage limits and Stripe test-mode billing, in dev and production (modes of cloudflare.config.ts, built and deployed with the Cloudflare CLI)",

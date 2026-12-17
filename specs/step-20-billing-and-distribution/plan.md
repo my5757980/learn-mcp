@@ -101,7 +101,9 @@
     expects to need them. In the live test it took our limit and our Pro plan for its own, because the names
     are the same. So the server sends MCP's `instructions` (`src/introduction.ts`), in under 512 characters:
     what Stockroom is, that its plan isn't the chat app's, and which tool shows it. The names stay, because
-    they are the README's and the prompts' own. Released as 1.2.2.
+    they are the README's and the prompts' own. Released as 1.2.2. The second live test showed that claude.ai
+    gives its model the tools' names and the skills' descriptions up front, and not this text. A third skill
+    would reach it, but the step doesn't ask for one, so there the person names Stockroom (`BILLING.md`).
 
 ## Interfaces
 

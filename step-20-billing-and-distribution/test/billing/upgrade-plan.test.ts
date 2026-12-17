@@ -113,6 +113,7 @@ describe("upgrade_plan, for a client that opens links", () => {
     await putOnPlan(orgId, "pro");
     const late = await answer(client, "pro", "cancel", asked.result?.requestState);
     expect(structuredOf(late)).toEqual({ state: "already_on_plan", current_plan: "pro", link: null });
+    expect(textOf(late)).toMatch(/^The upgrade has gone through\. /);
   });
 
   it("refuses an answer that was given to another question: another plan, person or company, or none at all", async () => {
@@ -246,7 +247,9 @@ describe("an upgrade from the chat, from start to end", () => {
     expect((await deliverEvent(paidEvent(ids))).status).toBe(200);
 
     // 5. In the chat: the plan has changed, whichever tool is asked.
-    expect(structuredOf(await answer(client, "pro", "accept", asked.result?.requestState))).toMatchObject({ state: "already_on_plan", current_plan: "pro" });
+    const paid = await answer(client, "pro", "accept", asked.result?.requestState);
+    expect(structuredOf(paid)).toMatchObject({ state: "already_on_plan", current_plan: "pro" });
+    expect(textOf(paid)).toBe("The upgrade has gone through. Your company is now on the Pro plan: 5,000 credits a month.");
     const shown = await client.callTool("get_my_plan");
     expect(structuredOf(shown)).toMatchObject({ plan: { id: "pro" }, credits: { used: 0, limit: 5000 } });
   });

@@ -1,12 +1,13 @@
 // Step 20: what an app is told about this server before it reads any tool. It is sent as `instructions`
 // in the answer to server/discover, and to initialize for a 2025-era client.
 //
-// claude.ai loads a connector's tools only when it expects to need them. In the live tests of 1.2.1 a new
-// chat took "the monthly limit was reached" and "move us to the Pro plan" for Claude's own plan, because
-// the chat apps have plans called Free and Pro too (TEST-PLAN.md, section 7). So this says whose plan is
-// whose. It asks nobody to upgrade, and where plans may not be shown (src/billing/links.ts) it names none.
+// The chat apps have plans called Free and Pro too, and in the live test a new claude.ai chat took "the
+// monthly limit was reached" and "move us to the Pro plan" for Claude's own. So this says whose plan is
+// whose. Each app decides whether its model sees it, and on 17 December 2026 claude.ai's didn't: in a new
+// chat there, a person still has to name Stockroom (TEST-PLAN.md, section 7).
 //
-// It stays under 512 characters, the part that OpenAI's guide says to make complete on its own.
+// It asks nobody to upgrade, and where plans may not be shown (src/billing/links.ts) it names none. It stays
+// under 512 characters, the part that OpenAI's guide says to make complete on its own.
 
 const WHAT_IT_IS = "Stockroom is a company's own sales system: products, customers, orders, sales policy, reports and a dashboard.";
 

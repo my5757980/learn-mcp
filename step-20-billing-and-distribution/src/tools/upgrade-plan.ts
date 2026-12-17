@@ -37,7 +37,10 @@ export const UpgradePlanInput = z.strictObject({
 export const UpgradePlanOutput = z.object({
   state: z
     .enum(["open_link", "already_on_plan"])
-    .describe("open_link: the person must open `link`. already_on_plan: the company has this plan, or a bigger one."),
+    .describe(
+      "open_link: the person must open `link`. already_on_plan: the company is on this plan now, or on a bigger one, " +
+        "also when its payment has just gone through.",
+    ),
   current_plan: z.enum(PLAN_IDS).describe("The plan the company is on now."),
   link: z
     .string()
@@ -90,7 +93,10 @@ async function upgrade(extra: ServerContext, ctx: TenantContext, planId: PaidPla
   const { current, plans } = await withSharedDatabase(ctx, env, async (db) => ({ current: await readCompanyPlan(db), plans: await listPlans(db) }));
   const wanted = plans.find((plan) => plan.id === planId);
   if (wanted === undefined) throw new Error(`The plan ${planId} isn't in the price list.`);
-  if (current.plan.rank >= wanted.rank) return done("already_on_plan", current, null, alreadyThere(current, wanted));
+  if (current.plan.rank >= wanted.rank) {
+    // Only a company below the plan is asked, so with an answer in hand the plan has changed since the question.
+    return done("already_on_plan", current, null, planNow(current, wanted, answer.kind === "answer"));
+  }
 
   if (answer.kind === "answer") {
     // A client also sends "cancel" when its own time for the question runs out, and the page can still be
@@ -127,11 +133,13 @@ function done(state: UpgradeState["state"], { plan }: CompanyPlan, link: string 
   return { content: [{ type: "text" as const, text }], structuredContent: { state, current_plan: plan.id, link } };
 }
 
-function alreadyThere(current: CompanyPlan, wanted: Plan): string {
+/** The plan the company is on: the one it had all along, or the one it has just moved up to. */
+function planNow(current: CompanyPlan, wanted: Plan, upgraded: boolean): string {
   const { plan } = current;
   const status = statusText(current);
+  const lead = upgraded ? "The upgrade has gone through. Your company is now on" : "Your company is on";
   return [
-    `Your company is on the ${plan.name} plan: ${creditsText(plan.monthlyCredits)} a month.`,
+    `${lead} the ${plan.name} plan: ${creditsText(plan.monthlyCredits)} a month.`,
     ...(status === null ? [] : [status]),
     ...(plan.id === wanted.id ? [] : [`That is bigger than ${wanted.name}. To move to a smaller plan or cancel, open the plans page, outside this chat: ${plansAddress(env)}`]),
   ].join(" ");

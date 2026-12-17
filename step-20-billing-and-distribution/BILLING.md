@@ -234,6 +234,8 @@ GROUP BY tool ORDER BY 3 DESC;
   error.
 - **Every company needs the shared database.** The plan is kept there, so a company with its own
   database can't be charged, and so can't call a charged tool, while the shared one is down.
+- **A new chat may think of its own plan.** Claude and ChatGPT have plans and limits too, some with the same
+  names. In a new chat, say "in Stockroom", or ask in a chat that already uses it.
 - **A person can belong to many companies**, each with its own Free plan. Sign-up has no check against
   someone making companies to get more credits.
 - **Taxes aren't worked out.** Stripe Tax would be the next thing to switch on before taking real money.
