@@ -1,0 +1,4 @@
+{
+  "about": "The test embedder's numbers on evals/retrieval.json (2026-12-07). CI fails below them. The real model's numbers are in NOTES.md.",
+  "test": { "foundInTopThree": 5, "correctAbstentions": 2 }
+}
