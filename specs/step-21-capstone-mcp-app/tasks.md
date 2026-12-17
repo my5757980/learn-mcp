@@ -6,11 +6,11 @@
 
 ## Phase 1: US1, a new product on its own resources
 
-- [ ] T001 Copy step 20's source and config into `step-21-capstone-mcp-app/` (no README, NOTES, screenshots,
+- [x] T001 Copy step 20's source and config into `step-21-capstone-mcp-app/` (no README, NOTES, screenshots,
   node_modules, .cloudflare, dist, .env files, live-accounts files or .dev.vars).
-- [ ] T002 Rename to `learn-mcp-step-21`, compatibility date 2026-12-17, every ID `NOT_CREATED`; packages,
+- [x] T002 Rename to `learn-mcp-step-21`, compatibility date 2026-12-17, every ID `NOT_CREATED`; packages,
   typecheck; commit the plain copy.
-- [ ] T003 The new architecture rules and their check, in a commit of their own.
+- [x] T003 The new architecture rules and their check, in a commit of their own.
 - [ ] T004 Take out the sales code, its tables, tools, screens, scripts, tests and documents.
 
 ## Phase 2: US2, a company with staff and managers
@@ -21,15 +21,17 @@
 
 ## Phase 3: US3 and US4, stock and suppliers
 
-- [ ] T008 Migrations 0003 to 0005: the catalog, the suppliers, the movements.
+- [ ] T008 Migrations 0003 (the catalog and the suppliers), 0004 (orders, their lines and events) and 0005 (the
+  movements, and the views that add everything up).
 - [ ] T009 `stock.ts`, `movements.ts`; `show_stock`, `get_product`, `list_stock_movements`,
   `record_stock_movements`, `record_stock_count`; tests, with two people selling the last one.
-- [ ] T010 `add_product`, `update_product`, `list_suppliers`, `save_supplier`, `set_supplier_prices`; tests.
+- [ ] T010 `add_product`, `update_product`, `list_suppliers`, `get_supplier`, `add_supplier`, `update_supplier`,
+  `set_supplier_prices`; tests.
 - [ ] T011 Two sample companies, and the command that refreshes them.
 
 ## Phase 4: US5, purchase orders
 
-- [ ] T012 Migration 0006: orders, lines, events, deliveries.
+- [ ] T012 `src/inventory/orders.ts`: the one writer of orders, with every move checked against the last event.
 - [ ] T013 `create_purchase_order` with the approval rule, `list_purchase_orders`, `show_purchase_order`; tests.
 - [ ] T014 `approve_purchase_order`, `cancel_purchase_order`, `mark_order_sent` with the WhatsApp link; tests.
 - [ ] T015 `receive_delivery`: in parts, twice, too much; tests.

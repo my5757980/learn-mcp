@@ -58,8 +58,9 @@ Left out, one line each:
    the movements, and only then inserts. Two people can't both sell the last one.
 4. **Numbers belong to a company.** Orders and suppliers count from 1 in each company. A global number would
    tell one company how busy the others are.
-5. **An order is never edited.** Its lines are written once. Its state changes through one function that checks
-   the move, writes the row and appends an event. The approval is then about exactly the order that was shown.
+5. **An order is never edited.** Its lines are written once, and its state is the last event in its history, as
+   the stock is the sum of its movements. No table has a status column, so nothing can disagree with the history.
+   One function checks every move and adds the event. The approval is then about exactly the order that was shown.
 6. **The approval rule can't be walked around.** It looks at the total and at the prices: a price that isn't the
    supplier's saved one always waits for a manager.
 7. **Approving is a person's act.** The form (or the second call) says the supplier, the total and the number of
@@ -70,14 +71,16 @@ Left out, one line each:
    remove), the ID is spent first, so a failure in between asks again rather than acting twice.
 9. **A delivery has a number.** The card and the tools give the next one. Sending it again returns what was
    recorded. It works as an idempotency key that a person can read.
-10. **A delivery's lines are stock movements.** A received line is a movement that names the order and the
-    delivery. There is no second table to disagree with it, and what is still expected is a subtraction.
+10. **A delivery is an event, and its lines are stock movements.** The event holds the delivery's number, and a
+    received line is a movement that names the order and that number. There is no second table to disagree with
+    either, and what is still expected is a subtraction.
 11. **WhatsApp is a link.** `https://wa.me/<number>?text=…` opens the person's own WhatsApp with the message
     written. They read it and send it, so the server needs no WhatsApp account, and never claims to have sent
     anything. `mark_order_sent` records that they did.
-12. **Screens use the same tools.** The order card's buttons call `approve_purchase_order`, `mark_order_sent` and
-    `receive_delivery` through the host. A tool that asks for a confirmation asks the card too, and the card shows
-    the question in place.
+12. **Screens use the same tools.** The order card's buttons for sending and receiving call `mark_order_sent` and
+    `receive_delivery` through the host, after a yes on the card. Approving and cancelling commit money, so those
+    two buttons put the request into the chat as the person's own message, and the tool asks for the confirmation
+    there, as it always does. The card shows only the buttons that the server says this person may use now.
 13. **The dashboard is built from parts** (step 19's design): the model picks 1 to 6 from a list, the server fills
     them in one read transaction, the library's widgets draw them.
 14. **The playbook has two readers.** Claude reads it as a skill. ChatGPT has no skills, so `get_company` returns
@@ -93,6 +96,9 @@ Left out, one line each:
     make. Until then the same scripts deploy from this computer, staging first.
 19. **Rules before code.** `ARCHITECTURE.md` and its check change in a commit of their own before the sales code goes.
 20. **Version 1.0.0** is the first release to production.
+21. **Views hold the arithmetic.** `stock_levels`, `purchase_order_states` and `purchase_order_progress` are the one
+    definition of stock, of an order's state and of what is still expected. They run with the caller's own rights
+    (`security_invoker`), so row-level security holds inside them.
 
 ## Data (3NF)
 
@@ -107,14 +113,13 @@ every foreign key carries it, so a row can't point at another company's.
 | `products` | company, product code | name, category, unit, reorder and target level, usual supplier, active | add, change those |
 | `product_names` | company, name | another name for a product | add, remove |
 | `suppliers` | company, supplier number | name, phone, delivery days, minimum order, payment days, notes, active | add, change those |
-| `supplier_prices` | company, supplier, product | what they charge | add, change the price |
-| `purchase_orders` | company, order number | supplier, state, expected date, note, who made it | add, change state and expected date |
+| `supplier_prices` | company, supplier, product | what they charge, since when | add, change the price, remove |
+| `purchase_orders` | company, order number | supplier, note | add |
 | `purchase_order_lines` | company, order, product | quantity and unit price, as ordered | add |
-| `purchase_order_events` | company, order, event number | each state, who, when, why | add |
-| `deliveries` | company, order, delivery number | when, who, note | add |
-| `stock_movements` | company, movement number | product, kind, signed quantity, note, the delivery it came in | add |
+| `purchase_order_events` | company, order, event number | the state from then on, who, when, why, the delivery's number, the expected date | add |
+| `stock_movements` | company, movement (a random ID) | product, reason, signed quantity, note, who, when, the order and delivery it came in | add |
 | `used_confirmations` | company, confirmation | until when it counts | add, remove the expired |
-| `audit_log` | a number | who called which tool, how it ended, how long | add |
+| `audit_log` | company, entry (a random ID) | who called which tool, how it ended, how long | add |
 | `playbook_entries` (extra 1) | company, kind, position | one rule or one approver | add, remove |
 | `imports`, `import_rows` (extra 2) | company, import (and row) | the list, each row's state and reason | add, change the state |
 
@@ -132,7 +137,7 @@ every foreign key carries it, so a row can't point at another company's.
 | `show_stock` | R | stock table | read |
 | `get_product` | R | | read |
 | `list_stock_movements` | R | | read |
-| `list_suppliers` (one supplier with its prices) | R | | read |
+| `list_suppliers`, `get_supplier` (one, with its prices) | R | | read |
 | `open_reorder_form` | R | reorder form | read |
 | `list_purchase_orders` | R | | read |
 | `show_purchase_order` | R | order card | read |
@@ -144,7 +149,7 @@ every foreign key carries it, so a row can't point at another company's.
 | `mark_order_sent` | W | order card | change |
 | `receive_delivery` | W | order card | change, safe to repeat |
 | `add_product`, `update_product` | M | | change |
-| `save_supplier`, `set_supplier_prices` | M | | change |
+| `add_supplier`, `update_supplier`, `set_supplier_prices` | M | | change |
 | `approve_purchase_order`, `cancel_purchase_order` | M | order card | confirmed |
 | `update_company_settings` | M | | change; confirmed when the approval limit goes up |
 | `list_company_members` | M | | read |
@@ -153,8 +158,12 @@ every foreign key carries it, so a row can't point at another company's.
 | `import_from_csv` (extra 2) | M | | confirmed |
 | `get_import_status` (extra 2) | M | | read |
 
-Each tool takes a strict object, so an argument it doesn't know (a company, a person) is refused. Each answers with
-structured content and a text that stands on its own. Errors say what to do next.
+That is 29 tools. Each takes a strict object, so an argument it doesn't know (a company, a person) is refused. Each
+answers with structured content and a text that stands on its own. Errors say what to do next.
+
+A product is named by its code, its exact name or one of its other names, and a supplier by its number or its exact
+name, because that is how people say it. The answer says which one it was. A name that isn't known gets the close
+ones back, and nothing is guessed.
 
 ## Files
 
