@@ -1,8 +1,7 @@
-/* The screens' shared look (research R10, R11). Each colour is the host's variable first, which
-   useHostStyles sets, with a fallback for hosts that send none. light-dark() picks the light or dark
-   fallback from color-scheme, which useHostStyles sets from the host's theme. Every text colour
-   below reaches 4.5 to 1 against both backgrounds, and the bars, the focus ring and the field
-   borders reach 3 to 1 (test/widgets/contrast.test.ts checks the fallbacks). */
+/* The screens' shared look. Each colour is the host's variable first, which useHostStyles sets, with a fallback for
+   hosts that send none. light-dark() picks the light or dark fallback from color-scheme, which useHostStyles sets from
+   the host's theme. Every text colour below reaches 4.5 to 1 against both backgrounds, and the bars, the marks, the
+   focus ring and the field borders reach 3 to 1 (test/widgets/contrast.test.ts checks the fallbacks). */
 :root {
   color-scheme: light dark;
   --s-bg: var(--color-background-primary, light-dark(#ffffff, #1c1c1e));
@@ -13,7 +12,9 @@
   --s-danger: var(--color-text-danger, light-dark(#b91c1c, #fca5a5));
   --s-success: var(--color-text-success, light-dark(#166534, #86efac));
   --s-ring: var(--color-ring-primary, light-dark(#1d4ed8, #93c5fd));
-  --s-bar: light-dark(#2563eb, #60a5fa);
+  --s-bar: light-dark(#2563eb, #3b82f6);
+  --s-mark-warning: light-dark(#b45309, #fbbf24);
+  --s-mark-bad: light-dark(#b91c1c, #f87171);
   --s-radius: var(--border-radius-md, 8px);
   --s-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --s-size: var(--font-text-sm-size, 0.875rem);
@@ -23,9 +24,9 @@
   box-sizing: border-box;
 }
 
-/* The chat shows through: a screen paints no page background of its own, so it looks like a part of
-   the conversation in light and in dark (step 20, DISTRIBUTION.md). Each page's head also names both
-   colour schemes, so the browser puts no opaque sheet behind it before the styles load. */
+/* The chat shows through: a screen paints no page background of its own, so it looks like a part of the conversation
+   in light and in dark. Each page's head also names both colour schemes, so the browser puts no opaque sheet behind it
+   before the styles load. */
 html,
 body {
   margin: 0;
@@ -36,8 +37,8 @@ body {
   line-height: 1.5;
 }
 
-/* One column that fits any width the host gives, from a phone to a wide chat. minmax(0, 1fr) keeps
-   any child, such as a select with a long option or the chart, from widening it past the chat. */
+/* One column that fits any width the host gives, from a phone to a wide chat. minmax(0, 1fr) keeps a long name or a
+   wide table from stretching it past the chat. */
 .screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -47,10 +48,20 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   margin: 0;
   font-size: 1rem;
   line-height: 1.4;
+}
+
+h1,
+h2,
+h3,
+p,
+li,
+dd {
+  overflow-wrap: anywhere;
 }
 
 p {
@@ -61,8 +72,11 @@ p {
   color: var(--s-muted);
 }
 
-.status {
-  min-height: 1.5em;
+.status:empty {
+  display: none;
+}
+
+.status-info {
   color: var(--s-muted);
 }
 
@@ -72,6 +86,32 @@ p {
 
 .status-success {
   color: var(--s-success);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The mark beside what needs attention: a triangle for a warning, a square for trouble. */
+.marked {
+  white-space: nowrap;
+}
+
+.mark {
+  margin-inline-end: 5px;
+}
+
+.mark-warning {
+  fill: var(--s-mark-warning);
+}
+
+.mark-bad {
+  fill: var(--s-mark-bad);
 }
 
 /* Only a wide table scrolls, inside its own box, so the page never scrolls sideways. */
@@ -87,12 +127,6 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-caption {
-  padding: 8px 10px;
-  text-align: start;
-  font-weight: 600;
-}
-
 th,
 td {
   padding: 6px 10px;
@@ -101,14 +135,22 @@ td {
   vertical-align: top;
 }
 
+thead th {
+  border-top: 0;
+}
+
 th {
-  background: var(--s-bg-alt);
   font-weight: 600;
 }
 
-/* Column headings stay on one line; a row heading, such as a product's name, wraps. */
 th[scope="col"] {
+  background: var(--s-bg-alt);
   white-space: nowrap;
+}
+
+/* Wide enough for a product's name, so that only long ones wrap. */
+th[scope="row"] {
+  min-width: 130px;
 }
 
 .num {
@@ -116,25 +158,14 @@ th[scope="col"] {
   white-space: nowrap;
 }
 
-/* A date stays on one line, even when the table is narrow. */
 .nowrap {
   white-space: nowrap;
 }
 
-/* The orders table's title, shown above its scrolling box so it stays in view at 320 pixels. */
-.table-title {
-  font-weight: 600;
-}
-
-/* A large order says "large" in words too, so colour or weight is never the only sign. */
-.large {
-  font-weight: 700;
-}
-
-/* 44 pixels is the smallest target a thumb hits surely, and Claude's directory asks for it (step 20). */
+/* 44 pixels is the smallest target that a thumb hits surely, and Claude's directory asks for it. */
 button,
 input,
-select {
+textarea {
   font: inherit;
   color: var(--s-text);
   min-height: 44px;
@@ -148,17 +179,35 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+/* The one thing to do next on a card or a form. */
+button.main {
+  font-weight: 600;
+  border-width: 2px;
+}
+
+button[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--s-bg);
+  border-width: 2px;
+}
+
+button:disabled,
+button[aria-disabled="true"] {
   color: var(--s-muted);
   cursor: not-allowed;
 }
 
 input,
-select {
+textarea {
   width: 100%;
   min-width: 0;
   padding: 4px 8px;
   background: var(--s-bg);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.5;
 }
 
 :focus-visible {
@@ -166,188 +215,143 @@ select {
   outline-offset: 2px;
 }
 
-/* In Chromium a date field's calendar button is a Tab stop of its own, and while it has the focus
-   the field matches only :focus-within, so the field shows the ring then too. */
-input[type="date"]:focus-within {
-  outline: 2px solid var(--s-ring);
-  outline-offset: 2px;
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-fieldset {
-  margin: 0;
-  padding: 8px 10px 10px;
-  border: 1px solid var(--s-border);
-  border-radius: var(--s-radius);
-  min-width: 0;
-}
-
-legend {
-  padding: 0 4px;
-  font-weight: 600;
-}
-
-label {
-  display: grid;
-  gap: 4px;
-}
-
-.field-error {
-  color: var(--s-danger);
-}
-
-/* One field of the order form: its label, its control and its error, stacked. */
 .field {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.order-form,
-.form-body {
-  display: grid;
-  gap: 12px;
+.field-error {
+  color: var(--s-danger);
 }
 
-/* The fieldset that locks the whole form while it sends: no frame of its own. */
-.form-body {
-  border: 0;
-  padding: 0;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: end;
-}
-
-.row > * {
-  flex: 1 1 140px;
-  min-width: 0;
-}
-
-.row > .narrow {
-  flex: 0 1 110px;
-}
-
-.row > button {
-  flex: 0 0 auto;
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-}
-
-.choices label {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 44px;
-}
-
-.choices input {
-  width: auto;
-  min-height: 0;
-}
-
-/* The chart sets its own height, one row per group; its sizes are percentages of this width. */
-.chart {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  overflow: visible;
-}
-
-.chart .bar {
-  fill: var(--s-bar);
-}
-
-.chart text {
-  fill: var(--s-text);
-  font-size: 12px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Step 19: the widget library's dashboard pieces (widgets/lib/). A panel frames one part under its
-   heading; KPI cards and report facts are description lists that wrap to the width. A change says up
-   or down in words and with an arrow, so its colour is never the only sign. A forecast bar is hollow,
-   and its label says "forecast". */
-.dashboard-head {
-  display: grid;
-  gap: 2px;
-}
+/* A part of a screen in a frame: a supplier on the reorder form, a part of the dashboard, a form on the order card. */
 .panel {
   display: grid;
-  gap: 8px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   padding: 10px 12px 12px;
   border: 1px solid var(--s-border);
   border-radius: var(--s-radius);
 }
-.kpis,
+
+/* The order card's heading: the number and, beside it or under it, where the order stands. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+/* Facts as names and values, in as many columns as fit. */
 .facts {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 12px;
   margin: 0;
-  min-width: 0;
 }
-.kpis {
+
+.facts dt {
+  color: var(--s-muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* The dashboard's key figures: a number, its name, and a note. */
+.figures {
+  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 8px;
+  margin: 0;
 }
-.facts {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 4px 12px;
-}
-.kpi {
+
+.figure {
   min-width: 0;
   padding: 8px 10px;
   background: var(--s-bg-alt);
   border-radius: var(--s-radius);
 }
-.kpis dt,
-.facts dt {
+
+.figure dt {
   color: var(--s-muted);
 }
-.kpis dd,
-.facts dd {
+
+.figure dd {
   margin: 0;
-  overflow-wrap: anywhere;
 }
-.kpi-value {
+
+.figure-value {
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* Bars: each is a list item, with its name and its value in words, and the bar itself under them. */
+.bars,
+.lines,
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+}
+
+.bar {
+  height: 12px;
+  margin-top: 2px;
+  background: var(--s-bar);
+  border-radius: 0 4px 4px 0;
+}
+
+/* A product to order or to receive: its name and facts, then the quantity with what it comes to. */
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--s-border);
+}
+
+.line-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.line-entry .field {
+  flex: 0 1 130px;
+}
+
+.line-entry .line-total {
+  flex: 1 1 120px;
+  padding-bottom: 10px;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
-.kpi-up {
-  color: var(--s-success);
+
+.total {
+  font-weight: 600;
 }
-.kpi-down {
-  color: var(--s-danger);
-}
-.kpi-flat {
-  color: var(--s-muted);
-}
-.report {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-progress {
-  width: 100%;
-}
-.chart .bar-forecast {
-  fill: none;
-  stroke: var(--s-bar);
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
+
+details > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
 }

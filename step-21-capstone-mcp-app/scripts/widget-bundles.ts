@@ -1,13 +1,13 @@
-// The rules for the built screens (research R3), kept apart from scripts/build-widgets.ts so the
-// tests can check them without running a build: the 500 KB budget, the content hash in each ui://
-// address, and the generated module the Worker imports.
+// The rules for the built screens, kept apart from scripts/build-widgets.ts so that the tests can check them without
+// running a build: the 500 KB budget, the content hash in each ui:// address, and the generated module that the
+// Worker imports.
 import { createHash } from "node:crypto";
 
 /** The most one screen's HTML may weigh, before compression. */
 export const BUDGET_BYTES = 500 * 1024;
 
-/** The screens: each is a folder of widgets/ with an index.html. Step 20 adds the plan and usage screen. */
-export const SCREEN_NAMES = ["orders-table", "sales-chart", "order-form", "task-status", "dashboard", "plan-usage"] as const;
+/** The screens: each is a folder of widgets/ with an index.html. */
+export const SCREEN_NAMES = ["stock-table", "reorder-form", "order-card", "dashboard"] as const;
 export type ScreenName = (typeof SCREEN_NAMES)[number];
 
 /** Stops the build when a screen is over the budget, naming it and its size. */
