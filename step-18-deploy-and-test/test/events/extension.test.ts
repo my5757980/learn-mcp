@@ -3,6 +3,7 @@ import { exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { eventList } from "../../src/events/catalog";
 import { EVENTS_EXTENSION, ORDER_CREATED, THRESHOLD_REACHED } from "../../src/events/names";
+import { SERVER_VERSION } from "../../src/version";
 import { type EventsClient, eventsClient } from "../helpers/events-client";
 import { connectClient } from "../helpers/mcp-client";
 import { defaultToken, seedPerson } from "../helpers/seed";
@@ -31,7 +32,8 @@ describe("the Events extension", () => {
   /** A result without the _meta the SDK adds to every 2026-07-28 result: the server's name and version. */
   const withoutMeta = (result: Record<string, unknown> | undefined) => {
     const { _meta, ...rest } = result ?? {};
-    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-18", version: "1.0.0" } });
+    // The release's own version, so a release bump can't break this test.
+    expect(_meta).toEqual({ "io.modelcontextprotocol/serverInfo": { name: "learn-mcp-step-18", version: SERVER_VERSION } });
     return rest;
   };
 

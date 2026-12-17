@@ -53,6 +53,9 @@ plugin, then given three environments, a release pipeline and the checklists to 
   `ANTHROPIC_API_KEY`, so CI can't approve production. This step's production release followed
   RELEASE.md's manual path instead: the live cross-tenant checks against staging, then the manual
   pass of TEST-PLAN.md.
+- **A test pinned to a version, fixed after the tag.** `test/events/extension.test.ts` expected 1.0.0 in
+  `serverInfo`, so it failed from release 1.0.1 on. Since 17 December 2026 it reads `SERVER_VERSION`, as
+  step 19's copy does. The code at the tag `step-18-done` still has the old line.
 - **Migration 0020's checksum.** `npm run db:migrate:all` refused to run on the new branches because
   `0020_audit_log.sql` "has changed since it was applied", although the file is byte for byte the one
   steps 16 and 17 applied. I compared the live `audit_log` with the file object by object (columns,
