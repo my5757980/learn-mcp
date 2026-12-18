@@ -5,6 +5,16 @@ Every release of Stockroom Inventory, newest first. The version is the one in `p
 semantic versioning: a patch fixes, a minor adds without breaking a client, and a major renames or removes a tool, or
 changes its input in a way that a connected client would notice.
 
+## 0.10.1
+
+What 0.10.0 showed in claude.ai.
+
+- `everyday-stock-work` tells the model to give the tools the person's own word for a product, with no search first.
+  After "Doodh ke 2 pack phat gaye hain, kharab ho gaye. Likh do." the model searched for doodh, which also lists the
+  milk powder, and asked which one, though the tools match doodh to the milk alone.
+- Its description begins with what a shop says, in English or Roman Urdu. With Haiku 5.5 the model still answered
+  "Cheeni kitni bachi hai?" in the chat; with Sonnet 5.5 it used the skill.
+
 ## 0.10.0
 
 What the first pass of the 25 prompts in claude.ai showed.
