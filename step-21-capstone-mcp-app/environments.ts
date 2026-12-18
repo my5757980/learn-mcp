@@ -46,8 +46,8 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
   staging: {
     workerName: "learn-mcp-step-21-staging",
     betterAuthUrl: "https://learn-mcp-step-21-staging.yaseen-fde4.workers.dev",
-    d1: { name: "learn-mcp-step-21-staging-auth", id: NOT_CREATED },
-    hyperdrive: NOT_CREATED,
+    d1: { name: "learn-mcp-step-21-staging-auth", id: "57fff945-bcf3-414d-acf6-689b8a53d22b" },
+    hyperdrive: "d4c82d091bf34247a2c9407d1fe26d5f",
     region: NEXT_TO_THE_DATABASES,
     limits: { calls: "2111", changes: "2112" },
     neonBranch: "staging",
@@ -56,8 +56,8 @@ export const ENVIRONMENTS: Record<DeployedMode, Environment> = {
   production: {
     workerName: "learn-mcp-step-21",
     betterAuthUrl: "https://learn-mcp-step-21.yaseen-fde4.workers.dev",
-    d1: { name: "learn-mcp-step-21-auth", id: NOT_CREATED },
-    hyperdrive: NOT_CREATED,
+    d1: { name: "learn-mcp-step-21-auth", id: "d09642d9-aaba-430c-b38f-8d778a138e11" },
+    hyperdrive: "9ba6d7a8b8434463b6310c1dc5e4578a",
     region: NEXT_TO_THE_DATABASES,
     limits: { calls: "2101", changes: "2102" },
     neonBranch: "production",
