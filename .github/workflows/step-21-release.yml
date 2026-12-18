@@ -1,9 +1,27 @@
-# Step 21's tests, on every push and pull request that touches step 21 (specs/step-21-capstone-mcp-app/tasks.md).
+# Step 21's release pipeline (step-21-capstone-mcp-app/RELEASE.md): the same tests on every push and pull request, then,
+# for a push to main, staging, its checks, and production after a person approves.
 #
 # 1. test: the architecture check, the typecheck and every test. The server's tests run in the Workers runtime with a
 #    PostgreSQL of their own and no network, so they need no login and no secret.
-# 2. build: each environment's build, then `cf deploy --prebuilt --dry-run`, which checks it without credentials, so a
-#    release from this commit is known to build.
+# 2. build: `cf build --mode staging` and `cf build --mode production`, once each, from the same commit. Each build
+#    records its mode, and `cf deploy --prebuilt --dry-run` checks it without credentials. Both are kept as artifacts,
+#    so what was tested is exactly what is deployed.
+# 3. deploy-staging: applies any new sign-in database migration to staging's D1, then deploys the staging build.
+# 4. staging-checks: the cross-tenant checks against staging, as its three made-up people (scripts/isolation-live.ts),
+#    then the 25 prompts as a gate (`npm run evals -- --gate`, at least 23 of 25) when there is a Claude API key.
+#    Without one, the job says so, and the person who approves production runs the manual pass first (RELEASE.md).
+# 5. deploy-production: waits for a reviewer to approve the `production` environment, then deploys the production
+#    build the same way. It never starts when a check in step 4 failed.
+#
+# Steps 3 to 5 run only for a push to main, and only once the repository variable STEP_21_DEPLOYS is `on`, which the
+# learner sets after the one-time setup in RELEASE.md. Until then a push is tested and built, and nothing is deployed.
+#
+# Secrets (repository secrets, added by the learner on github.com, never in a file):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: a token for this step's Cloudflare account only (RELEASE.md).
+#   LIVE_ACCOUNTS_STAGING: staging's made-up people, the content of live-accounts.staging.json.
+#   ANTHROPIC_API_KEY (optional): the eval gate's Claude API key, from a Claude Console account.
+# Only the steps that need a secret receive it, and none prints one. Neon migrations need the owner's address, which
+# stays off CI: RELEASE.md runs them from the learner's computer before a release that needs them.
 name: Step 21 release
 
 on:
@@ -16,13 +34,14 @@ on:
       - "step-21-capstone-mcp-app/**"
       - ".github/workflows/step-21-release.yml"
   # By hand too (Actions, "Step 21 release", "Run workflow"): GitHub can pause a fork's workflows, and the pushes made
-  # meanwhile are never tested afterwards.
+  # meanwhile are never tested afterwards. A run by hand tests and builds; it deploys nothing.
   workflow_dispatch:
 
-# A newer push makes an older run of the same branch pointless.
+# One release at a time on main: a later push waits for the earlier run instead of two runs deploying at once. On other
+# branches and pull requests, a newer push makes an older run pointless.
 concurrency:
   group: step-21-release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -77,3 +96,153 @@ jobs:
         run: npm run build:${{ matrix.environment }}
       - name: Check the build without credentials
         run: npx cf deploy --prebuilt --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.environment }}
+          path: step-21-capstone-mcp-app/.cloudflare/output
+          # .cloudflare is a hidden folder, which upload-artifact leaves out unless asked.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STEP_21_DEPLOYS == 'on'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://learn-mcp-step-21-staging.yaseen-fde4.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      # A missing secret stops the release here with a clear message, instead of a confusing failure later.
+      - name: Check the Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The release number
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-staging
+          path: step-21-capstone-mcp-app/.cloudflare/output
+      # Only migrations not yet applied run; each one keeps the version before it working (RELEASE.md).
+      - name: Sign-in database migrations
+        run: npm run db:auth:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the staging build
+        # --mode must match the mode the build recorded, so the wrong build can never reach staging.
+        run: npx cf deploy --prebuilt --mode staging --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  staging-checks:
+    needs: deploy-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      # Without a reviewer, the approval below would be no approval at all, so the release stops here.
+      - name: Production waits for a reviewer
+        run: |
+          curl -fsS -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/production" > production.json
+          node -e 'const e = require("./production.json"); process.exit((e.protection_rules ?? []).some((rule) => rule.type === "required_reviewers") ? 0 : 1)' \
+            || { echo "::error::The production environment has no required reviewer (RELEASE.md, One-time setup)."; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # A new version can take a few seconds to reach every data center.
+      - name: The version that answers on staging
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          for attempt in 1 2 3; do
+            npm run version:staging -- 10 | tee version.txt
+            grep -q "$VERSION: 10" version.txt && exit 0
+            sleep 30
+          done
+          echo "::error::Staging doesn't answer with v$VERSION on every request."
+          exit 1
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+      - name: Cross-tenant checks against staging
+        run: npm run isolation:staging
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+      - name: The 25 prompts against staging
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::No ANTHROPIC_API_KEY, so the 25 prompts weren't sent. Before approving production, run them by hand on staging (RELEASE.md, section 3)."
+            echo "The eval gate didn't run: no ANTHROPIC_API_KEY. Run the manual pass on staging before approving production (RELEASE.md, section 3)." >> "$GITHUB_STEP_SUMMARY"
+            npm run evals -- --dry-run
+          else
+            npm run evals -- --gate
+          fi
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  deploy-production:
+    needs: staging-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The approval: the `production` environment has a required reviewer (RELEASE.md), so this job waits until that
+    # person approves it on github.com.
+    environment:
+      name: production
+      url: https://learn-mcp-step-21.yaseen-fde4.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - name: Check the Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
+            exit 1
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The release number
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-production
+          path: step-21-capstone-mcp-app/.cloudflare/output
+      - name: Sign-in database migrations
+        run: npm run db:auth:production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the production build
+        run: npx cf deploy --prebuilt --mode production --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID, approved"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
