@@ -27,7 +27,7 @@
   `record_stock_movements`, `record_stock_count`; tests, with two people selling the last one.
 - [x] T010 `add_product`, `update_product`, `list_suppliers`, `get_supplier`, `add_supplier`, `update_supplier`,
   `set_supplier_prices`; tests.
-- [ ] T011 Two sample companies, and the command that refreshes them.
+- [x] T011 Two sample companies, and the command that refreshes them.
 
 ## Phase 4: US5, purchase orders
 

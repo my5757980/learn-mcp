@@ -129,7 +129,13 @@ const cancel = { order_number: made.number, reason: "Made by the isolation check
 const sealed = sealedConfirmation(await manager.callTool("cancel_purchase_order", cancel)) ?? "";
 check(sealed !== "", "cancelling asks the manager for a confirmation first");
 const elsewhere = "another person or another company";
-check(refused(await other.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed }), elsewhere), "the manager of company B can't use it");
+// Company B has no order with that number, so its manager is refused before the confirmation is even read. A change
+// that both companies can make shows that the confirmation itself is refused: raising the approval limit.
+check((await other.callTool("cancel_purchase_order", { ...cancel, confirmation: sealed })).result?.isError === true, "the manager of company B can't cancel company A's order with it");
+const raise = { approval_limit: "999999" };
+const sealedRaise = sealedConfirmation(await manager.callTool("update_company_settings", raise)) ?? "";
+check(sealedRaise !== "", "raising the approval limit asks for a confirmation too");
+check(refused(await other.callTool("update_company_settings", { ...raise, confirmation: sealedRaise }), elsewhere), "and the manager of company B can't use one made in company A");
 check(refused(await manager.callTool("cancel_purchase_order", { ...cancel, reason: "Another reason", confirmation: sealed }), elsewhere), "nor can it be used for another call");
 
 // 7. Roles: what only managers do is refused at once, not asked about.

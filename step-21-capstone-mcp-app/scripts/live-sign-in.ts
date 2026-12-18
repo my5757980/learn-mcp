@@ -168,6 +168,49 @@ function claimsOf(token: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
 }
 
+/** The app registered on each server in this run. */
+const registeredApps = new Map<string, Promise<string>>();
+
+/** The longest wait for the server's limit on app registrations: five a minute from one address. */
+const MAX_REGISTRATION_WAIT_SECONDS = 65;
+
+/**
+ * Registers the live check as an app once per server and run, and gives every person the same app, as one MCP client
+ * serves all its users. A registration for each sign-in would soon meet the server's limit of five a minute. If an
+ * earlier run used that up, it waits as long as the server says, once.
+ */
+function registeredApp(origin: string): Promise<string> {
+  let app = registeredApps.get(origin);
+  if (!app) {
+    app = registerApp(origin);
+    registeredApps.set(origin, app);
+  }
+  return app;
+}
+
+async function registerApp(origin: string): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    const registered = await fetch(`${origin}/api/auth/oauth2/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        redirect_uris: [REDIRECT_URI],
+        token_endpoint_auth_method: "none",
+        client_name: "Stockroom live check",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      }),
+    });
+    if (registered.ok) return ((await registered.json()) as { client_id: string }).client_id;
+    const wait = Number(registered.headers.get("x-retry-after"));
+    if (registered.status !== 429 || attempt > 1 || !(wait > 0 && wait <= MAX_REGISTRATION_WAIT_SECONDS)) {
+      throw new Error(`The app registration failed: HTTP ${registered.status}.`);
+    }
+    console.log(`The server allows five app registrations a minute; waiting ${wait} s as it asks.`);
+    await new Promise((done) => setTimeout(done, (wait + 1) * 1000));
+  }
+}
+
 /**
  * Signs a person up or in through the whole OAuth flow and returns their access token. `chooseOrgId` is the company to
  * pick when the server asks, which it does when the person belongs to more than one.
@@ -179,19 +222,7 @@ export async function signIn(
 ): Promise<SignedIn> {
   const mode = options.mode ?? "sign-in";
   const resource = `${origin}/mcp`;
-  const registered = await fetch(`${origin}/api/auth/oauth2/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      redirect_uris: [REDIRECT_URI],
-      token_endpoint_auth_method: "none",
-      client_name: "Stockroom live check",
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-    }),
-  });
-  if (!registered.ok) throw new Error(`The app registration failed: HTTP ${registered.status}.`);
-  const clientId = ((await registered.json()) as { client_id: string }).client_id;
+  const clientId = await registeredApp(origin);
 
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
