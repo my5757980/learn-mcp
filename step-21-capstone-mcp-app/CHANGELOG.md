@@ -5,6 +5,19 @@ Every release of Stockroom Inventory, newest first. The version is the one in `p
 semantic versioning: a patch fixes, a minor adds without breaking a client, and a major renames or removes a tool, or
 changes its input in a way that a connected client would notice.
 
+## 0.10.0
+
+What the first pass of the 25 prompts in claude.ai showed.
+
+- A third skill, `everyday-stock-work`, for the shop's own words. In a new chat, claude.ai's model reads the skills'
+  descriptions before any tool. With two skills, both about reordering, it answered two Roman Urdu messages from a staff
+  member in the chat instead of using the server: "Cheeni kitni bachi hai?" and "Doodh ke 2 pack phat gaye hain, kharab
+  ho gaye. Likh do.". It even said the second one was noted.
+- The WhatsApp message to a supplier names both sides: "Purchase order 17 from Al-Noor General Store to Shaheen Tea
+  House". Twice the model took the shop's name in it for a wrong supplier's name, and told the person not to send it.
+- `add_product` leaves the opening stock out unless the person says how much is on the shelf. The model had filled it in
+  from "it is low at 6".
+
 ## 0.9.0
 
 The first version, for staging.

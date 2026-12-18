@@ -1,6 +1,6 @@
 {
   "name": "learn-mcp-step-21",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "Stockroom Inventory: stock, suppliers and purchase orders for small companies, as a remote MCP server with screens, for claude.ai, Claude Desktop and ChatGPT",
