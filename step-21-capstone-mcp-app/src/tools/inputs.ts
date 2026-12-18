@@ -105,7 +105,9 @@ export const newProductInput = z
       .describe("How much there should be after an order arrives. Left out, it is twice the reorder level."),
     supplier: supplierInput.optional().describe("Who it is usually bought from: the supplier's number as text, or its exact name."),
     unit_price: priceInput("unit_price").optional().describe('What that supplier charges for one, as text such as "2150" or "99.50".'),
-    opening_stock: zeroOrMoreInput("opening_stock").optional().describe("How much there is right now."),
+    opening_stock: zeroOrMoreInput("opening_stock")
+      .optional()
+      .describe("How much is on the shelf now, only when the person says it. Left out, the stock starts at nothing."),
   })
   .refine((input) => input.unit_price === undefined || input.supplier !== undefined, {
     error: "unit_price needs supplier: a price is what one supplier charges.",

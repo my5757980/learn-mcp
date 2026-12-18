@@ -1,6 +1,8 @@
-// The server's two skills (SEP-2640, Skills over MCP), as the SDK's SkillsExtension asks for them.
+// The server's three skills (SEP-2640, Skills over MCP), as the SDK's SkillsExtension asks for them.
 //
-// weekly-reorder-review is one file, the same for everybody. company-playbook is written for the caller's company on
+// everyday-stock-work and weekly-reorder-review are files, the same for everybody. A client that reads skills reads
+// their descriptions at the start of every conversation, before any tool: so everyday-stock-work tells it that "cheeni
+// kitni bachi hai?" is a question for this server. company-playbook is written for the caller's company on
 // each request, from the context that createServer was given. Their addresses name no company, so there is no address
 // of another company's playbook to guess or to check. An app without skills loses nothing: get_company gives the same
 // playbook, and every tool says for itself how it is used.
@@ -13,12 +15,15 @@ import { readPlaybook } from "../tenancy/playbook";
 import { readSettings } from "../tenancy/settings";
 import type { TenantContext } from "../tenant";
 import { PLAYBOOK_SKILL, playbookText } from "./company-playbook";
+import everydayWork from "./everyday-stock-work/SKILL.md?raw";
 import weeklyReview from "./weekly-reorder-review/SKILL.md?raw";
 
 /** Every skill's address starts with this. */
 export const SKILL_BASE_URI = "skill://stockroom-inventory/";
 
+const EVERYDAY_SKILL = "everyday-stock-work";
 const REVIEW_SKILL = "weekly-reorder-review";
+export const EVERYDAY_URI = `${SKILL_BASE_URI}${EVERYDAY_SKILL}/SKILL.md`;
 export const REVIEW_URI = `${SKILL_BASE_URI}${REVIEW_SKILL}/SKILL.md`;
 export const PLAYBOOK_URI = `${SKILL_BASE_URI}${PLAYBOOK_SKILL}/SKILL.md`;
 
@@ -43,21 +48,23 @@ async function ownPlaybook(ctx: TenantContext): Promise<string> {
   }
 }
 
-/** The skills for the caller in `ctx`. An address that is neither of the two is answered as not found. */
+/** The skills for the caller in `ctx`. An address that is none of the three is answered as not found. */
 export function skillSource(ctx: TenantContext): SkillSource {
   return {
     async list() {
-      const review = await entryOf(REVIEW_SKILL, weeklyReview);
-      // Without the database the list is one skill short, and the other one still works.
+      const fixed = [await entryOf(EVERYDAY_SKILL, everydayWork), await entryOf(REVIEW_SKILL, weeklyReview)];
+      // Without the database the list is one skill short, and the other two still work.
       const own = await ownPlaybook(ctx).then((text) => entryOf(PLAYBOOK_SKILL, text), () => undefined);
-      return { skills: own === undefined ? [review] : [review, own] };
+      return { skills: own === undefined ? fixed : [...fixed, own] };
     },
     async get(uri) {
+      if (uri === EVERYDAY_URI) return entryOf(EVERYDAY_SKILL, everydayWork);
       if (uri === REVIEW_URI) return entryOf(REVIEW_SKILL, weeklyReview);
       if (uri === PLAYBOOK_URI) return entryOf(PLAYBOOK_SKILL, await ownPlaybook(ctx));
       return undefined;
     },
     async read(uri) {
+      if (uri === EVERYDAY_URI) return { text: everydayWork, mimeType: MARKDOWN };
       if (uri === REVIEW_URI) return { text: weeklyReview, mimeType: MARKDOWN };
       if (uri === PLAYBOOK_URI) return { text: await ownPlaybook(ctx), mimeType: MARKDOWN };
       return undefined;

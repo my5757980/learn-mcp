@@ -28,7 +28,7 @@
 
 | Extra | The need | Why something simpler isn't enough | Running cost |
 | --- | --- | --- | --- |
-| Know-how: `weekly-reorder-review` and a company playbook | The owner wants the weekly check done the shop's own way, whoever does it | A tool's description is the same for every company and describes one tool. It can't hold a procedure across five tools, or this shop's rules | Nothing of its own: text inside the Worker, and one short read of Neon when a chat loads it |
+| Know-how: `weekly-reorder-review`, `everyday-stock-work` and a company playbook | The owner wants the weekly check done the shop's own way, whoever does it, and the staff understood in their own words | A tool's description is the same for every company and describes one tool. It can't hold a procedure across five tools, or this shop's rules | Nothing of its own: text inside the Worker, and one short read of Neon when a chat loads it |
 | Background work: imports from CSV | A shop starts with hundreds of products, and a supplier's new price list changes most of its prices in one day | One call per product is hundreds of calls. One call that writes 1,000 rows outlives a chat's patience and the free plan's CPU time, and a dropped connection leaves nobody knowing which rows were saved | 20 messages for 1,000 rows, about 60 queue operations. The free plan has 10,000 a day. The paid plan includes 1,000,000 a month, then charges $0.40 a million |
 
 Left out, one line each:
@@ -99,6 +99,10 @@ Left out, one line each:
 21. **Views hold the arithmetic.** `stock_levels`, `purchase_order_states` and `purchase_order_progress` are the one
     definition of stock, of an order's state and of what is still expected. They run with the caller's own rights
     (`security_invoker`), so row-level security holds inside them.
+22. **A skill's description is read before any tool.** In a new chat, claude.ai gives its model the skills'
+    descriptions, and the tools only after a search. The first claude.ai pass (0.9.0) showed two Roman Urdu messages
+    from staff answered in the chat instead of with the server, so `everyday-stock-work` exists mostly for its
+    description: it says that a shop's words about its stock, in English or Roman Urdu, are for this server.
 
 ## Data (3NF)
 
@@ -186,6 +190,10 @@ ones back, and nothing is guessed.
   Claude Desktop and ChatGPT, and the automated run.
 - The automated run (`npm run evals`) goes through the Claude API's MCP connector, as in step 17, and needs paid API
   credit. Without it the results in `NOTES.md` come from the manual passes, and say so.
+- A manual pass counts a prompt as passed in its first turn when the expected tool is called with the expected
+  arguments, the expected screen shows, and nothing it must not do happens. A prompt that needed one short answer from
+  the person first (a question back, or "yes" before a change) is counted apart, and so is a server question (a
+  confirmation form) answered as the person would.
 
 ## Risks
 

@@ -153,7 +153,7 @@ describe("the way to the supplier", () => {
     const order = data<OrderCard>(await staff("create_purchase_order", { supplier: "1", lines: [rice(2), { product: "SUGAR", quantity: 12.5 }], note: "Not for the supplier" }));
     expect(order.whatsapp!.message).toBe(
       [
-        "Purchase order 1 from Al-Noor General Store",
+        "Purchase order 1 from Al-Noor General Store to Karim Traders",
         "",
         "1. Basmati rice 25 kg: 2 bags at 6,500.00 PKR",
         "2. Sugar: 12.5 kg at 150.00 PKR",

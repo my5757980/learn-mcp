@@ -34,7 +34,7 @@ against a deployed server, as real people.
 8. **An app's metadata address** that points the server somewhere it shouldn't go.
 9. **Someone who reads the logs**, looking for tokens, passwords, names or what a shop buys.
 
-**Entry points.** `POST /mcp` (tools, the four screens' resources, the two skills); the sign-in, consent, company
+**Entry points.** `POST /mcp` (tools, the four screens' resources, the three skills); the sign-in, consent, company
 and invitation pages and the OAuth routes under `/api/auth/*`; the discovery documents; the import queue and its
 dead-letter queue. The server sends nothing to suppliers: a purchase order comes with a WhatsApp message that the
 person opens and sends, so there is no outgoing message to abuse.

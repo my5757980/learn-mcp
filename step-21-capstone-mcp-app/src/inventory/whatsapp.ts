@@ -5,10 +5,13 @@ import { formatMoney } from "../shared/money";
 import { quantityOf } from "../shared/units";
 import type { Order } from "./orders";
 
-/** The order as a message: what, how much, at which price. Names are written plainly here, for a person to read. */
-export function orderMessage(company: string, order: Pick<Order, "number" | "lines" | "total">, currency: string): string {
+/**
+ * The order as a message: who to, what, how much, at which price. Names are written plainly here, for a person to read.
+ * The first line names both sides, so that nobody, a model included, takes the shop's name for a wrong supplier's.
+ */
+export function orderMessage(company: string, order: Pick<Order, "number" | "supplier" | "lines" | "total">, currency: string): string {
   return [
-    `Purchase order ${order.number} from ${company}`,
+    `Purchase order ${order.number} from ${company} to ${order.supplier.name}`,
     "",
     ...order.lines.map(
       (line, index) => `${index + 1}. ${line.name}: ${quantityOf(line.ordered, line.unit)} at ${formatMoney(line.unit_price, currency)}`,
