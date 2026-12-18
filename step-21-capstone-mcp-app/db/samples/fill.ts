@@ -18,6 +18,9 @@ const TABLES = [
   "stock_movements",
 ] as const satisfies readonly (keyof SampleRows)[];
 
+/** Tables that no sample fills but that it empties, each after the ones it points to: a company's own imports. */
+const EMPTIED = ["imports", "import_rows"] as const;
+
 /**
  * Replaces everything in one company's tables with the sample's rows, in one transaction: either the company is as the
  * sample says, or nothing changed. Only for a made-up company, because it removes history that nobody may remove
@@ -29,8 +32,9 @@ export async function fillCompany(client: CompanyClient, orgId: string, rows: Sa
   await client.query("BEGIN");
   try {
     await setCompany(client, orgId);
-    // Last to first, so that nothing is removed while another row still points to it.
-    for (const table of [...TABLES].reverse()) await client.query(`DELETE FROM public.${table} WHERE org_id = $1`, [orgId]);
+    // Last to first, so that nothing is removed while another row still points to it. An import's rows point to the
+    // products it counted or priced, so the imports go first.
+    for (const table of [...TABLES, ...EMPTIED].reverse()) await client.query(`DELETE FROM public.${table} WHERE org_id = $1`, [orgId]);
     for (const table of TABLES) {
       const first = rows[table][0];
       if (first === undefined) continue;

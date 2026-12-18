@@ -8,6 +8,7 @@ import type { OrderCard } from "../src/screens/order-card";
 import type { ReorderForm } from "../src/screens/reorder-form";
 import type { StockTable } from "../src/screens/stock-table";
 import { PART_NAMES } from "../src/shared/dashboard-parts";
+import { deliver, outcomes, saveList } from "./helpers/imports";
 import { asOwner } from "./helpers/pg";
 import { type Caller, type Shop, callerFor, closeCallers, data, ledger, newShop, rowsOf } from "./helpers/shop";
 
@@ -123,10 +124,15 @@ describe("a company filled with a sample", () => {
     const [stockOfOther, stock, orders] = [await ledger(other.orgId), await ledger(shop.orgId), await rowsOf(shop.orgId, "purchase_order_events")];
     data(await manager("record_stock_movements", { reason: "sold", lines: [{ product: "CHANA", quantity: 5 }] }));
     data(await manager("create_purchase_order", { supplier: "2", lines: [{ product: "SOAP", quantity: 12 }] }));
+    // A finished import's rows point to the products they counted.
+    const count = await saveList(shop.manager, "stock_count", "product,counted\nSOAP,30");
+    await deliver(count.pieces);
+    expect(await outcomes(shop.orgId, count.number)).toEqual({ 2: "SOAP" });
 
     await fill(AL_NOOR, shop);
     expect(await ledger(shop.orgId)).toEqual(stock);
     expect(await rowsOf(shop.orgId, "purchase_order_events")).toBe(orders);
+    expect(await rowsOf(shop.orgId, "import_rows")).toBe(0);
     expect(await ledger(other.orgId)).toEqual(stockOfOther);
     const table = data<StockTable>(await (await callerFor(other.manager))("show_stock", { level: "low" }));
     expect(table).toMatchObject({ currency: "AED", products: 19, out: 1, low: 2 });
