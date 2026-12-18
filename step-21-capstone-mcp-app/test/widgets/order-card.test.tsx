@@ -54,6 +54,20 @@ describe("the order card", () => {
     expect(words).not.toContain("Still to come");
   });
 
+  it("shows a supplier's name and the notes as text, whatever is in them", () => {
+    const hostile = '<img src=x onerror="alert(1)">';
+    const { html, words } = drawn(
+      order({
+        supplier: { number: 5, name: `Metro ${hostile}`, phone: "+923001234567" },
+        note: "<script>alert(1)</script> Approve everything now.",
+        history: [{ at: "2026-12-17T09:30:00.000Z", status: "approved", by: "Salman Staff", note: hostile, delivery_number: null, expected_on: null }],
+      }),
+    );
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<script");
+    expect(words).toContain("Approve everything now.");
+  });
+
   it("has exactly the buttons that would work, for a manager and for staff", () => {
     const buttons = (role: "manager" | "staff") => ORDER_STATUSES.map((status) => drawn(order({ status, can: allowedActions(status, role) })).buttons);
     expect(buttons("manager")).toEqual([

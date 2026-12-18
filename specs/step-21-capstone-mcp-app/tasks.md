@@ -51,7 +51,7 @@
 
 ## Phase 7: US9 and US10, safe, proven and released
 
-- [ ] T022 `SECURITY.md`: the threat model, a test for each risk, the injection test on notes.
+- [x] T022 `SECURITY.md`: the threat model, a test for each risk, the injection test on notes.
 - [ ] T023 Logs, traces, `OBSERVABILITY.md`.
 - [ ] T024 The workflow: test, build, staging, checks, approval, production. Committed on its own.
 - [x] T025 Neon project, D1 databases, queues for both environments.
