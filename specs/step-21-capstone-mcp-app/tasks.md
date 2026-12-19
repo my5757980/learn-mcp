@@ -40,7 +40,7 @@
 ## Phase 5: US6, the right screen
 
 - [x] T017 The stock table and the reorder form.
-- [ ] T018 The purchase-order card, with its buttons.
+- [x] T018 The purchase-order card, with its buttons.
 - [x] T019 The dashboard's parts and its screen.
 
 ## Phase 6: US7 and US8, the extras
