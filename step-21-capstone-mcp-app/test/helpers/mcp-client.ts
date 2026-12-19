@@ -68,13 +68,12 @@ export interface ToolCall {
 }
 
 /**
- * The sealed confirmation in a first call's answer to a client without forms (src/security/confirm.ts), or undefined
- * when the answer asks for none.
+ * The confirmation in a first call's answer to a client without forms (src/security/confirm.ts), or undefined when the
+ * answer asks for none.
  */
 export function confirmationIn(answer: ToolCall): string | undefined {
   if (!answer.isError) return undefined;
-  const sealed = /confirmation set to ("v1\.[^"]+")/.exec(answer.texts.join("\n"))?.[1];
-  return sealed === undefined ? undefined : (JSON.parse(sealed) as string);
+  return /confirmation set to "([0-9a-f-]{36})"/.exec(answer.texts.join("\n"))?.[1];
 }
 
 /**

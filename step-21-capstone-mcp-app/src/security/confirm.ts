@@ -9,14 +9,15 @@
 //    the same `requestState`.
 // 2. That retry: the state must be there, unchanged, unexpired and bound to this call; the form must be accepted
 //    and the typed word must match. Only then does the tool act.
-// 3. A client without forms (or a 2025 one): the first call changes nothing and returns a summary and a sealed
-//    confirmation; a second call with the same arguments and `confirmation` acts.
+// 3. A client without forms (or a 2025 one): the first call changes nothing and returns a summary and a short
+//    confirmation, which the model copies into a second call with the same arguments; that one acts.
 //
-// The seal is the MCP SDK's createRequestStateCodec: HMAC-SHA256 with the CONFIRM_STATE_KEY secret, a 5-minute
+// The forms' seal is the MCP SDK's createRequestStateCodec: HMAC-SHA256 with the CONFIRM_STATE_KEY secret, a 5-minute
 // expiry, and a constant-time check. The codec binds only what `bind` gives it, so `bindValue` below is the whole
 // binding: the company and the person from the verified token, the tool's name, and its arguments in canonical
 // JSON. A state replayed by anyone else, for another call, or after 5 minutes is refused. The state is signed, not
-// encrypted: it holds the tool's name and a random ID, and nothing secret.
+// encrypted: it holds the tool's name and a random ID, and nothing secret. The confirmation that a model copies has the
+// same key, binding and expiry in 36 characters (short-seal.ts).
 //
 // Each confirmation works once. The tool calls `spend` inside the same transaction as its change, which writes the
 // confirmation's ID in used_confirmations (migration 0002). Either both are saved or neither is, so a call that is
@@ -36,6 +37,7 @@ import type { TenantContext } from "../tenant";
 import { errorResult } from "../tools/results";
 import { canonicalJson } from "./canonical";
 import { declaresForms } from "./declared";
+import { type Checked, openShort, sealShort } from "./short-seal";
 
 /** How long a confirmation stays valid. */
 export const CONFIRM_TTL_SECONDS = 300;
@@ -59,10 +61,10 @@ type Sealed = { tool: string; id: string };
 export const confirmationInput = z
   .string()
   .min(1)
-  .max(1000)
+  .max(100)
   .optional()
   .describe(
-    "Leave this out at first. Only on a second call, after the person agreed: the confirmation the first call returned, unchanged.",
+    "Leave this out at first. Only on a second call, after the user said yes: the confirmation that the first call returned, copied exactly.",
   );
 
 /** The person's answer in the form: the word they typed. */
@@ -102,26 +104,18 @@ function stateKey(): string | null {
 const REASONS: Record<string, string> = {
   expired: "has expired (a confirmation lasts 5 minutes)",
   bind: "was made for a different call: other arguments, another person or another company",
-  mac: "has been changed",
+  mac: "was copied wrong or changed",
   malformed: "isn't a confirmation this server made",
   missing: "is missing",
 };
 
-/** The codec for one call: the key, the expiry and this call's binding. */
-function codecFor(key: string, ctx: TenantContext, request: Pick<ConfirmRequest, "tool" | "args">) {
-  return createRequestStateCodec<Sealed>({
-    key,
-    ttlSeconds: CONFIRM_TTL_SECONDS,
-    bind: () => bindValue(ctx, request.tool, request.args),
-  });
-}
-
-/** What a sealed state turned out to be: good for this call, with its ID, or the reason it isn't. */
-type Checked = { good: true; id: string } | { good: false; reason: string };
+/** The forms' codec for one call: the key, the expiry and this call's binding. */
+const codecFor = (key: string, binding: string) =>
+  createRequestStateCodec<Sealed>({ key, ttlSeconds: CONFIRM_TTL_SECONDS, bind: () => binding });
 
 const CONFIRMATION_ID = /^[0-9a-f-]{36}$/;
 
-/** Checks the seal, the expiry and the binding. */
+/** Checks the seal, the expiry and the binding of a form's state. */
 async function check(codec: ReturnType<typeof codecFor>, sealed: string, extra: ServerContext, tool: string): Promise<Checked> {
   try {
     const payload = await codec.verify(sealed, extra);
@@ -139,14 +133,17 @@ function logRefused(ctx: TenantContext, tool: string, reason: string): void {
   console.log(JSON.stringify({ org: ctx.orgId, request: ctx.requestId, event: "confirmation.refused", tool, reason }));
 }
 
-/** The refusal: nothing changed, why, and how to start again. */
+/** The refusal: nothing changed, why, and what to do next. A model that copied it wrong can copy it again. */
 function refused(ctx: TenantContext, request: ConfirmRequest, reason: string): Confirmation {
   logRefused(ctx, request.tool, reason);
+  const slip = request.confirmation !== undefined && (reason === "mac" || reason === "malformed");
   return {
     confirmed: false,
     result: errorResult(
       `Not done: the confirmation ${REASONS[reason]}. Nothing was changed. ` +
-        `Call ${request.tool} again without a confirmation to start over.`,
+        (slip
+          ? `Send it again exactly as it was given, or call ${request.tool} without one to start over.`
+          : `Call ${request.tool} again without a confirmation to start over.`),
     ),
   };
 }
@@ -169,13 +166,15 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
       result: errorResult(`${request.tool} can't ask for a confirmation on this server yet, so nothing was changed.`),
     };
   }
-  const codec = codecFor(key, ctx, request);
+  const binding = bindValue(ctx, request.tool, request.args);
 
-  // 3, second call: a client without forms sends the sealed confirmation back as an argument.
+  // 3, second call: a client without forms sends the confirmation back as an argument.
   if (request.confirmation !== undefined) {
-    const checked = await check(codec, request.confirmation, extra, request.tool);
+    const checked = await openShort(key, binding, request.confirmation);
     return checked.good ? { confirmed: true, id: checked.id } : refused(ctx, request, checked.reason);
   }
+
+  const codec = codecFor(key, binding);
 
   // 2: a retry of an input_required answer carries the form's answer and the state.
   const responses = extra.mcpReq.inputResponses;
@@ -186,7 +185,7 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
     if (!checked.good) return refused(ctx, request, checked.reason);
     const answer = TypedAnswer.safeParse(acceptedContent(responses, CONFIRM_INPUT));
     if (!answer.success) {
-      return { confirmed: false, result: errorResult("Not done: the person didn't confirm. Nothing was changed.") };
+      return { confirmed: false, result: errorResult("Not done: the user didn't confirm. Nothing was changed.") };
     }
     if (normalize(answer.data.typed) !== request.word) {
       return {
@@ -197,8 +196,7 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
     return { confirmed: true, id: checked.id };
   }
 
-  // 1: the first call. Seal this call's binding, then ask.
-  const sealed = await codec.mint({ tool: request.tool, id: crypto.randomUUID() }, extra);
+  // 1: the first call. Ask, with this call's binding sealed.
   if (declaresForms(extra.mcpReq.envelope)) {
     return {
       confirmed: false,
@@ -221,16 +219,19 @@ export async function confirm(extra: ServerContext, ctx: TenantContext, request:
             },
           }),
         },
-        requestState: sealed,
+        requestState: await codec.mint({ tool: request.tool, id: crypto.randomUUID() }, extra),
       }),
     };
   }
+  const confirmation = await sealShort(key, binding, Math.floor(Date.now() / 1000) + CONFIRM_TTL_SECONDS);
   return {
     confirmed: false,
+    // "The user" and not "the person": invite_member and remove_member are about another person, and a model asked for
+    // that one's consent.
     result: errorResult(
-      `Not done yet: this needs the person's confirmation. ${request.summary}`,
-      `Ask them. Only if they agree, call ${request.tool} again with the same arguments and ` +
-        `confirmation set to ${JSON.stringify(sealed)}. It is good for 5 minutes, for this call only.`,
+      `Not done yet: the user has to say yes first. ${request.summary}`,
+      `Ask the user in this chat. Only after they say yes, call ${request.tool} again with the same arguments and ` +
+        `confirmation set to "${confirmation}", copied exactly. It is good for 5 minutes, for this call only.`,
     ),
   };
 }

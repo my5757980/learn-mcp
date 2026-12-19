@@ -103,6 +103,13 @@ Left out, one line each:
     descriptions, and the tools only after a search. The first claude.ai pass (0.9.0) showed two Roman Urdu messages
     from staff answered in the chat instead of with the server, so `everyday-stock-work` exists mostly for its
     description: it says that a shop's words about its stock, in English or Roman Urdu, are for this server.
+23. **A confirmation that a model can copy.** In an app without forms, the model writes the confirmation out again in
+    its second call. The SDK's sealed state is over 200 characters, and in the ChatGPT pass (0.10.1) one of six came
+    back wrong, so a manager's yes was refused. That call now takes 36 characters written like a UUID: the time it
+    stops working, four random digits, a check that tells a slip from another call, and an HMAC over the same binding,
+    cut to 64 bits. It is still stateless, good for five minutes, and used once. The forms keep the SDK's codec: there
+    the app carries the state, not the model. A code saved in the database could be shorter still, but then the first
+    call would write something, and it must change nothing.
 
 ## Data (3NF)
 

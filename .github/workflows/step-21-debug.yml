@@ -1,0 +1,66 @@
+# Temporary, on the branch ci/step-21 only: runs step 21's tests in groups, and says which ones failed.
+name: Step 21 tests by group (temporary)
+on:
+  push:
+    branches: ["ci/step-21"]
+concurrency:
+  group: step-21-debug
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CF_SEND_TELEMETRY: "false"
+defaults:
+  run:
+    working-directory: step-21-capstone-mcp-app
+jobs:
+  group:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: stock, args: "test/inventory/stock test/inventory/movements test/inventory/products test/inventory/suppliers test/shared test/spans" }
+          - { name: orders, args: "test/inventory/orders test/inventory/deliveries test/inventory/reorder test/inventory/dashboard" }
+          - { name: security, args: "test/security" }
+          - { name: people, args: "test/members test/company test/tenancy test/invitation-page test/choose-company test/auth-flow test/auth-unauthorized test/password test/client-document-fetch" }
+          - { name: server, args: "test/capabilities test/contract test/screens test/db.test test/database-rules test/connector-password test/migrations test/front-door test/samples" }
+          - { name: imports, args: "test/imports test/playbook test/skills test/evals" }
+          - { name: node, args: "--config vitest.widgets.config.ts" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - name: PostgreSQL 16
+        if: matrix.name != 'node'
+        run: |
+          PG_BIN=/usr/lib/postgresql/16/bin
+          [ -x "$PG_BIN/initdb" ] || { sudo apt-get update && sudo apt-get install -y postgresql-16; }
+          echo "PG_BIN=$PG_BIN" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run build:widgets
+      - name: Tests
+        run: npx vitest run ${{ matrix.args }} --reporter=default --reporter=json --outputFile.json=report.json
+      - name: What failed
+        if: always()
+        run: node ci-report.cjs report.json
+  types:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      - run: npm run build:staging
+      - run: npx cf deploy --prebuilt --dry-run

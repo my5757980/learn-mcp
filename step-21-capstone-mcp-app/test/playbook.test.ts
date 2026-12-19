@@ -44,7 +44,7 @@ describe("the playbook", () => {
     const asking = await callerFor(shop.manager, callOnce);
     const asked = await asking("update_company_playbook", { reorder_rules: REORDER, approval_rules: [] });
     expect(asked.text).toBe(
-      "Not done yet: this needs the person's confirmation. This replaces what everybody's assistant reads in the company's playbook: " +
+      "Not done yet: the user has to say yes first. This replaces what everybody's assistant reads in the company's playbook: " +
         '"How we reorder" becomes 2 lines, beginning with "Double the rice from two weeks before Ramadan"; "Who approves what" becomes empty.',
     );
     expect(await playbookOf(staff)).toEqual({ reorder_rules: [], approval_rules: [] });

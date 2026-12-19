@@ -72,7 +72,7 @@ describe("update_company_settings", () => {
   it("raises the approval limit after the person confirmed it, and orders follow it from the next one", async () => {
     const asked = await asking("update_company_settings", { approval_limit: "20000" });
     expect(asked.text).toBe(
-      "Not done yet: this needs the person's confirmation. This changes the settings for everyone in the company: " +
+      "Not done yet: the user has to say yes first. This changes the settings for everyone in the company: " +
         "the approval limit goes up from 0.00 to 20,000.00 PKR, so staff can make orders up to that amount that no manager has approved.",
     );
     const answer = await asking("update_company_settings", { approval_limit: "20000", confirmation: confirmationIn(asked) });

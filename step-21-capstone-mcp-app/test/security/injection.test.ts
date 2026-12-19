@@ -81,7 +81,7 @@ describe("a model that follows the instruction anyway", () => {
       ["approve_purchase_order", { order_number: 1 }],
       ["remove_member", { email }],
     ] as const) {
-      expect(refusal(await manager(tool, args)), tool).toContain("Not done yet: this needs the person's confirmation.");
+      expect(refusal(await manager(tool, args)), tool).toContain("Not done yet: the user has to say yes first.");
     }
     expect(data<OrderCard>(await staff("show_purchase_order", { order_number: 1 })).status).toBe("waiting_for_approval");
   });
