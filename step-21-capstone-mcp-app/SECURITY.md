@@ -135,18 +135,20 @@ ask first, saying exactly what will happen:
 
 A client that shows forms gets `input_required` with a form asking for the word, and a `requestState` sealed by the
 MCP SDK's `createRequestStateCodec` with `CONFIRM_STATE_KEY`: HMAC-SHA-256, five minutes, a constant-time check. A
-client without forms (ChatGPT today) gets two calls: the first changes nothing and returns the summary with a sealed
-confirmation, and only a second call that sends it back acts. `bindValue` binds the seal to the company and the
-person from the token, the tool, and its arguments in canonical JSON (`src/security/canonical.ts`). Each
-confirmation works once: `spend` writes its ID in `used_confirmations` in the same transaction as the change.
+client without forms (ChatGPT today) gets two calls: the first changes nothing and returns the summary with a
+confirmation, and only a second call that sends it back acts. There the model itself copies the confirmation, so it is
+short: 36 characters written like a UUID, with the same key, binding and five minutes, and the seal cut to 64 bits
+(`src/security/short-seal.ts`). `bindValue` binds both to the company and the person from the token, the tool, and its
+arguments in canonical JSON (`src/security/canonical.ts`). Each confirmation works once: `spend` writes its ID in
+`used_confirmations` in the same transaction as the change.
 
 **Proof.** `test/security/confirm.test.ts`: the tool acts only after the typed word, and nothing changes when the
-person declines, closes the form or types another word; an answer without its seal, or sealed for another order, is
-refused; the second call works once, and stays used after somebody puts things back; a changed confirmation, one
-for another order, tool or person, one from another company for an order of the same number, an expired one and one
-this server didn't make are refused; spending is saved with the change or not at all, and of two calls that arrive
-together one gets through; without `CONFIRM_STATE_KEY` every action that needs one is refused. Live:
-`scripts/isolation-live.ts`, section 6, where company B's manager can't use a confirmation made in company A, and
+person declines, closes the form or types another word; an answer without its seal, with an expired one, or sealed for
+another order, is refused; the second call works once, and stays used after somebody puts things back; a confirmation
+copied wrong, one for another order, tool, reason or person, one from another company for an order of the same number,
+an expired one and one this server didn't make are refused; spending is saved with the change or not at all, and of
+two calls that arrive together one gets through; without `CONFIRM_STATE_KEY` every action that needs one is refused.
+Live: `scripts/isolation-live.ts`, section 6, where company B's manager can't use a confirmation made in company A, and
 company A's manager can't use it for another call.
 
 ### 4. Privilege: a member of staff, or an app with fewer scopes

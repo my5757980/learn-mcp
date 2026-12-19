@@ -38,7 +38,7 @@ export function registerRemoveMember(server: McpServer, ctx: TenantContext): voi
     {
       title: TITLE,
       description:
-        "Removes a person from this company by their email. Managers only, and it asks the person to confirm first. The " +
+        "Removes a person from this company by their email. Managers only, and it asks the manager to confirm first. The " +
         "removed person's next request here is refused; what they recorded stays. Nobody can remove themselves.",
       inputSchema: RemoveMemberInput,
       outputSchema: RemoveMemberOutput,

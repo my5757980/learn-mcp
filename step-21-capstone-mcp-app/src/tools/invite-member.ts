@@ -42,7 +42,7 @@ export function registerInviteMember(server: McpServer, ctx: TenantContext): voi
       title: TITLE,
       description:
         "Invites a person to this company by email, as staff (the default) or as a manager. Managers only, and it asks " +
-        "the person to confirm first. The server sends no email: the answer is a link that the manager sends themselves, " +
+        "the manager to confirm first. The server sends no email: the answer is a link that the manager sends themselves, " +
         "good for 48 hours. Inviting the same email again replaces the earlier link.",
       inputSchema: InviteMemberInput,
       outputSchema: InviteMemberOutput,

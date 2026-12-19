@@ -37,7 +37,7 @@ cp .dev.vars.example .dev.vars   # then put a new BETTER_AUTH_SECRET in it
 npm run dev                      # the Worker on this computer
 npm run check:architecture       # the boundaries in ARCHITECTURE.md
 npm run typecheck
-npm test                         # 775 tests; they start a throwaway Postgres 16 of their own, from its programs here
+npm test                         # 776 tests; they start a throwaway Postgres 16 of their own, from its programs here
 ```
 
 [RELEASE.md](./RELEASE.md) has staging, production and rolling back. [CHANGELOG.md](./CHANGELOG.md) has every release.
@@ -81,7 +81,7 @@ CI: for example, only one file starts a database transaction, and no tool takes 
 | Business data | Neon Postgres, normalized to 3NF, with views for stock, order states and what is still expected |
 | Screens in the chat | Four React widgets over MCP Apps, chosen by the model from what the person asks |
 | Safe against attack | [SECURITY.md](./SECURITY.md): 13 risks, each with its fix and its test |
-| Proven and observable | 775 tests, 25 evaluation prompts, one structured log line per call, traces; [OBSERVABILITY.md](./OBSERVABILITY.md) |
+| Proven and observable | 776 tests, 25 evaluation prompts, one structured log line per call, traces; [OBSERVABILITY.md](./OBSERVABILITY.md) |
 | Production | Staging and production, a CI pipeline with an approval before production, and a rollback |
 | A price | [Price](#price) below, and CLIENT.md |
 

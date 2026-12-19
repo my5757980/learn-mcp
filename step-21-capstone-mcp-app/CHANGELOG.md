@@ -5,6 +5,16 @@ Every release of Stockroom Inventory, newest first. The version is the one in `p
 semantic versioning: a patch fixes, a minor adds without breaking a client, and a major renames or removes a tool, or
 changes its input in a way that a connected client would notice.
 
+## 0.10.2
+
+What the 25 prompts showed in ChatGPT, which has no forms.
+
+- The confirmation that the model sends back in its second call is 36 characters, written like a UUID, instead of over
+  200. ChatGPT copied one of six wrong, and the server refused what a manager had said yes to.
+- A confirmation that was copied wrong says so, and the model may send it again as it was given, without asking twice.
+- The question says that the user has to say yes, and `invite_member` and `remove_member` say that they ask the manager.
+  They said "the person", and ChatGPT took that for the invited one, whose consent it then asked for.
+
 ## 0.10.1
 
 What 0.10.0 showed in claude.ai.

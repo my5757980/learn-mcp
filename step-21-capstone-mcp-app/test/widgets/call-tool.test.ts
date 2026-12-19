@@ -27,12 +27,12 @@ describe("a screen's own tool call", () => {
   it("shows the person what a tool wants to know, and leaves out what it says to the model after that", () => {
     const waiting = {
       content: [
-        { type: "text" as const, text: "Not done yet: this needs the person's confirmation." },
-        { type: "text" as const, text: 'Ask them. Only if they agree, call approve_purchase_order again with confirmation set to "v1.abc.def".' },
+        { type: "text" as const, text: "Not done yet: the user has to say yes first." },
+        { type: "text" as const, text: "Ask the user in this chat. Only after they say yes, call approve_purchase_order again." },
       ],
       isError: true,
     };
-    expect(readResult(waiting)).toEqual({ ok: false, answered: true, message: "Not done yet: this needs the person's confirmation." });
+    expect(readResult(waiting)).toEqual({ ok: false, answered: true, message: "Not done yet: the user has to say yes first." });
     expect(readResult({ content: [] })).toMatchObject({ ok: false, message: "The server sent nothing back. Ask again in the chat." });
   });
 

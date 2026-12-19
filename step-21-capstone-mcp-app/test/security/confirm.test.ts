@@ -2,6 +2,7 @@ import { createRequestStateCodec } from "@modelcontextprotocol/server";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { CONFIRM_INPUT, ConfirmationSpentError, bindValue, spend } from "../../src/security/confirm";
+import { sealShort } from "../../src/security/short-seal";
 import { callOnce, confirmationIn, connectClient } from "../helpers/mcp-client";
 import { asOwner } from "../helpers/pg";
 import { type RawAnswer, rawClient, textOf } from "../helpers/raw-client";
@@ -9,7 +10,7 @@ import { type Caller, type Shop, callerFor, closeCallers, data, inCompany, newSh
 import { workerWith } from "../helpers/worker-with";
 
 // A tool that commits money or takes something away asks the person first: with a form where the client has one, and
-// with a second call where it doesn't. A confirmation that is missing, changed, expired, used already, or made for
+// with a second call where it doesn't. A confirmation that is missing, copied wrong, expired, used already, or made for
 // another call, person or company is refused, and nothing changes.
 
 const NOTHING = "Nothing was changed.";
@@ -75,20 +76,30 @@ describe("a form, for a client that has them", () => {
     const { requestState } = asked.result as { requestState: string };
     for (const action of ["decline", "cancel"]) {
       const answer = await client.callTool("approve_purchase_order", { order_number: 1 }, { inputResponses: { [CONFIRM_INPUT]: { action } }, requestState });
-      expect(textOf(answer), action).toBe(`Not done: the person didn't confirm. ${NOTHING}`);
+      expect(textOf(answer), action).toBe(`Not done: the user didn't confirm. ${NOTHING}`);
     }
     const mistyped = await client.callTool("approve_purchase_order", { order_number: 1 }, filledIn("yes", asked));
     expect(textOf(mistyped)).toBe(`Not done: the typed word didn't match APPROVE. ${NOTHING}`);
     expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
   });
 
-  it("refuses an answer without its seal, and one whose seal was made for another order", async () => {
+  it("refuses an answer without its seal, with an expired one, and with one made for another order", async () => {
     const client = rawClient(shop.manager.token);
-    const asked = await client.callTool("approve_purchase_order", { order_number: 1 });
-    expect(textOf(await client.callTool("approve_purchase_order", { order_number: 1 }, filledIn("APPROVE")))).toContain(
-      "Not done: the confirmation is missing.",
-    );
+    const args = { order_number: 1 };
+    const asked = await client.callTool("approve_purchase_order", args);
+    expect(textOf(await client.callTool("approve_purchase_order", args, filledIn("APPROVE")))).toContain("Not done: the confirmation is missing.");
     expect(textOf(await client.callTool("approve_purchase_order", { order_number: 2 }, filledIn("APPROVE", asked)))).toContain(OTHER_CALL);
+    // Sealed with the server's own key, for this very call, and a second too old.
+    const expired = createRequestStateCodec<{ tool: string; id: string }>({
+      key: env.CONFIRM_STATE_KEY,
+      ttlSeconds: -1,
+      bind: () => bindValue(shop.manager.identity, "approve_purchase_order", args),
+    });
+    // The codec hands the call's context to `bind`, which doesn't read it here.
+    const requestState = await expired.mint({ tool: "approve_purchase_order", id: crypto.randomUUID() }, {} as never);
+    expect(textOf(await client.callTool("approve_purchase_order", args, { ...filledIn("APPROVE"), requestState }))).toContain(
+      "Not done: the confirmation has expired (a confirmation lasts 5 minutes).",
+    );
     expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
     expect(await statusOf(shop.orgId, 2)).toBe("waiting_for_approval");
   });
@@ -106,25 +117,31 @@ describe("a second call, for a client without forms", () => {
     // The first block is for the person, and the second one tells the model what to do next.
     expect(asked.texts).toHaveLength(2);
     expect(asked.texts[0]).toBe(
-      'Not done yet: this needs the person\'s confirmation. This cancels purchase order 1 to "Karim Traders" for 13,000.00 PKR, ' +
+      'Not done yet: the user has to say yes first. This cancels purchase order 1 to "Karim Traders" for 13,000.00 PKR, ' +
         'which is waiting for approval. Reason: "Too much rice". It can\'t be undone.',
     );
-    expect(asked.texts[1]).toContain("Ask them. Only if they agree, call cancel_purchase_order again with the same arguments");
+    const confirmation = confirmationIn(asked);
+    expect(asked.texts[1]).toBe(
+      "Ask the user in this chat. Only after they say yes, call cancel_purchase_order again with the same arguments and " +
+        `confirmation set to "${confirmation}", copied exactly. It is good for 5 minutes, for this call only.`,
+    );
     expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
 
-    const done = await manager("cancel_purchase_order", { order_number: 1, reason: "Too much rice", confirmation: confirmationIn(asked) });
+    const done = await manager("cancel_purchase_order", { order_number: 1, reason: "Too much rice", confirmation });
     expect(done.isError, done.text).toBe(false);
     expect(await statusOf(shop.orgId, 1)).toBe("cancelled");
   });
 
   it("works once: the same confirmation, sent again, does nothing and doesn't say that nothing was changed", async () => {
     const args = { email: "once@example.com" };
-    const confirmation = confirmationIn(await manager("invite_member", args));
+    const confirmation = confirmationIn(await manager("invite_member", args))!;
     data(await manager("invite_member", { ...args, confirmation }));
-    expect(refusal(await manager("invite_member", { ...args, confirmation }))).toBe(
-      "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so look first. " +
-        "To do it once more, call the tool again without a confirmation.",
-    );
+    for (const again of [confirmation, confirmation.toUpperCase().replaceAll("-", "")]) {
+      expect(refusal(await manager("invite_member", { ...args, confirmation: again })), again).toBe(
+        "Not done again: this confirmation was used already, and each one works once. The earlier call may have done it, so look first. " +
+          "To do it once more, call the tool again without a confirmation.",
+      );
+    }
     const made = await env.DB.prepare("SELECT count(*) AS n FROM invitation WHERE email = ?1").bind(args.email).first<{ n: number }>();
     expect(made?.n).toBe(1);
   });
@@ -138,20 +155,32 @@ describe("a second call, for a client without forms", () => {
     expect(data<{ approval_limit: string }>(await manager("get_company")).approval_limit).toBe("0.00");
   });
 
-  it("refuses a changed confirmation, and one made for another order, another tool or another person", async () => {
-    const confirmation = confirmationIn(await manager("approve_purchase_order", { order_number: 1 }))!;
-    const [version, payload, seal] = confirmation.split(".") as [string, string, string];
-    const changed = `${version}.${payload}.${seal.startsWith("A") ? "B" : "A"}${seal.slice(1)}`;
-    expect(refusal(await manager("approve_purchase_order", { order_number: 1, confirmation: changed }))).toBe(
-      `Not done: the confirmation has been changed. ${NOTHING} Call approve_purchase_order again without a confirmation to start over.`,
+  it("is as short for a long call, so that a model copies it right, and says when one copied it wrong", async () => {
+    const args = { order_number: 1, reason: "Too much rice, and no room. ".repeat(15).trim() };
+    const confirmation = confirmationIn(await manager("cancel_purchase_order", args))!;
+    expect(confirmation).toHaveLength(36);
+    // One wrong digit in the check, which is the third group.
+    const slip = confirmation.replace(/^(.{14})(.)/, (_, before: string, digit: string) => before + (digit === "0" ? "1" : "0"));
+    expect(refusal(await manager("cancel_purchase_order", { ...args, confirmation: slip }))).toBe(
+      `Not done: the confirmation was copied wrong or changed. ${NOTHING} ` +
+        "Send it again exactly as it was given, or call cancel_purchase_order without one to start over.",
     );
+    expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
+    // The person has said yes already, so the right copy is enough. Capitals and missing hyphens are no mistake.
+    data(await manager("cancel_purchase_order", { ...args, confirmation: confirmation.toUpperCase().replaceAll("-", "") }));
+    expect(await statusOf(shop.orgId, 1)).toBe("cancelled");
+  });
+
+  it("refuses one made for another order, another tool, other words or another person", async () => {
+    const confirmation = confirmationIn(await manager("cancel_purchase_order", { order_number: 1, reason: "No" }));
     const another = await asking(await personIn(shop.orgId, "manager"));
     for (const [caller, tool, args] of [
-      [manager, "approve_purchase_order", { order_number: 2 }],
-      [manager, "cancel_purchase_order", { order_number: 1, reason: "No" }],
-      [another, "approve_purchase_order", { order_number: 1 }],
+      [manager, "cancel_purchase_order", { order_number: 2, reason: "No" }],
+      [manager, "cancel_purchase_order", { order_number: 1, reason: "Not now" }],
+      [manager, "approve_purchase_order", { order_number: 1 }],
+      [another, "cancel_purchase_order", { order_number: 1, reason: "No" }],
     ] as const) {
-      expect(refusal(await caller(tool, { ...args, confirmation })), tool).toContain(OTHER_CALL);
+      expect(refusal(await caller(tool, { ...args, confirmation })), `${tool} ${JSON.stringify(args)}`).toContain(OTHER_CALL);
     }
     expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
     expect(await statusOf(shop.orgId, 2)).toBe("waiting_for_approval");
@@ -166,19 +195,16 @@ describe("a second call, for a client without forms", () => {
 
   it("refuses an expired confirmation, and one that this server didn't make", async () => {
     const args = { order_number: 1 };
-    // Sealed with the server's own key, for this very call, but for one second.
-    const shortLived = createRequestStateCodec<{ tool: string; id: string }>({
-      key: env.CONFIRM_STATE_KEY,
-      ttlSeconds: 1,
-      bind: () => bindValue(shop.manager.identity, "approve_purchase_order", args),
-    });
-    // The codec hands the call's context to `bind`, which doesn't read it here.
-    const confirmation = await shortLived.mint({ tool: "approve_purchase_order", id: crypto.randomUUID() }, {} as never);
-    await new Promise((resolve) => setTimeout(resolve, 2_100));
-    expect(refusal(await manager("approve_purchase_order", { ...args, confirmation }))).toContain(
+    const sent = async (confirmation: string) => refusal(await manager("approve_purchase_order", { ...args, confirmation }));
+    // Both are sealed for this very call: with the server's own key but a second too old, and with another key.
+    const binding = bindValue(shop.manager.identity, "approve_purchase_order", args);
+    const now = Math.floor(Date.now() / 1000);
+    expect(await sent(await sealShort(env.CONFIRM_STATE_KEY, binding, now - 1))).toContain(
       "Not done: the confirmation has expired (a confirmation lasts 5 minutes).",
     );
-    expect(refusal(await manager("approve_purchase_order", { ...args, confirmation: "v1.e30.AAAA" }))).toContain("Not done: the confirmation ");
+    expect(await sent(await sealShort("another key, as long as the server's own", binding, now + 300))).toContain("Not done: the confirmation was ");
+    expect(await sent(crypto.randomUUID())).toContain("Not done: the confirmation was ");
+    expect(await sent("yes")).toContain("Not done: the confirmation isn't a confirmation this server made.");
     expect(await statusOf(shop.orgId, 1)).toBe("waiting_for_approval");
   });
 

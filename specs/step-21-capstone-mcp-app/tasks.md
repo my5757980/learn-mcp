@@ -61,6 +61,8 @@
 - [ ] T029 The 25 prompts in claude.ai, ChatGPT and Claude Desktop; `claude.png`, `chatgpt.png`.
 - [x] T036 What the claude.ai pass showed, in 0.10.0: the skill `everyday-stock-work`, both names in the WhatsApp
   message, and no opening stock that the person didn't give; tests.
+- [x] T037 What the ChatGPT pass showed, in 0.10.2: a confirmation of 36 characters for the second call, and words that
+  say whose yes is needed; tests.
 
 ## Phase 8: US11, a product with a price and a client
 

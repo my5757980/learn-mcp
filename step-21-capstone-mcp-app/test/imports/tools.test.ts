@@ -56,7 +56,7 @@ describe("import_from_csv", () => {
 
     const asked = await ask("import_from_csv", list);
     expect(refusal(asked)).toMatch(
-      /^Not done yet: this needs the person's confirmation\. This adds 2 new products to the catalog\.\n1 row can't be used and will be left out\.\nLine 3: unit must be one of piece, /,
+      /^Not done yet: the user has to say yes first\. This adds 2 new products to the catalog\.\n1 row can't be used and will be left out\.\nLine 3: unit must be one of piece, /,
     );
     expect([sent, await rowsOf(orgId, "imports")]).toEqual([[], 0]);
 
