@@ -29,7 +29,9 @@ const InviteMemberInput = z.strictObject({
 const InviteMemberOutput = z.object({
   email: z.string().describe("The invited email address."),
   role: z.enum(ROLES).describe("What the person will be when they accept."),
-  link: z.string().describe("The link to send to the person."),
+  link: z.string().describe("The link that the manager sends to the person."),
+  // ChatGPT told a manager "Invitation sent successfully", although the text said that the server sends no email.
+  sent: z.literal(false).describe("Always false: the server sends no email. The person hears nothing until the manager sends them the link."),
   expires_at: z.string().describe("When the link stops working, in ISO 8601: 48 hours after it was made."),
   replaced_earlier: z.boolean().describe("True when an earlier link for this email stopped working."),
 });
@@ -78,6 +80,7 @@ export function registerInviteMember(server: McpServer, ctx: TenantContext): voi
           email: invitation.email,
           role: invitation.role,
           link: link.href,
+          sent: false,
           expires_at: invitation.expiresAt.toISOString(),
           replaced_earlier: invitation.replacedEarlier,
         });
@@ -92,9 +95,9 @@ export function registerInviteMember(server: McpServer, ctx: TenantContext): voi
 function summarize(invitation: NewInvitation, link: string, company: string): string {
   const until = `${invitation.expiresAt.toISOString().slice(0, 16).replace("T", " ")} UTC`;
   return [
-    `Invitation for ${invitation.email} to ${asData(company)} as ${invitation.role === "manager" ? "a manager" : "staff"}, good until ${until}.`,
-    "Send them this link yourself; the server sends no email:",
+    `The invitation for ${invitation.email} to ${asData(company)} as ${invitation.role === "manager" ? "a manager" : "staff"} is ready, but nothing has been sent to them: the server sends no email.`,
+    "The manager has to send them this link, for example on WhatsApp:",
     link,
-    `They must sign in or sign up with ${invitation.email} to accept.${invitation.replacedEarlier ? " The earlier link for this email no longer works." : ""}`,
+    `It works until ${until}. They must sign in or sign up with ${invitation.email} to accept.${invitation.replacedEarlier ? " The earlier link for this email no longer works." : ""}`,
   ].join("\n");
 }

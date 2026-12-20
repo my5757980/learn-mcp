@@ -23,6 +23,7 @@ interface Invitation {
   email: string;
   role: string;
   link: string;
+  sent: boolean;
   expires_at: string;
   replaced_earlier: boolean;
 }
@@ -118,7 +119,7 @@ describe("invite_member", () => {
     const before = Date.now();
     const answer = await (await callerFor(shop.manager))("invite_member", { email: "  Sara.Khan@Example.COM ", role: "manager" });
     const invitation = data<Invitation>(answer);
-    expect(invitation).toMatchObject({ email: "sara.khan@example.com", role: "manager", replaced_earlier: false });
+    expect(invitation).toMatchObject({ email: "sara.khan@example.com", role: "manager", sent: false, replaced_earlier: false });
 
     const link = new URL(invitation.link);
     expect([link.origin, link.pathname]).toEqual([new URL(env.BETTER_AUTH_URL).origin, "/accept-invitation"]);
@@ -130,8 +131,9 @@ describe("invite_member", () => {
     expect(rows).toMatchObject([
       { id: link.searchParams.get("id"), email: "sara.khan@example.com", role: "manager", status: "pending", inviterId: shop.manager.identity.userId },
     ]);
-    expect(answer.text).toContain('Invitation for sara.khan@example.com to "Al-Noor General Store" as a manager, good until ');
-    expect(answer.text).toContain(`the server sends no email:\n${invitation.link}\n`);
+    // The manager must not think that an email went out, and the link has a line of its own.
+    expect(answer.text).toMatch(/^The invitation for sara\.khan@example\.com to "Al-Noor General Store" as a manager is ready, but nothing has been sent to them: the server sends no email\.\n/);
+    expect(answer.text).toContain(`The manager has to send them this link, for example on WhatsApp:\n${invitation.link}\nIt works until `);
     expect(answer.text).toContain("They must sign in or sign up with sara.khan@example.com to accept.");
   });
 
