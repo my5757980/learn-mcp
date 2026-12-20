@@ -64,8 +64,8 @@
 
 (L) marks what only the learner does.
 
-- [X] T019 `scripts/live-sign-in.ts`; two made-up companies with the seed rows; `npm run oracle:rows`.
-- [ ] T020 `scripts/oracle-cases.ts` with its tests, `scripts/oracle.ts`, and `verification/oracle.md` with
+- [x] T019 `scripts/live-sign-in.ts`; two made-up companies with the seed rows; `npm run oracle:rows`.
+- [x] T020 `scripts/oracle-cases.ts` with its tests, `scripts/oracle.ts`, and `verification/oracle.md` with
   ten questions and no answers; the spreadsheet for the learner.
 - [ ] T021 (L) Work out every answer in Google Sheets and say how.
 - [ ] T022 Run the comparison; list every mismatch and stop until the learner has read them.

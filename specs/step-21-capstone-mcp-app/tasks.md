@@ -64,11 +64,17 @@
 - [x] T037 What the ChatGPT pass showed, in 0.10.2: a confirmation of 36 characters for the second call, and words that
   say whose yes is needed; tests.
 
-## Phase 8: US11, a product with a price and a client
+## Phase 8: US11 and US12, a price, a client, and right by the client's measure
 
 - [ ] T030 (L) The interview, with the sheet Claude made.
 - [ ] T031 `CLIENT.md`: the notes, the proposal, the price with its costs.
 - [ ] T032 (L) The live demo, the client's words on it and the five acceptance tests.
+- [x] T038 The rows for the oracle, in days ago; the match rule; the comparison; tests; the gate in `RELEASE.md`.
+- [ ] T039 The cases, from the client's five acceptance tests (after T030).
+- [ ] T040 (L) Each answer, worked out from the rows.
+- [ ] T041 The comparison on staging, and the mismatches to the learner before any change.
+- [ ] T042 (L signs in) The browser on staging as the made-up people, with pictures and console errors.
+- [ ] T043 `VERIFICATION.md` for the commit that is tagged.
 - [ ] T033 `NOTES.md`: architecture, decisions, extras, setup for a new client, limits, demo script, evaluation,
   price, required reading, Reflection.
 - [ ] T034 (L) The demo video, defence 6, the reading and the Reflection's words.

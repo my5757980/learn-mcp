@@ -110,6 +110,11 @@ Left out, one line each:
     cut to 64 bits. It is still stateless, good for five minutes, and used once. The forms keep the SDK's codec: there
     the app carries the state, not the model. A code saved in the database could be shorter still, but then the first
     call would write something, and it must change nothing.
+24. **The oracle counts in days ago** (added on 2026-12-20). The sample companies are worked out from today backwards, and
+    the same sample gives the same quantities every time. So the rows for the oracle are written with days ago instead of
+    dates, and `npm run oracle:staging` first puts the two sample companies back. The learner's answers then hold on any
+    day and for every release. Putting them back needs the owner's address, which stays off CI, so the comparison runs
+    from the learner's computer before production is approved, as the Neon migrations do.
 
 ## Data (3NF)
 
@@ -186,7 +191,8 @@ ones back, and nothing is guessed.
   (one file per tool), `src/widgets/`, `src/shared/` (rules that the server and the screens share).
 - `widgets/`: `stock-table/`, `reorder-form/`, `purchase-order/`, `dashboard/`, `lib/`, `shared/`.
 - `db/`: migrations, runner, sample companies. `scripts/`: what Claude and CI run.
-- Docs: `NOTES.md`, `CLIENT.md`, `SECURITY.md`, `ARCHITECTURE.md`, `OBSERVABILITY.md`, `RELEASE.md`,
+- `verification/`: the oracle, the rows it is worked out from, the last comparison and the browser's pictures.
+- Docs: `NOTES.md`, `CLIENT.md`, `SECURITY.md`, `ARCHITECTURE.md`, `OBSERVABILITY.md`, `RELEASE.md`, `VERIFICATION.md`,
   `CHANGELOG.md`, `evals/`.
 - `.github/workflows/step-21-release.yml`, committed on its own.
 
@@ -201,6 +207,7 @@ ones back, and nothing is guessed.
   arguments, the expected screen shows, and nothing it must not do happens. A prompt that needed one short answer from
   the person first (a question back, or "yes" before a change) is counted apart, and so is a server question (a
   confirmation form) answered as the person would.
+- The prompts say whether the right tool and screen came. The oracle (decision 24) says whether the number was right.
 
 ## Risks
 

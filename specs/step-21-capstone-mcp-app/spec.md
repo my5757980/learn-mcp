@@ -93,6 +93,13 @@ there, and reaches production after a person approves, with one command to go ba
 and the price. `CLIENT.md` holds the interview, the proposal, the price with its costs, the live demo's
 feedback and five acceptance tests in the client's words.
 
+### US12, Right by the client's own measure (P1)
+
+The client's acceptance tests become questions with a right answer, and the learner works each answer out from the
+stock rows, without the server. Before a release the app's answers are compared with them. An agent then opens the app
+in a real browser, asks the questions that show a screen, and keeps what it saw. (Added on 2026-12-20, when the
+bootcamp asked for verification at four levels.)
+
 ## Functional requirements
 
 ### Companies, people and access
@@ -198,6 +205,18 @@ feedback and five acceptance tests in the client's words.
   the same build goes to staging, is checked there, and goes to production after a person approves.
 - **FR-038** One command puts the version before back.
 
+### Verification
+
+- **FR-039** `VERIFICATION.md` covers four levels for the commit it names: the source code's checks, the tests and the
+  prompts, the running app on staging in a real browser, and its answers against the learner's. It says what failed,
+  what changed because of it, and what it doesn't prove.
+- **FR-040** `verification/oracle.md` has a case for each acceptance test that has a right answer, and one case that must
+  not match. Each says who asks, the answer, and how the learner worked it out. `npm run oracle:staging` asks the server
+  nothing until every answer is there, compares the tools' structured results with them exactly, and ends with an error
+  when one is off.
+- **FR-041** In the browser the learner signs in the made-up people, and the agent types no password. After a mismatch
+  no code changes until the learner has read it and decided which side is wrong.
+
 ## Success criteria
 
 - **SC-001** All tests, the typecheck and the architecture check pass from a fresh clone, on an empty
@@ -211,6 +230,8 @@ feedback and five acceptance tests in the client's words.
   tried.
 - **SC-006** The client's five acceptance tests are marked passed or failed by the client.
 - **SC-007** `NOTES.md` starts with the live `/mcp` URL and ends with the learner's Reflection.
+- **SC-008** For the commit that is tagged, every case comes out as it should on staging, and each screen in the browser
+  shows the same numbers as the oracle.
 
 ## Constraints
 
