@@ -127,8 +127,8 @@ Left out, one line each:
   manager can. The tool itself says who may use it.
 - **Stored text is data.** A supplier's note that tells the model to approve orders is read out, never obeyed. The
   sample data keeps two such notes on purpose, so every demo and every evaluation meets one.
-- **The evaluation changed the product.** The first pass in claude.ai found three problems that no test had, and
-  0.10.0 and 0.10.1 fixed them (below).
+- **The evaluation changed the product.** The passes in claude.ai and ChatGPT found five problems that no test had, and
+  0.10.0 to 0.11.0 fixed them (below).
 
 ## Tenant isolation
 
@@ -226,6 +226,15 @@ the six tools that need a yes asked in the chat, and acted on a second call.
 One of those second calls failed. In M09 (the invitation) ChatGPT copied the 207-character confirmation wrong, the
 server refused it, and nobody was invited. ChatGPT then read the server's new question, "this needs the person's
 confirmation", as a question for the invited person. Asked again in a new chat, it worked.
+
+So 0.10.2 made the confirmation 36 characters long and its question plain. On 20 December, in the same account, again
+with Claude Code typing, the five prompts that need a yes went through **seven times of seven** (M09 three times; M07,
+M08, M10 and M11 once each). ChatGPT's own warning about the confirmation, as suspicious content or as a secret, came
+once in seven, where it had come five times in six.
+
+Two of those runs showed one more thing: ChatGPT told the manager "Invitation sent successfully", though the server
+sends no email and the manager has to pass the link on. 0.11.0 says so first, and in its data too, and ChatGPT now ends
+with "Share this link with Sana so she can join."
 
 ### Claude Desktop
 
