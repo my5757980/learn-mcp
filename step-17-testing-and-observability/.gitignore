@@ -3,3 +3,6 @@ src/widgets/bundles.generated.ts
 
 # Step 10: made by `npm run build:skills` (scripts/build-skills.ts) on every build.
 src/skills/shared-skills.generated.ts
+
+# The made-up people of the live server (scripts/live-sign-in.ts). The file holds their passwords.
+live-accounts.json

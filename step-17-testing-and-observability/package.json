@@ -26,7 +26,10 @@
     "embed": "node --env-file=.env scripts/embed.ts",
     "embed:live": "node --env-file=.env.live scripts/embed.ts",
     "eval:retrieval": "node --env-file=.env scripts/eval-retrieval.ts",
-    "evals": "node scripts/evals.ts"
+    "evals": "node scripts/evals.ts",
+    "people": "node scripts/live-sign-in.ts setup",
+    "oracle:rows": "node --env-file=.env.live scripts/oracle-rows.ts",
+    "oracle": "node scripts/oracle.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.29",

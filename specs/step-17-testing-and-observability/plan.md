@@ -51,6 +51,23 @@ only by the eval script, from the learner's computer, never by the Worker.
 6. **CI.** `.github/workflows/step-17-tests.yml`, copied from step 15's (PostgreSQL 16 and pgvector on
    the runner; the tests start their own cluster from `PG_BIN`), plus a step for the architecture check.
    It runs on pushes and pull requests that change the step.
+7. **Verification at four levels** (added on 2026-12-20, US7). The bootcamp leaves four choices to the
+   learner. On 20 December 2026 the learner chose the first three and left the fourth to Claude Code's
+   recommendation:
+   - *The driver: Playwright.* It costs nothing, it already drives the learner's signed-in browser here,
+     and the same check can run again. Claude in Chrome would need an extension and a new sign-in, and
+     Chrome DevTools for agents a new install.
+   - *The answers: Google Sheets*, from the seed rows that `npm run oracle:rows` exports.
+   - *The match rule: exactly equal*, money to the cent.
+   - *The cases:* ten questions about the seeded year (December 2025 to November 2026), because those rows
+     never change, while the live checks add orders dated the day they run.
+
+   The comparison is `scripts/oracle.ts` (the sign-ins, the calls, the report) over
+   `scripts/oracle-cases.ts`, which is pure and tested: the cases, the reading of `oracle.md` and the match
+   rule. It holds no right answer. Two new made-up companies on this step's own server get the seed rows;
+   `scripts/live-sign-in.ts`, copied back from step 18, signs their people in through the real OAuth flow.
+   The Worker's code doesn't change, so the tag `step-17-done` stays where it is and VERIFICATION.md names
+   the commit and the deployed version it checked.
 
 ## Files
 
@@ -60,6 +77,10 @@ only by the eval script, from the learner's computer, never by the Worker.
 - Changed: `src/security/audit.ts` (errorType), the tenant router, the queue and Workflow callers (the
   spans), `wrangler.jsonc`, `package.json` (scripts and the Anthropic SDK as a dev dependency),
   `.dev.vars.example` (`ANTHROPIC_API_KEY`, empty)
+
+- Added on 2026-12-20: `VERIFICATION.md`, `verification/` (`oracle.md`, the exported rows, the last
+  comparison and the browser's screenshots), `scripts/live-sign-in.ts`, `scripts/oracle-rows.ts`,
+  `scripts/oracle-cases.ts`, `scripts/oracle.ts` and `test/build/oracle-cases.test.ts`
 
 ## Risks
 

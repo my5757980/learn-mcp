@@ -59,3 +59,15 @@
   (Run 49002623869; also ci.png, evals.png, logs.png, trace.png, trace-log.png and metrics.png.)
 - [X] T018 NOTES.md (live URL first, Reflection last, chosen by the learner); scans; commit, tag
   `step-17-done`, push to the fork (the learner said yes on 2026-12-12).
+
+## Phase 8: US7, verification at four levels (added on 2026-12-20)
+
+(L) marks what only the learner does.
+
+- [X] T019 `scripts/live-sign-in.ts`; two made-up companies with the seed rows; `npm run oracle:rows`.
+- [ ] T020 `scripts/oracle-cases.ts` with its tests, `scripts/oracle.ts`, and `verification/oracle.md` with
+  ten questions and no answers; the spreadsheet for the learner.
+- [ ] T021 (L) Work out every answer in Google Sheets and say how.
+- [ ] T022 Run the comparison; list every mismatch and stop until the learner has read them.
+- [ ] T023 The browser check in claude.ai as both made-up managers; the learner signs in (L).
+- [ ] T024 VERIFICATION.md, NOTES.md, the scans, CI; push to the fork without moving the tag.

@@ -57,6 +57,22 @@ The step deploys as `learn-mcp-step-17` with its own resources. Calls from Claud
 the logs, a trace and the metrics. `claude.png` and `chatgpt.png` show passing CI, the eval results and
 a trace of a tool call from a client.
 
+### US7, Verified at four levels (P1, added on 2026-12-20)
+The bootcamp added instruction 8 to this step after the step was tagged. `VERIFICATION.md` says what ran at
+each of the four levels in `docs/agentic-app-verification.md` (source code, automated tests, the running
+app in a real browser, and business answers compared with an oracle), with the result and the evidence for
+each, what failed and what changed, and what it doesn't prove. The oracle (`verification/oracle.md`) is
+ten business questions about the seed data whose answers the learner works out in a spreadsheet, so that
+they come neither from the server's code nor from an agent.
+
+**Acceptance**
+1. Given an oracle case with no answer yet, when `npm run oracle` runs, then it names the case, calls no
+   tool and shows no answer of the server.
+2. Given every answer, when it runs, then it signs in as the made-up people, calls one tool for each case
+   over MCP, and prints the oracle's answer beside the server's for each case that doesn't match.
+3. Given a question that shows a widget, when an agent asks it in claude.ai as that made-up person, then
+   the widget's figures match the oracle, and the screenshot and any console error are kept.
+
 ## Functional requirements
 
 - **FR-001** The step is a copy of step 16 with its own Worker, D1, KV, queues, Workflow, Hyperdrive
@@ -81,6 +97,18 @@ a trace of a tool call from a client.
   needs is missing or a search errors.
 - **FR-009** No rule and the code it governs change in the same commit.
 - **FR-010** NOTES.md starts with the live `/mcp` URL and ends with the learner's Reflection.
+- **FR-011** `npm run oracle:rows` writes the seed rows the answers are worked out from
+  (`verification/seed-rows.csv` and `verification/products.csv`) with plain selects: no sum, no count and
+  no ranking.
+- **FR-012** `verification/oracle.md` has at least ten questions, among them a money total, a ranking, a
+  date edge, an empty result and a request from the other company. The learner works out every answer and
+  says how. Money matches to the cent, names and their order match, and counts are exact.
+- **FR-013** `npm run oracle` compares the tools' structured results with the oracle (US7, acceptance 1
+  and 2) and exits with 1 on any mismatch. One more case must not match, and the run fails if it does:
+  it shows that the comparison can catch a wrong answer.
+- **FR-014** The browser check uses the deployed server in claude.ai, driven with Playwright, as made-up
+  people only. The learner signs in; no agent types or reads a password.
+- **FR-015** After a mismatch no code changes until the learner has read it and decided which side is wrong.
 
 ## Success criteria
 
@@ -90,6 +118,8 @@ a trace of a tool call from a client.
   pass in both clients, with each failure explained.
 - **SC-004** A tool call from Claude or ChatGPT shows in the logs and as a trace with the custom spans.
 - **SC-005** No log line or span holds a secret, an email, a name or an argument value.
+- **SC-006** All ten oracle cases match in the tool's structured result and, where the question shows a
+  widget, on the screen, or VERIFICATION.md explains the mismatch and what was changed.
 
 ## Out of scope
 
