@@ -61,6 +61,12 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
    `scripts/live-version.ts` shows which version answers.
 10. **Custom domain.** The learner has no domain, so `domains` is left out and production stays on
     workers.dev; RELEASE.md shows where one goes.
+11. **Verification before each release** (added on 2026-12-20, US7). The oracle's cases, match rule and
+    answers are step 17's, because the rows are the same; only the server it asks is different, so
+    `scripts/oracle.ts` takes the mode and uses `live-accounts.<mode>.json`. The browser check is
+    Playwright in claude.ai, connected to staging, as the made-up people. `REVIEW.md` is written for any
+    release and then used to review the one that is live, 1.0.1. The Worker's code doesn't change, so
+    the tag `step-18-done` stays where it is.
 
 ## Files
 
@@ -73,6 +79,9 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
   `scripts/dedicated-tenant.ts`, `scripts/evals.ts`, `src/server.ts` (version), the tests that name
   the step.
 - Removed: `wrangler.jsonc`, `worker-configuration.d.ts`.
+- Added on 2026-12-20: `VERIFICATION.md`, `REVIEW.md`, `plan.md` (the approved plan beside the code, for the
+  review), `verification/`, `scripts/oracle.ts`, `scripts/oracle-cases.ts`, `scripts/oracle-rows.ts` and
+  `test/build/oracle-cases.test.ts`.
 
 ## Risks
 

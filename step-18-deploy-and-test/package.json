@@ -52,7 +52,11 @@
     "isolation:staging": "node scripts/isolation-live.ts staging",
     "isolation:production": "node scripts/isolation-live.ts production",
     "people:staging": "node scripts/live-sign-in.ts staging setup",
-    "people:production": "node scripts/live-sign-in.ts production setup"
+    "people:production": "node scripts/live-sign-in.ts production setup",
+    "oracle:rows:staging": "node --env-file=.env.staging scripts/oracle-rows.ts staging",
+    "oracle:rows:production": "node --env-file=.env.production scripts/oracle-rows.ts production",
+    "oracle:staging": "node scripts/oracle.ts staging",
+    "oracle:production": "node scripts/oracle.ts production"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.29",

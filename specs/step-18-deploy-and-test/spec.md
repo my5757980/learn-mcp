@@ -56,6 +56,12 @@ ChatGPT. It is run against production in claude.ai and ChatGPT, the results are 
 `RELEASE.md` covers versioning, the changelog, gradual rollout, rollback and what to watch in the logs
 and traces after each release, and it is the list followed for this step's own releases.
 
+### US7, Verified before every release (P1, added on 2026-12-20)
+The bootcamp added a release gate to this step after it was tagged: before production, the oracle
+comparison and the browser check of step 17 run again on staging, and `VERIFICATION.md` is updated for the
+commit being released. `REVIEW.md` holds the rules every release is reviewed against before the learner
+approves production, and a blocking finding or a required check that is still open stops the release.
+
 ## Functional requirements
 
 - **FR-001** The step is a copy of step 17, converted with `cf migrate`, built with Cloudflare's Vite
@@ -76,6 +82,14 @@ and traces after each release, and it is the list followed for this step's own r
 - **FR-008** The practice rollback is recorded with the version IDs and what showed it worked.
 - **FR-009** NOTES.md starts with the live production `/mcp` URL and ends with the learner's
   Reflection.
+- **FR-010** `npm run oracle:staging` compares staging's answers with `verification/oracle.md` as step 17's
+  `npm run oracle` does. Staging's made-up companies hold the same seed rows, which
+  `npm run oracle:rows:staging` shows, so the learner's answers from step 17 hold here too.
+- **FR-011** RELEASE.md has the gate: the oracle comparison and the browser check on staging, then
+  `VERIFICATION.md` for the commit being released. A mismatch stops the release.
+- **FR-012** `REVIEW.md` covers the plan and its scope, tenant isolation, permissions and secrets, the rules
+  in ARCHITECTURE.md, tool schemas, descriptions and annotations, and VERIFICATION.md matching the commit.
+  Each finding is blocking, important or minor. The learner approves the rules before they are used.
 
 ## Success criteria
 
@@ -86,6 +100,8 @@ and traces after each release, and it is the list followed for this step's own r
 - **SC-004** A rollback returns production to the previous version in one command, and the step
   shows it.
 - **SC-005** No secret, password, connection string or account ID is committed.
+- **SC-006** Every oracle case matches on staging, in the structured result and on the screen, for the
+  commit that production runs, and the review of that release has no open blocking finding.
 
 ## Constraints
 
