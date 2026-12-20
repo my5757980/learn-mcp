@@ -1,0 +1,29 @@
+product_code,product,category,unit,reorder_level,target_level,usual_supplier,still_sold
+ATTA-10,Wheat flour 10 kg,Rice and flour,bag,20,60,Karim Traders,yes
+BISCUIT,"Tea biscuits, box of 24",Snacks,box,8,30,Shaheen Tea House,yes
+BULB,LED bulb 12 W,Household,piece,6,24,Metro Household Supplies,yes
+CANDLES,"Candles, pack of 6",Household,pack,,,Metro Household Supplies,yes
+CHANA,Split chickpeas,"Sugar, salt and pulses",kg,30,120,Karim Traders,yes
+COILS,"Mosquito coils, box of 10",Household,box,,,Metro Household Supplies,yes
+COLA-15,Cola 1.5 litres,Drinks,bottle,48,168,Clifton Dairy and Drinks,yes
+CRISPS,Potato crisps 40 g,Snacks,piece,60,240,Clifton Dairy and Drinks,yes
+DISH,Dishwashing bar,Soap and washing,piece,24,96,Sohail Wholesale,yes
+GHEE-1,Banaspati ghee 1 kg,Oil and ghee,pack,16,60,Sohail Wholesale,yes
+JUICE,Mango juice 200 ml,Drinks,piece,72,288,Clifton Dairy and Drinks,yes
+MASOOR,Red lentils,"Sugar, salt and pulses",kg,25,100,Karim Traders,yes
+MATCHES,"Matches, pack of 10 boxes",Household,pack,10,40,Metro Household Supplies,yes
+MILK-1,Long-life milk 1 litre,Tea and milk,pack,48,216,Clifton Dairy and Drinks,yes
+MILK-P,Milk powder 900 g,Tea and milk,pack,6,18,Shaheen Tea House,yes
+OIL-1,Cooking oil 1 litre,Oil and ghee,pack,40,144,Sohail Wholesale,yes
+OIL-5,Cooking oil 5 litres,Oil and ghee,bottle,8,24,Sohail Wholesale,yes
+PLATES,"Paper plates, pack of 25",Household,pack,,,,no
+RICE-25,Basmati rice 25 kg,Rice and flour,bag,5,16,Karim Traders,yes
+RICE-5,Basmati rice 5 kg,Rice and flour,bag,15,48,Karim Traders,yes
+SALT,Iodised salt 800 g,"Sugar, salt and pulses",pack,20,72,Karim Traders,yes
+SHAMPOO,Shampoo 185 ml,Soap and washing,bottle,8,30,Sohail Wholesale,yes
+SOAP,Bath soap 130 g,Soap and washing,piece,36,144,Sohail Wholesale,yes
+SUGAR,Sugar,"Sugar, salt and pulses",kg,100,400,Karim Traders,yes
+TEA-190,Black tea 190 g,Tea and milk,pack,24,96,Shaheen Tea House,yes
+TEA-900,Black tea 900 g,Tea and milk,pack,10,36,Shaheen Tea House,yes
+WASH-1,Washing powder 1 kg,Soap and washing,pack,16,60,Sohail Wholesale,yes
+WATER-15,Drinking water 1.5 litres,Drinks,bottle,60,240,Clifton Dairy and Drinks,yes

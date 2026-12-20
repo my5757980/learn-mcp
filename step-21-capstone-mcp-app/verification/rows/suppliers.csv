@@ -1,0 +1,7 @@
+supplier_number,supplier,delivery_days,minimum_order,payment_days,still_used
+1,Karim Traders,2,20000.00,7,yes
+2,Sohail Wholesale,3,10000.00,15,yes
+3,Clifton Dairy and Drinks,1,5000.00,0,yes
+4,Shaheen Tea House,4,15000.00,30,yes
+5,Metro Household Supplies,5,0.00,0,yes
+6,Bolton Market Traders,,0.00,0,no

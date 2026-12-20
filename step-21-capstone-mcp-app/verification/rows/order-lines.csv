@@ -1,0 +1,81 @@
+order_number,supplier,product_code,product,quantity,unit_price
+1,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,102,172.00
+1,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,96,46.00
+1,Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,96,52.00
+1,Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,120,338.00
+1,Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,132,71.00
+2,Karim Traders,ATTA-10,Wheat flour 10 kg,50,1240.00
+2,Karim Traders,CHANA,Split chickpeas,50,318.00
+2,Karim Traders,MASOOR,Red lentils,50,336.00
+2,Karim Traders,RICE-25,Basmati rice 25 kg,8,8750.00
+2,Karim Traders,RICE-5,Basmati rice 5 kg,36,1850.00
+2,Karim Traders,SALT,Iodised salt 800 g,36,48.00
+2,Karim Traders,SUGAR,Sugar,200,172.00
+3,Sohail Wholesale,DISH,Dishwashing bar,48,66.00
+3,Sohail Wholesale,GHEE-1,Banaspati ghee 1 kg,36,560.00
+3,Sohail Wholesale,OIL-1,Cooking oil 1 litre,96,585.00
+3,Sohail Wholesale,OIL-5,Cooking oil 5 litres,20,2890.00
+3,Sohail Wholesale,SHAMPOO,Shampoo 185 ml,18,415.00
+3,Sohail Wholesale,SOAP,Bath soap 130 g,72,126.00
+3,Sohail Wholesale,WASH-1,Washing powder 1 kg,48,492.00
+4,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,84,172.00
+4,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,96,46.00
+4,Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,72,52.00
+4,Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,108,338.00
+4,Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,108,71.00
+5,Shaheen Tea House,BISCUIT,"Tea biscuits, box of 24",24,565.00
+5,Shaheen Tea House,MILK-P,Milk powder 900 g,9,2260.00
+5,Shaheen Tea House,TEA-190,Black tea 190 g,72,452.00
+5,Shaheen Tea House,TEA-900,Black tea 900 g,30,1985.00
+6,Karim Traders,ATTA-10,Wheat flour 10 kg,60,1240.00
+6,Karim Traders,CHANA,Split chickpeas,50,318.00
+6,Karim Traders,MASOOR,Red lentils,50,336.00
+6,Karim Traders,RICE-25,Basmati rice 25 kg,10,8750.00
+6,Karim Traders,RICE-5,Basmati rice 5 kg,24,1850.00
+6,Karim Traders,SALT,Iodised salt 800 g,36,48.00
+6,Karim Traders,SUGAR,Sugar,200,172.00
+7,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,90,172.00
+7,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,96,46.00
+7,Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,96,52.00
+7,Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,96,338.00
+7,Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,96,71.00
+8,Sohail Wholesale,DISH,Dishwashing bar,72,66.00
+8,Sohail Wholesale,GHEE-1,Banaspati ghee 1 kg,36,560.00
+8,Sohail Wholesale,OIL-1,Cooking oil 1 litre,84,585.00
+8,Sohail Wholesale,OIL-5,Cooking oil 5 litres,20,2890.00
+8,Sohail Wholesale,SHAMPOO,Shampoo 185 ml,18,415.00
+8,Sohail Wholesale,SOAP,Bath soap 130 g,72,126.00
+8,Sohail Wholesale,WASH-1,Washing powder 1 kg,36,492.00
+9,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,84,172.00
+9,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,96,46.00
+9,Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,96,52.00
+9,Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,96,338.00
+9,Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,108,71.00
+10,Shaheen Tea House,BISCUIT,"Tea biscuits, box of 24",30,565.00
+10,Shaheen Tea House,MILK-P,Milk powder 900 g,12,2260.00
+10,Shaheen Tea House,TEA-190,Black tea 190 g,72,452.00
+10,Shaheen Tea House,TEA-900,Black tea 900 g,30,1985.00
+11,Karim Traders,ATTA-10,Wheat flour 10 kg,50,1240.00
+11,Karim Traders,CHANA,Split chickpeas,75,318.00
+11,Karim Traders,MASOOR,Red lentils,50,336.00
+11,Karim Traders,RICE-25,Basmati rice 25 kg,12,8750.00
+11,Karim Traders,RICE-5,Basmati rice 5 kg,36,1850.00
+11,Karim Traders,SALT,Iodised salt 800 g,36,48.00
+11,Karim Traders,SUGAR,Sugar,200,172.00
+12,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,96,172.00
+12,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,96,46.00
+12,Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,96,52.00
+12,Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,120,338.00
+12,Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,108,71.00
+13,Metro Household Supplies,BULB,LED bulb 12 W,12,218.00
+14,Sohail Wholesale,GHEE-1,Banaspati ghee 1 kg,24,560.00
+14,Sohail Wholesale,OIL-1,Cooking oil 1 litre,96,585.00
+15,Karim Traders,CHANA,Split chickpeas,25,318.00
+15,Karim Traders,SUGAR,Sugar,250,172.00
+16,Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,120,172.00
+16,Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,48,46.00
+17,Shaheen Tea House,BISCUIT,"Tea biscuits, box of 24",12,565.00
+17,Shaheen Tea House,MILK-P,Milk powder 900 g,6,2260.00
+18,Karim Traders,ATTA-10,Wheat flour 10 kg,50,1240.00
+18,Karim Traders,RICE-5,Basmati rice 5 kg,24,1850.00
+19,Metro Household Supplies,MATCHES,"Matches, pack of 10 boxes",20,64.00

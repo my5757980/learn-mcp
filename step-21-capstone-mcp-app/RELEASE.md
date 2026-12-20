@@ -74,6 +74,16 @@ Without CI, the same by hand: `npm run deploy:staging -- "<what it changes>"`, `
 The **deploy-production** job waits on github.com (Actions, the run, **Review deployments**). Before approving:
 
 - [ ] The staging checks are green.
+- [ ] **The answers are right:** `npm run oracle:staging`, from this computer, because it first puts the sample companies
+      back, which needs the owner's address. Every case of `verification/oracle.md` must come out as it should. After a
+      mismatch the learner decides which side is wrong before anything changes, and an answer changes only when the
+      learner has worked it out again.
+- [ ] **The screens are right, in a browser.** An agent drives a real browser (Playwright, in claude.ai connected to
+      staging's `/mcp`) as the made-up people, asks the oracle's questions that show a screen, and keeps what each screen
+      showed, any console error and a picture in `verification/browser/`. The learner signs in: the agent types no
+      password.
+- [ ] **The evidence:** `VERIFICATION.md` is updated for the commit being released. Production waits while one of these
+      checks is open.
 - [ ] **Without the eval gate**, the manual pass on staging: in claude.ai, connected to staging's `/mcp` as its
       made-up manager, the prompts of [evals/prompts.json](evals/prompts.json) that the change touches, and at least
       M02 (the dashboard), S06 (the reorder form), S09 (an order card) and S11 (the injected note). Note each result.

@@ -35,6 +35,8 @@
     "db:samples:production": "node --env-file=.env.production scripts/samples.ts production",
     "people:staging": "node scripts/live-sign-in.ts staging setup",
     "people:production": "node scripts/live-sign-in.ts production setup",
+    "oracle:rows": "npm run db:samples:staging && node --env-file=.env.staging scripts/oracle-rows.ts",
+    "oracle:staging": "node scripts/oracle.ts",
     "isolation:staging": "node scripts/isolation-live.ts staging",
     "isolation:production": "node scripts/isolation-live.ts production",
     "evals": "node scripts/evals.ts"

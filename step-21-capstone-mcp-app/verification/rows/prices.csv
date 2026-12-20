@@ -1,0 +1,30 @@
+supplier,product_code,product,unit_price
+Karim Traders,ATTA-10,Wheat flour 10 kg,1240.00
+Karim Traders,CHANA,Split chickpeas,318.00
+Karim Traders,MASOOR,Red lentils,336.00
+Karim Traders,OIL-1,Cooking oil 1 litre,598.00
+Karim Traders,RICE-25,Basmati rice 25 kg,8750.00
+Karim Traders,RICE-5,Basmati rice 5 kg,1850.00
+Karim Traders,SALT,Iodised salt 800 g,48.00
+Karim Traders,SUGAR,Sugar,172.00
+Karim Traders,TEA-900,Black tea 900 g,2040.00
+Sohail Wholesale,DISH,Dishwashing bar,66.00
+Sohail Wholesale,GHEE-1,Banaspati ghee 1 kg,560.00
+Sohail Wholesale,OIL-1,Cooking oil 1 litre,585.00
+Sohail Wholesale,OIL-5,Cooking oil 5 litres,2890.00
+Sohail Wholesale,SHAMPOO,Shampoo 185 ml,415.00
+Sohail Wholesale,SOAP,Bath soap 130 g,126.00
+Sohail Wholesale,WASH-1,Washing powder 1 kg,492.00
+Clifton Dairy and Drinks,COLA-15,Cola 1.5 litres,172.00
+Clifton Dairy and Drinks,CRISPS,Potato crisps 40 g,46.00
+Clifton Dairy and Drinks,JUICE,Mango juice 200 ml,52.00
+Clifton Dairy and Drinks,MILK-1,Long-life milk 1 litre,338.00
+Clifton Dairy and Drinks,WATER-15,Drinking water 1.5 litres,71.00
+Shaheen Tea House,BISCUIT,"Tea biscuits, box of 24",565.00
+Shaheen Tea House,MILK-P,Milk powder 900 g,2260.00
+Shaheen Tea House,TEA-190,Black tea 190 g,452.00
+Shaheen Tea House,TEA-900,Black tea 900 g,1985.00
+Metro Household Supplies,BULB,LED bulb 12 W,218.00
+Metro Household Supplies,CANDLES,"Candles, pack of 6",185.00
+Metro Household Supplies,COILS,"Mosquito coils, box of 10",142.00
+Metro Household Supplies,MATCHES,"Matches, pack of 10 boxes",78.00
