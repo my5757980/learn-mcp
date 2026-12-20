@@ -67,6 +67,10 @@ one steps 16 and 17 use), Neon project `learn-mcp-2`.
     Playwright in claude.ai, connected to staging, as the made-up people. `REVIEW.md` is written for any
     release and then used to review the one that is live, 1.0.1. The Worker's code doesn't change, so
     the tag `step-18-done` stays where it is.
+12. **The deploy jobs wait for a switch** (added on 2026-12-20, as in step 21). Every push to main ended red,
+    because the deploy job stops without the Cloudflare secrets that only the learner can add, and a red run
+    that means nothing hides one that does. The deploy jobs now start only when the repository variable
+    `STEP_18_DEPLOYS` is `on`. Once it is, a missing secret still fails its job (FR-005).
 
 ## Files
 

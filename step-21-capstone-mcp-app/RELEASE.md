@@ -30,9 +30,10 @@ push to main then goes to staging, is checked there, and reaches production afte
 - [ ] **For CI, by the learner on github.com**, once:
   1. A Cloudflare API token for this step's account only: the "Edit Cloudflare Workers" template, plus D1 Edit,
      Queues Edit and Hyperdrive Read. Keep it nowhere but GitHub.
-  2. Repository secrets (Settings, Secrets and variables, Actions): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-     and `LIVE_ACCOUNTS_STAGING`, the content of `live-accounts.staging.json`. `ANTHROPIC_API_KEY` too, if there is a
-     Claude Console account for the eval gate.
+  2. Repository secrets (Settings, Secrets and variables, Actions): `STEP_21_CLOUDFLARE_API_TOKEN`,
+     `STEP_21_CLOUDFLARE_ACCOUNT_ID`, and `STEP_21_LIVE_ACCOUNTS_STAGING`, the content of
+     `live-accounts.staging.json`. The names start with the step, because step 18's workflow deploys to another
+     account. `ANTHROPIC_API_KEY` too, if there is a Claude Console account for the eval gate.
   3. Environments (Settings, Environments): `staging`, and `production` with **Required reviewers** set to the
      person who approves releases. The workflow refuses to go on when production has no reviewer.
   4. Last, the repository variable `STEP_21_DEPLOYS` = `on`. Until then a push is tested and built, and nothing is

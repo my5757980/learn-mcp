@@ -16,6 +16,9 @@
 # 5. deploy-production: waits for a reviewer to approve the `production` environment, then deploys the
 #    production build the same way. It never starts when a check in step 4 failed.
 #
+# Steps 3 to 5 run only once the repository variable STEP_18_DEPLOYS is `on`, which the learner sets after the
+# one-time setup in RELEASE.md. Until then a push to main is tested and built, and nothing is deployed.
+#
 # Secrets (repository secrets; the learner adds them on github.com, never in a file):
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: a token for this account only, from the "Edit Cloudflare
 #     Workers" template plus D1 Edit and Queues Edit (RELEASE.md, "One-time setup").
@@ -104,7 +107,7 @@ jobs:
           retention-days: 30
 
   deploy-staging:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STEP_18_DEPLOYS == 'on'
     needs: build
     runs-on: ubuntu-24.04
     environment:

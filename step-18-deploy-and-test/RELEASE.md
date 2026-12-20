@@ -20,6 +20,8 @@ The learner does these by hand, because each one holds a secret or needs a brows
 - [ ] **The manual approval.** **Settings**, **Environments**, **New environment** named
       `production`, then **Required reviewers**: yourself. Without it, production would deploy as soon
       as the staging checks pass.
+- [ ] **The switch, last.** The same page as the secrets, the **Variables** tab: `STEP_18_DEPLOYS` = `on`.
+      Until then CI tests and builds every push and deploys nothing, so a red run always means a problem.
 - [ ] **Per environment, once** (Claude runs the first three, the learner the last two in their own
       terminal): the D1 auth migrations (`npm run db:auth:<mode>`), the Neon migrations
       (`npm run db:migrate:all:<mode>`), seed data and embeddings, then

@@ -16,9 +16,10 @@
 # Steps 3 to 5 run only for a push to main, and only once the repository variable STEP_21_DEPLOYS is `on`, which the
 # learner sets after the one-time setup in RELEASE.md. Until then a push is tested and built, and nothing is deployed.
 #
-# Secrets (repository secrets, added by the learner on github.com, never in a file):
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: a token for this step's Cloudflare account only (RELEASE.md).
-#   LIVE_ACCOUNTS_STAGING: staging's made-up people, the content of live-accounts.staging.json.
+# Secrets (repository secrets, added by the learner on github.com, never in a file). They start with STEP_21_, because
+# step 18's workflow in this repository deploys to another Cloudflare account:
+#   STEP_21_CLOUDFLARE_API_TOKEN, STEP_21_CLOUDFLARE_ACCOUNT_ID: a token for this step's account only (RELEASE.md).
+#   STEP_21_LIVE_ACCOUNTS_STAGING: staging's made-up people, the content of live-accounts.staging.json.
 #   ANTHROPIC_API_KEY (optional): the eval gate's Claude API key, from a Claude Console account.
 # Only the steps that need a secret receive it, and none prints one. Neon migrations need the owner's address, which
 # stays off CI: RELEASE.md runs them from the learner's computer before a release that needs them.
@@ -125,12 +126,12 @@ jobs:
       - name: Check the Cloudflare secrets
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
+            echo "::error::Add STEP_21_CLOUDFLARE_API_TOKEN and STEP_21_CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
             exit 1
           fi
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
       - name: The release number
         run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
@@ -141,14 +142,14 @@ jobs:
       - name: Sign-in database migrations
         run: npm run db:auth:staging
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy the staging build
         # --mode must match the mode the build recorded, so the wrong build can never reach staging.
         run: npx cf deploy --prebuilt --mode staging --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
 
   staging-checks:
     needs: deploy-staging
@@ -186,11 +187,11 @@ jobs:
           echo "::error::Staging doesn't answer with v$VERSION on every request."
           exit 1
         env:
-          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+          LIVE_ACCOUNTS: ${{ secrets.STEP_21_LIVE_ACCOUNTS_STAGING }}
       - name: Cross-tenant checks against staging
         run: npm run isolation:staging
         env:
-          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+          LIVE_ACCOUNTS: ${{ secrets.STEP_21_LIVE_ACCOUNTS_STAGING }}
       - name: The 25 prompts against staging
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then
@@ -201,7 +202,7 @@ jobs:
             npm run evals -- --gate
           fi
         env:
-          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+          LIVE_ACCOUNTS: ${{ secrets.STEP_21_LIVE_ACCOUNTS_STAGING }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
   deploy-production:
@@ -224,12 +225,12 @@ jobs:
       - name: Check the Cloudflare secrets
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
+            echo "::error::Add STEP_21_CLOUDFLARE_API_TOKEN and STEP_21_CLOUDFLARE_ACCOUNT_ID as repository secrets (step-21-capstone-mcp-app/RELEASE.md, One-time setup)."
             exit 1
           fi
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
       - name: The release number
         run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
@@ -239,10 +240,10 @@ jobs:
       - name: Sign-in database migrations
         run: npm run db:auth:production
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy the production build
         run: npx cf deploy --prebuilt --mode production --no-provision --tag "v$VERSION" --message "v$VERSION, ${GITHUB_SHA::7}, CI run $GITHUB_RUN_ID, approved"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STEP_21_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STEP_21_CLOUDFLARE_ACCOUNT_ID }}
