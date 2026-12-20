@@ -9,7 +9,8 @@
 #    credentials. The two builds are kept as artifacts, so what was tested is exactly what is deployed.
 # 3. deploy-staging (pushes to main only): applies any new auth database migration to staging's D1,
 #    then deploys the staging build with `cf deploy --prebuilt`.
-# 4. staging-checks: the cross-tenant checks against staging (scripts/isolation-live.ts), then the
+# 4. staging-checks: the cross-tenant checks against staging (scripts/isolation-live.ts), the comparison
+#    with the business oracle (scripts/oracle.ts), which exits with 1 on any mismatch, then the
 #    step 17 eval script against staging as a gate (`npm run evals -- --gate`): it exits with 1 when the
 #    pass rate is below evals/tool-choice-baseline.json, and fails closed without ANTHROPIC_API_KEY.
 # 5. deploy-production: waits for a reviewer to approve the `production` environment, then deploys the
@@ -165,6 +166,10 @@ jobs:
       - run: npm ci
       - name: Cross-tenant checks against staging
         run: npm run isolation:staging
+        env:
+          LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
+      - name: Business answers against staging
+        run: npm run oracle:staging
         env:
           LIVE_ACCOUNTS: ${{ secrets.LIVE_ACCOUNTS_STAGING }}
       - name: Eval gate against staging

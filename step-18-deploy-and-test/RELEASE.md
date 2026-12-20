@@ -43,9 +43,21 @@ The learner does these by hand, because each one holds a secret or needs a brows
 - [ ] Run new Neon migrations on staging: `npm run db:migrate:all:staging`.
 - [ ] Push to `main`. CI runs the tests, builds staging and production once, applies new D1 migrations
       and deploys the staging build.
-- [ ] **The gate**, in CI's `staging-checks`: the cross-tenant checks (`npm run isolation:staging`) and
-      the eval gate (`npm run evals -- --gate`), which blocks the release below 28 of 30
+- [ ] **The gate**, in CI's `staging-checks`: the cross-tenant checks (`npm run isolation:staging`), the
+      business answers (`npm run oracle:staging`) and the eval gate (`npm run evals -- --gate`), which
+      blocks the release below 28 of 30
       ([evals/tool-choice-baseline.json](evals/tool-choice-baseline.json)).
+- [ ] **The business answers.** Every case of [verification/oracle.md](verification/oracle.md) must come out
+      as it should: the tools' structured results against the answers that the learner worked out from the seed
+      rows, without the server. After a mismatch, the learner decides which side is wrong before anything
+      changes, and an answer changes only when the learner has worked it out again.
+- [ ] **The running app, in a browser.** An agent drives a real browser (Playwright, in claude.ai connected to
+      staging) as the made-up people, asks the oracle's questions that show a widget, and keeps what each
+      widget showed, any console error and a screenshot in `verification/browser/`. The learner signs in: the
+      agent types no password.
+- [ ] **The evidence and the review.** Update [VERIFICATION.md](VERIFICATION.md) for the commit being released,
+      then review the release against [REVIEW.md](REVIEW.md). Production waits while a blocking finding, or one
+      of these checks, is open.
 - [ ] **Manual path, when there is no `ANTHROPIC_API_KEY`:** the gate fails closed and production
       can't be approved in CI. Then run `npm run isolation:staging` here, run [TEST-PLAN.md](TEST-PLAN.md)
       on staging in claude.ai and ChatGPT, and continue only if every isolation check passes and the
