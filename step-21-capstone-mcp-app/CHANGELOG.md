@@ -5,6 +5,14 @@ Every release of Stockroom Inventory, newest first. The version is the one in `p
 semantic versioning: a patch fixes, a minor adds without breaking a client, and a major renames or removes a tool, or
 changes its input in a way that a connected client would notice.
 
+## 0.11.0
+
+What the first checks of 0.10.2 in ChatGPT showed. The shorter confirmation came back right six times of six.
+
+- `invite_member` answers with `sent: false` and begins with "nothing has been sent to them". The server sends no email,
+  and the manager has to pass the link on. ChatGPT had told a manager twice "Invitation sent successfully", and the
+  person would have waited for nothing.
+
 ## 0.10.2
 
 What the 25 prompts showed in ChatGPT, which has no forms.
