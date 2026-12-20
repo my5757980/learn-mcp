@@ -15,6 +15,10 @@ What the 25 prompts showed in ChatGPT, which has no forms.
 - The question says that the user has to say yes, and `invite_member` and `remove_member` say that they ask the manager.
   They said "the person", and ChatGPT took that for the invited one, whose consent it then asked for.
 
+Its release was also the rollback drill, on 19 December 2026: production went back to 0.10.1 (version `a59f0505`) with
+one command, and 25 seconds later ten answers of ten came from 0.10.1. Then it went forward again to 0.10.2 (version
+`b3c3bec4`), ten of ten, and the live isolation checks passed.
+
 ## 0.10.1
 
 What 0.10.0 showed in claude.ai.

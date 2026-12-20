@@ -56,7 +56,7 @@
 - [x] T024 The workflow: test, build, staging, checks, approval, production. Committed on its own.
 - [x] T025 Neon project, D1 databases, queues for both environments.
 - [x] T026 (L) The two commands that hold a secret, for staging and for production.
-- [ ] T027 Staging, its checks, production, its checks; a rollback tried.
+- [x] T027 Staging, its checks, production, its checks; a rollback tried.
 - [ ] T028 (L) The Cloudflare token and the GitHub environments; then one release through the workflow.
 - [ ] T029 The 25 prompts in claude.ai, ChatGPT and Claude Desktop; `claude.png`, `chatgpt.png`.
 - [x] T036 What the claude.ai pass showed, in 0.10.0: the skill `everyday-stock-work`, both names in the WhatsApp

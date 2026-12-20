@@ -82,7 +82,7 @@ CI: for example, only one file starts a database transaction, and no tool takes 
 | Screens in the chat | Four React widgets over MCP Apps, chosen by the model from what the person asks |
 | Safe against attack | [SECURITY.md](./SECURITY.md): 13 risks, each with its fix and its test |
 | Proven and observable | 776 tests, 25 evaluation prompts, one structured log line per call, traces; [OBSERVABILITY.md](./OBSERVABILITY.md) |
-| Production | Staging and production, a CI pipeline with an approval before production, and a rollback |
+| Production | Staging and production, a CI pipeline with an approval before production, and a rollback, tried on 19 December 2026 ([CHANGELOG.md](./CHANGELOG.md), 0.10.2) |
 | A price | [Price](#price) below, and CLIENT.md |
 
 ## The extras, and what was left out
