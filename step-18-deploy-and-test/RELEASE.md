@@ -22,6 +22,10 @@ The learner does these by hand, because each one holds a secret or needs a brows
       as the staging checks pass.
 - [ ] **The switch, last.** The same page as the secrets, the **Variables** tab: `STEP_18_DEPLOYS` = `on`.
       Until then CI tests and builds every push and deploys nothing, so a red run always means a problem.
+- **Status on 21 December 2026: not set up, on purpose.** There is no Claude API key (no API credits), so the
+  eval gate fails closed and CI could never take a release to production, and these settings aren't in step 18's
+  submission checklist. Claude Code recommended leaving them out, and the learner follows its recommendations
+  unless they say otherwise. Step 18 releases from this computer by the manual path in section 2.
 - [ ] **Per environment, once** (Claude runs the first three, the learner the last two in their own
       terminal): the D1 auth migrations (`npm run db:auth:<mode>`), the Neon migrations
       (`npm run db:migrate:all:<mode>`), seed data and embeddings, then

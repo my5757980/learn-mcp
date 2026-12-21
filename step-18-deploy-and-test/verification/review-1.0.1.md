@@ -88,7 +88,9 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
 - 1.0.1 went to production from this computer (`npm run deploy:production -- --gradual`), not through
   CI's approval: the fork's workflows were off until 17 December, and CI's one-time setup in
   [RELEASE.md](../RELEASE.md) (a Cloudflare token, the GitHub secrets and a `production` environment with
-  the learner as its reviewer) isn't done yet. The next release should go through CI.
+  the learner as its reviewer) isn't done. It is left out on purpose: without a Claude API key the eval gate
+  fails closed, so CI can't take a release to production (RELEASE.md, "One-time setup"). Step 18's releases
+  use the manual path in RELEASE.md section 2.
 - RELEASE.md's manual path asks for the TEST-PLAN.md pass on staging, before production. For 1.0.1 it ran
   on production, after the release. 1.0.1 changed nothing that a client sees, so nobody was at risk, but the
   next release that changes a tool should run the pass on staging first.
