@@ -1,0 +1,98 @@
+# Review of release 1.0.1
+
+Claude Code reviewed release 1.0.1 on 21 December 2026 against [REVIEW.md](../REVIEW.md), as the learner
+approved it that day. Claude Code reviews and reports. Only the learner approves production.
+
+**Result: not verified yet.** No finding in the code is open. Three required checks haven't run on this
+release (rules 5.1, 5.2 and 5.4), and each counts as a blocking finding until it has. No release goes to
+production until they have run and this review is updated.
+
+## What is released
+
+- **Version 1.0.1**, a patch: for clients, only `serverInfo` reports the new version
+  ([CHANGELOG.md](../CHANGELOG.md)). It has been on production since 13 December 2026, when it rehearsed the
+  gradual rollout and the rollback ([NOTES.md](../NOTES.md), "Practice rollback").
+- **The commits.** 1.0.1 is `53e6fec`. The release before it is 1.0.0, and `8ae80dc` is the last commit
+  with version 1.0.0.
+- **The server code is the same today.** `git diff 53e6fec 365b48b -- step-18-deploy-and-test/src` is
+  empty. Since 1.0.1, main has added tests, scripts, the evidence files and documents, and no server code.
+  So levels 3 and 4, which still have to run against staging's 1.0.1, check the same code that main holds.
+
+### What changed from 1.0.0 to 1.0.1
+
+`git diff 8ae80dc 53e6fec -- step-18-deploy-and-test .github/workflows/step-18-release.yml`, file by file:
+
+| File | What changed | Written down in |
+| --- | --- | --- |
+| `src/version.ts`, `package.json`, `package-lock.json` | 1.0.0 becomes 1.0.1 | CHANGELOG.md |
+| `CHANGELOG.md` | The 1.0.1 entry | |
+| `environments.ts` | The IDs of the staging and production resources, in place of the `NOT_CREATED` placeholders | plan.md, section 1 |
+| `scripts/run-cf.ts`, `scripts/deploy.ts`, `scripts/rollout.ts` | They drop the `^` that npm on Windows leaves in an argument | NOTES.md, "Practice rollback"; CHANGELOG.md since this review |
+| `scripts/live-sign-in.ts` | Page requests go out the way a browser sends them, not with `fetch`, so Better Auth answers with the redirects that people get | Its code only, before this review (finding 2) |
+| `scripts/isolation-live.ts` | The orders check: a new order of company A must never reach company B. It replaces a check that compared order numbers, which repeat across companies by design | NOTES.md; CHANGELOG.md since this review (finding 2) |
+
+The workflow file didn't change between the two releases. After 1.0.1 it gained the oracle comparison in
+`staging-checks` and the switch `STEP_18_DEPLOYS` (20 December 2026).
+
+## The rules, one by one
+
+| Rule | What was looked at | Result |
+| --- | --- | --- |
+| 1.1 | The diff above, file by file | Finding 2, fixed |
+| 1.2 | The changelog's promise against the diff: the only change in `src/` is `src/version.ts`, and the rollback rehearsal is in NOTES.md | Holds |
+| 1.3 | 1.0.1 in `package.json`, `src/version.ts` and CHANGELOG.md. A patch is the right kind, since nothing changed for clients. `test/build/version.test.ts` runs in CI | Holds |
+| 1.4 | New files in `db/migrations/` and `migrations/` from 1.0.0 to today: none. The rollback from 1.0.1 to 1.0.0 ran on production on 13 December | Holds |
+| 2.1 | Changed tools, resources and pages: none | Holds |
+| 2.2 | New migrations: none. `test/tenancy/` unchanged | Holds |
+| 2.3 | `npm run isolation:staging` passed on staging's 1.0.1 before production (13 December, NOTES.md). The cross-tenant suite runs in CI, and it passed on `365b48b` (20 December), whose server code is 1.0.1's | Holds now (finding 1 for the day of the release) |
+| 2.4 | Changed files in `src/tools/`: none | Holds |
+| 2.5 | `src/imports/`, `src/events/` and `src/reports/`: unchanged | Holds |
+| 2.6 | The diff, searched for connection strings, keys, passwords, tokens and email addresses: none. `environments.ts` holds resource IDs, which aren't secrets (using one needs a Cloudflare token), and no account ID. The made-up people's passwords stay in `live-accounts.*.json`, which git ignores. No picture changed in the release. The three added after it (`claude.png`, `chatgpt.png` and `claude-connector.png`, 14 December) show made-up data only, and no account name or email address | Holds |
+| 2.7 | `environments.ts`, compared on 21 December: staging and production share no ID and no name. `test/build/environments.test.ts` runs in CI | Holds |
+| 3.1 | `npm run check:architecture` on 21 December: "all 7 rules hold" | Holds |
+| 3.2 | Commits that touch ARCHITECTURE.md or `scripts/check-architecture.sh` since 1.0.0: none | Holds |
+| 3.3 | The diff, read: no dynamic import, no binding read by a computed name, no secret passed on. The new `node:https` import is in a script that runs on the computer that releases, not in the Worker | Holds |
+| 4.1 to 4.3 | Changed input schemas, descriptions and annotations: none | Holds |
+| 4.4 | `src/security/confirm.ts` and the tools that use it: unchanged | Holds |
+| 4.5 | No name, description or schema changed, so the 30 prompts don't have to run again. The last manual pass, on production's 1.0.1 on 13 December: 29 of 30 in claude.ai and 28 of 30 in ChatGPT ([TEST-PLAN.md](../TEST-PLAN.md)) | Holds |
+| 4.6 | Renamed or removed tools or inputs: none | Holds |
+| 5.1 | VERIFICATION.md: not written yet | Finding 3, blocking |
+| 5.2 | `npm run oracle:staging`: not run yet, because the learner is still working out the answers | Finding 4, blocking |
+| 5.3 | `verification/oracle.md`: no answer yet, so none has changed | Look again when the answers are in |
+| 5.4 | `verification/browser/`: doesn't exist yet, because the browser check hasn't run | Finding 5, blocking |
+| 5.5 | VERIFICATION.md's last two sections: not written yet | Part of finding 3 |
+
+## Findings
+
+1. **Blocking on the day of the release, resolved.** A required check didn't run on 1.0.1 before it went
+   to production. `test/events/extension.test.ts` still expected version 1.0.0, so the suite would have
+   failed on `53e6fec`, and nobody saw it, because the fork's workflows were off until 17 December. What it
+   could have hidden: a broken release, for every company. Fixed on 17 December (`e789ecb`: the test reads
+   `SERVER_VERSION`), and the suite has passed in CI since then, on the same server code.
+2. **Important, fixed.** Rule 1.1: the changes to `scripts/live-sign-in.ts` and `scripts/isolation-live.ts`
+   were in neither plan.md nor the 1.0.1 changelog entry. What would happen: someone comparing the live
+   checks of 1.0.0 and 1.0.1 wouldn't know that they had become different checks. Fixed on 21 December 2026:
+   CHANGELOG.md's 1.0.1 entry now names the scripts that changed.
+3. **Blocking, open.** Rule 5.1: no VERIFICATION.md names this release's commit. What would happen: nobody,
+   the client included, could see what was checked on 1.0.1 and what wasn't.
+4. **Blocking, open.** Rule 5.2: the business answers haven't been compared on staging. What would happen:
+   a wrong total or ranking could reach a company's manager unnoticed. Next: the learner's answers in
+   `verification/oracle.md`, then `npm run oracle:staging`.
+5. **Blocking, open, raised from important.** Rule 5.4 covers the browser's pictures. The browser check
+   itself hasn't run, and RELEASE.md section 2 requires it, so it counts as blocking. What would happen: a
+   widget that shows a wrong figure, or doesn't load, would go unseen.
+
+## Outside the rules
+
+- 1.0.1 went to production from this computer (`npm run deploy:production -- --gradual`), not through
+  CI's approval: the fork's workflows were off until 17 December, and CI's one-time setup in
+  [RELEASE.md](../RELEASE.md) (a Cloudflare token, the GitHub secrets and a `production` environment with
+  the learner as its reviewer) isn't done yet. The next release should go through CI.
+- RELEASE.md's manual path asks for the TEST-PLAN.md pass on staging, before production. For 1.0.1 it ran
+  on production, after the release. 1.0.1 changed nothing that a client sees, so nobody was at risk, but the
+  next release that changes a tool should run the pass on staging first.
+
+## Next
+
+When findings 3 to 5 are closed, this review is updated with their results, and the learner decides
+whether 1.0.1 counts as verified.
