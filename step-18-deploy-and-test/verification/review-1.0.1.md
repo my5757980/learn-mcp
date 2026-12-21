@@ -44,7 +44,7 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
 | 1.4 | New files in `db/migrations/` and `migrations/` from 1.0.0 to today: none. The rollback from 1.0.1 to 1.0.0 ran on production on 13 December | Holds |
 | 2.1 | Changed tools, resources and pages: none | Holds |
 | 2.2 | New migrations: none. `test/tenancy/` unchanged | Holds |
-| 2.3 | `npm run isolation:staging` passed on staging's 1.0.1 before production (13 December, NOTES.md). The cross-tenant suite runs in CI, and it passed on `365b48b` (20 December), whose server code is 1.0.1's | Holds now (finding 1 for the day of the release) |
+| 2.3 | `npm run isolation:staging` passed on staging's 1.0.1 before production (13 December, NOTES.md). The cross-tenant suite runs in CI's `test` job, which passed on `f0d4631` (20 December, run 50588199803); main's step 18 is the same, and its server code is 1.0.1's | Holds now (finding 1 for the day of the release) |
 | 2.4 | Changed files in `src/tools/`: none | Holds |
 | 2.5 | `src/imports/`, `src/events/` and `src/reports/`: unchanged | Holds |
 | 2.6 | The diff, searched for connection strings, keys, passwords, tokens and email addresses: none. `environments.ts` holds resource IDs, which aren't secrets (using one needs a Cloudflare token), and no account ID. The made-up people's passwords stay in `live-accounts.*.json`, which git ignores. No picture changed in the release. The three added after it (`claude.png`, `chatgpt.png` and `claude-connector.png`, 14 December) show made-up data only, and no account name or email address | Holds |
@@ -68,7 +68,8 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
    to production. `test/events/extension.test.ts` still expected version 1.0.0, so the suite would have
    failed on `53e6fec`, and nobody saw it, because the fork's workflows were off until 17 December. What it
    could have hidden: a broken release, for every company. Fixed on 17 December (`e789ecb`: the test reads
-   `SERVER_VERSION`), and the suite has passed in CI since then, on the same server code.
+   `SERVER_VERSION`), and CI's `test` job has passed since then on the same server code (17 December, run
+   50019263634; 20 December, run 50588199803).
 2. **Important, fixed.** Rule 1.1: the changes to `scripts/live-sign-in.ts` and `scripts/isolation-live.ts`
    were in neither plan.md nor the 1.0.1 changelog entry. What would happen: someone comparing the live
    checks of 1.0.0 and 1.0.1 wouldn't know that they had become different checks. Fixed on 21 December 2026:
