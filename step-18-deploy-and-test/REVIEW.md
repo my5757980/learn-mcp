@@ -3,7 +3,8 @@
 Every release is reviewed against these rules before the learner approves production
 ([RELEASE.md](RELEASE.md), section 2). Claude Code reviews and reports. It doesn't approve: only the learner does.
 
-**Status:** waiting for the learner's approval.
+**Status:** approved by the learner on 21 December 2026, with no changes ("rules manzoor"). Before approving,
+they read a summary of these rules in Roman Urdu that Claude Code wrote for them.
 
 ## How to review a release
 
