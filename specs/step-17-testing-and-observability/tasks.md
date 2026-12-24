@@ -67,7 +67,9 @@
 - [x] T019 `scripts/live-sign-in.ts`; two made-up companies with the seed rows; `npm run oracle:rows`.
 - [x] T020 `scripts/oracle-cases.ts` with its tests, `scripts/oracle.ts`, and `verification/oracle.md` with
   ten questions and no answers; the spreadsheet for the learner.
-- [ ] T021 (L) Work out every answer in Google Sheets and say how.
-- [ ] T022 Run the comparison; list every mismatch and stop until the learner has read them.
-- [ ] T023 The browser check in claude.ai as both made-up managers; the learner signs in (L).
+- [x] T021 (L) Work out every answer in Google Sheets and say how. (24 December, with help that oracle.md
+  describes.)
+- [x] T022 Run the comparison; list every mismatch and stop until the learner has read them. (No mismatch.)
+- [x] T023 The browser check in claude.ai as both made-up managers and the staff member; the learner signs in
+  (L). (One mismatch, O06: the learner agreed to name the months in the question.)
 - [ ] T024 VERIFICATION.md, NOTES.md, the scans, CI; push to the fork without moving the tag.

@@ -3,9 +3,11 @@
 Claude Code reviewed release 1.0.1 on 21 December 2026 against [REVIEW.md](../REVIEW.md), as the learner
 approved it that day. Claude Code reviews and reports. Only the learner approves production.
 
-**Result: not verified yet.** No finding in the code is open. Three required checks haven't run on this
-release (rules 5.1, 5.2 and 5.4), and each counts as a blocking finding until it has. No release goes to
-production until they have run and this review is updated.
+**Result on 24 December 2026: no blocking finding is open.** On 21 December three required checks hadn't run on
+this release (rules 5.1, 5.2 and 5.4), and each counted as a blocking finding. They ran on 24 December, and
+findings 3 to 5 are closed. Those checks also found one important thing, the free plan's limit (finding 7), which
+the learner has to accept with a date for the fix. The learner decides whether 1.0.1 counts as verified ("The
+learner's decision", below).
 
 ## What is released
 
@@ -16,7 +18,8 @@ production until they have run and this review is updated.
   with version 1.0.0.
 - **The server code is the same today.** `git diff 53e6fec 365b48b -- step-18-deploy-and-test/src` is
   empty. Since 1.0.1, main has added tests, scripts, the evidence files and documents, and no server code.
-  So levels 3 and 4, which still have to run against staging's 1.0.1, check the same code that main holds.
+  So levels 3 and 4, which run against staging's 1.0.1, check the same code that main holds.
+  (Still so on 24 December, at `0ac042d`.)
 
 ### What changed from 1.0.0 to 1.0.1
 
@@ -56,11 +59,11 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
 | 4.4 | `src/security/confirm.ts` and the tools that use it: unchanged | Holds |
 | 4.5 | No name, description or schema changed, so the 30 prompts don't have to run again. The last manual pass, on production's 1.0.1 on 13 December: 29 of 30 in claude.ai and 28 of 30 in ChatGPT ([TEST-PLAN.md](../TEST-PLAN.md)) | Holds |
 | 4.6 | Renamed or removed tools or inputs: none | Holds |
-| 5.1 | VERIFICATION.md: not written yet | Finding 3, blocking |
-| 5.2 | `npm run oracle:staging`: not run yet, because the learner is still working out the answers | Finding 4, blocking |
-| 5.3 | `verification/oracle.md`: no answer yet, so none has changed | Look again when the answers are in |
-| 5.4 | `verification/browser/`: doesn't exist yet, because the browser check hasn't run | Finding 5, blocking |
-| 5.5 | VERIFICATION.md's last two sections: not written yet | Part of finding 3 |
+| 5.1 | [VERIFICATION.md](../VERIFICATION.md) names `53e6fec`. Levels 3 and 4 ran on staging's 1.0.1. Levels 1 and 2 ran in CI on `0ac042d`: the same server code, with the test of finding 1 repaired | Holds since 24 December (finding 3) |
+| 5.2 | `npm run oracle:staging` on 24 December: 10 of 10 cases match, and the wrong answer is caught ([oracle-results.staging.md](./oracle-results.staging.md)) | Holds since 24 December (finding 4) |
+| 5.3 | `verification/oracle.md`: the learner's first answers went in on 24 December, before the server was asked, and none has changed since. Two questions (O06 and O09) got clearer words that day | Holds |
+| 5.4 | `verification/browser/`: 12 pictures from staging, looked at one by one: made-up people only, no account name or email address, and each shows what [results.md](./browser/results.md) says | Holds since 24 December (finding 5) |
+| 5.5 | VERIFICATION.md's last two sections: written, with the one mismatch and what it doesn't prove | Holds since 24 December |
 
 ## Findings
 
@@ -74,14 +77,26 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
    were in neither plan.md nor the 1.0.1 changelog entry. What would happen: someone comparing the live
    checks of 1.0.0 and 1.0.1 wouldn't know that they had become different checks. Fixed on 21 December 2026:
    CHANGELOG.md's 1.0.1 entry now names the scripts that changed.
-3. **Blocking, open.** Rule 5.1: no VERIFICATION.md names this release's commit. What would happen: nobody,
-   the client included, could see what was checked on 1.0.1 and what wasn't.
-4. **Blocking, open.** Rule 5.2: the business answers haven't been compared on staging. What would happen:
-   a wrong total or ranking could reach a company's manager unnoticed. Next: the learner's answers in
-   `verification/oracle.md`, then `npm run oracle:staging`.
-5. **Blocking, open, raised from important.** Rule 5.4 covers the browser's pictures. The browser check
-   itself hasn't run, and RELEASE.md section 2 requires it, so it counts as blocking. What would happen: a
-   widget that shows a wrong figure, or doesn't load, would go unseen.
+3. **Blocking, closed on 24 December.** Rule 5.1: no VERIFICATION.md named this release's commit. What would
+   happen: nobody, the client included, could see what was checked on 1.0.1 and what wasn't. It is written now.
+4. **Blocking, closed on 24 December.** Rule 5.2: the business answers hadn't been compared on staging. What
+   would happen: a wrong total or ranking could reach a company's manager unnoticed. The learner's answers went
+   into `verification/oracle.md`, and all ten match.
+5. **Blocking, raised from important, closed on 24 December.** Rule 5.4 covers the browser's pictures. The
+   browser check itself hadn't run, and RELEASE.md section 2 requires it, so it counted as blocking. What would
+   happen: a widget that shows a wrong figure, or doesn't load, would go unseen. It ran, and all eight screens
+   match.
+6. **Minor, fixed on 24 December.** Two questions of the oracle said "in the whole year", and Claude and the
+   spreadsheet took that for different months. What would happen: a person who asks that way gets the calendar
+   year, which the answer says. The learner agreed that the question was at fault. O06 and O09 now name the
+   months (VERIFICATION.md, "What failed and what I changed").
+
+7. **Important, open.** No rule names it: Cloudflare's free plan allows 10 ms of CPU a request, and this server uses
+   20 to 50. Cloudflare lets that pass now and then, and stops requests with 503 when it happens all the time, as it
+   did on staging after some 370 requests in an hour on 24 December (VERIFICATION.md). Production is on the same
+   plan. What would happen: on a busy day, a company's people get an error page at sign-in, or a tool that doesn't
+   answer. No data is lost, and no answer is wrong. The fix: the Workers Paid plan ($5 a month), before the first
+   paying customer.
 
 ## Outside the rules
 
@@ -95,7 +110,6 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
   on production, after the release. 1.0.1 changed nothing that a client sees, so nobody was at risk, but the
   next release that changes a tool should run the pass on staging first.
 
-## Next
+## The learner's decision
 
-When findings 3 to 5 are closed, this review is updated with their results, and the learner decides
-whether 1.0.1 counts as verified.
+Not made yet.

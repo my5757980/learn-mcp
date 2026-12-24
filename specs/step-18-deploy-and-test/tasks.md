@@ -52,7 +52,9 @@
 (L) marks what only the learner does.
 
 - [x] T018 The oracle scripts and their tests from step 17, with the mode; staging's rows are the same.
-- [ ] T019 The gate in RELEASE.md; REVIEW.md, approved by the learner (L).
-- [ ] T020 The comparison on staging, after step 17's answers are in; mismatches first to the learner.
-- [ ] T021 The browser check in claude.ai on staging as both made-up managers; the learner signs in (L).
+- [x] T019 The gate in RELEASE.md; REVIEW.md, approved by the learner (L). (21 December.)
+- [x] T020 The comparison on staging, after step 17's answers are in; mismatches first to the learner. (No
+  mismatch.)
+- [x] T021 The browser check in claude.ai on staging as both made-up managers and the staff member; the learner
+  signs in (L).
 - [ ] T022 The review of release 1.0.1 against REVIEW.md; VERIFICATION.md; NOTES.md; scans; CI; push.

@@ -194,6 +194,18 @@ The runs left test data in company A: orders #1202 to #1211, invitations for ali
 that expire on 15 December, two imports, two approved 2026 reports, the `returns-2026` document and
 the 500,000 target. The currency is back to PKR.
 
+## Verification of release 1.0.1 (added on 24 December 2026)
+
+The bootcamp asks for the oracle comparison and the browser check on staging before every release, and for
+rules that each release is reviewed against. Both came after 1.0.1 had gone out, so I had them run on
+staging's 1.0.1 afterwards:
+
+- [VERIFICATION.md](./VERIFICATION.md): on staging, 10 of 10 business answers match, and all eight screens
+  that claude.ai showed have the right figures. It also says what failed and what this doesn't prove.
+- [REVIEW.md](./REVIEW.md) and [verification/review-1.0.1.md](./verification/review-1.0.1.md): the rules, which I
+  approved, and Claude Code's review of 1.0.1 against them.
+- [RELEASE.md](./RELEASE.md), section 2: from the next release on, all of this comes before production.
+
 ## Screenshots
 
 - [claude.png](./claude.png): claude.ai on production running M02, the `get_sales_summary` call and

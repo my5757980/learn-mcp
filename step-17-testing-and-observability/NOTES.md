@@ -47,7 +47,8 @@ configurations (query caching off). On top of step 16 it adds:
 | Logs and spans | `observability/observability` (`errorTypeOf`, a failed span) | `observability/observability` (a member's calls and their spans) | no other company's or person's data in a line | — | this is what they test |
 
 The test files are named without `test/` and `.test.ts`. 121 Workers files (the two in `test/evals/`
-check the eval set and its scorer) and 16 Node files.
+check the eval set and its scorer) and 16 Node files. (Since 20 December 2026 there are 17: the oracle's
+cases and match rule have tests in `test/build/oracle-cases.test.ts`.)
 
 ## Architecture check
 
@@ -182,6 +183,21 @@ In the Cloudflare dashboard (Workers & Pages, `learn-mcp-step-17`), on 12 Decemb
   time 1.2 s. The only outbound hosts were chatgpt.com and claude.ai, because the server fetches each
   client's OAuth client document. The dashboard counts only failed invocations as errors. A tool's
   error result is a successful HTTP answer, so it shows only in the logs (`outcome`, `errorType`).
+
+## Verification at four levels (added on 24 December 2026)
+
+The bootcamp added this check after the step was tagged. [VERIFICATION.md](./VERIFICATION.md) has the four
+levels with their evidence, what failed, and what it doesn't prove. In short:
+
+- **The answers are right.** The learner worked out ten business answers in a spreadsheet from the seed rows,
+  with a lot of help from Claude Code ([oracle.md](./verification/oracle.md) says how much), before anyone asked
+  the server. `npm run oracle` compares them with the tools' results: 10 of 10 match, and a wrong answer put in
+  on purpose is caught.
+- **The screens are right.** Claude Code asked the questions in claude.ai through Playwright, as the three made-up
+  people whom the learner had signed in. All nine screens show the oracle's figures
+  ([results.md](./verification/browser/results.md)).
+- **What it found.** "The whole year" meant different months to Claude and to the spreadsheet. No test had shown
+  that, because the tests send exact months. Two questions now name their months.
 
 ## Screenshots
 
