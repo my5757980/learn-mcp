@@ -90,10 +90,9 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
    spreadsheet took that for different months. What would happen: a person who asks that way gets the calendar
    year, which the answer says. The learner agreed that the question was at fault. O06 and O09 now name the
    months (VERIFICATION.md, "What failed and what I changed").
-
 7. **Important, open.** No rule names it: Cloudflare's free plan allows 10 ms of CPU a request, and this server uses
    20 to 50. Cloudflare lets that pass now and then, and stops requests with 503 when it happens all the time, as it
-   did on staging after some 370 requests in an hour on 24 December (VERIFICATION.md). Production is on the same
+   did on staging after some 350 requests in an hour on 24 December (VERIFICATION.md). Production is on the same
    plan. What would happen: on a busy day, a company's people get an error page at sign-in, or a tool that doesn't
    answer. No data is lost, and no answer is wrong. The fix: the Workers Paid plan ($5 a month), before the first
    paying customer.

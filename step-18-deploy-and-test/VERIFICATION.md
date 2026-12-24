@@ -30,11 +30,11 @@ holds the same seed rows, so the answers are the same.
   question was at fault, not the server. O06 and O09 now name the months, and both match. No code and no answer changed.
 - **Cloudflare's free plan stopped some requests.** It [allows 10 ms of CPU a
   request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and lets a Worker go over that only now
-  and then. This server uses about 20 ms for a tool call and 50 for checking a password. After some 370 requests to
-  staging in an hour, all of them from these checks, three runs of the comparison in a row stopped at the sign-in with
-  503 (`exceededCpu` in the logs), and it had to be run again later. No answer was wrong, but a person would have seen
-  an error page. Nothing changed yet: the fix is Cloudflare's paid plan, $5 a month, before the first paying customer
-  (finding 7 of the review).
+  and then. This server uses about 20 ms for a tool call and 50 for checking a password. After some 350 requests to
+  staging in an hour, all of them from these checks, four runs of the comparison in a row stopped while signing in, each
+  with a 503 (`exceededCpu` in the logs). After 15 quiet minutes the fifth one passed. No answer was wrong, but a person
+  would have seen an error page. Nothing changed yet: the fix is Cloudflare's paid plan, $5 a month, before the first
+  paying customer (finding 7 of the review).
 - **A test failed unseen on the day of the release.** It still expected version 1.0.0, and the fork's CI was off until
   17 December. It is fixed, and the review has it as finding 1.
 - **One eval prompt fails in claude.ai and two in ChatGPT:** M08 in both, and M14 in ChatGPT. M14's tool can't finish
@@ -51,6 +51,6 @@ holds the same seed rows, so the answers are the same.
   only tried on 13 December, on production and without the oracle, and the report ended before anyone could see that
   screen running ([TEST-PLAN.md](./TEST-PLAN.md), section 4).
 - **Real customers.** The companies are made up and hold about 200 orders each. Nothing here is about a large company,
-  many people at once, or months of real use, and the free plan's limit above says that a busy day would fail.
+  many people at once, or months of real use, and on the free plan a busy hour can end in error pages (above).
 - **An oracle without Claude Code.** No answer came from the server's code, but Claude Code made the spreadsheet and
   its guide ([oracle.md](./verification/oracle.md)).

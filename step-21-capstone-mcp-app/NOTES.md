@@ -296,7 +296,7 @@ will say what the shopkeeper thought of it.
   the next ones are nearly all margin.
 - Today it runs on the free plans, which is enough for testing. With a paying shop it moves to the paid ones, since
   the free plans stop a project that passes their limits. That has happened once: on 24 December Cloudflare stopped
-  sign-ins on step 18's staging, after some 370 requests in an hour
+  sign-ins on step 18's staging, after some 350 requests in an hour
   ([VERIFICATION.md](../step-18-deploy-and-test/VERIFICATION.md)).
 
 Sources: step 20's [BILLING.md](../step-20-billing-and-distribution/BILLING.md) for the Cloudflare price and the

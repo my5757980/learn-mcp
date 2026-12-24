@@ -1,6 +1,6 @@
 # The last comparison of staging with the oracle
 
-Written by `npm run oracle:staging` on 2026-12-24 06:30 UTC, at commit c0eecc5, against
+Written by `npm run oracle:staging` on 2026-12-24 08:05 UTC, at commit b613f08, against
 https://learn-mcp-step-18-staging.yaseen-fde3.workers.dev/mcp. The server's answers are its tools' structured results.
 
 | ID | Asked as | Tool | Oracle | Server | Result |
