@@ -22,7 +22,10 @@ worked out without the server. The comparison is level 4 of
   same order in a ranking, the same names in a list, and the same count. Capital letters, extra spaces and
   the commas in a number don't count. "none" means that the right answer is nothing.
 - **Who decided.** On 20 December 2026 the learner chose the spreadsheet and the match rule, and left the
-  choice of the questions to Claude Code's recommendation.
+  choice of the questions to Claude Code's recommendation. On 24 December they agreed to name the months in
+  O06 and O09, which said "in the whole year" before: in the browser check, Claude took that for January to
+  December 2026. The answers didn't change, because they always came from all 400 rows, December 2025 to
+  November 2026.
 
 Company A and company B are two made-up companies on this step's live server. Both hold the same seed rows
 and nothing else, except for company A's orders from December 2026 on, which question O10 is about.
@@ -34,10 +37,10 @@ and nothing else, except for company A's orders from December 2026 on, which que
 | O03 | Company A's manager | How much money did Black Tea 950g (P-07) bring in from January to June 2026? | One product whose price changed on 1 June: each order keeps the price it was sold at | 80,750.00 | `=SUMIFS(Sales!$J$2:$J$401,Sales!$E$2:$E$401,"p-07",Sales!$B$2:$B$401,">="&DATE(2026,1,1),Sales!$B$2:$B$401,"<="&DATE(2026,6,30))`, from example 2 (Sugar 1kg, February to April), with the learner's product code and dates |
 | O04 | Company A's manager | How much did our customers in Karachi buy from January to March 2026? | A total by the customer's city | 67,440.00 | `=SUMIFS(Sales!$J$2:$J$401,Sales!$D$2:$D$401,"Karachi",Sales!$B$2:$B$401,">="&DATE(2026,1,1),Sales!$B$2:$B$401,"<="&DATE(2026,3,31))`, from example 3 (Lahore, April and May), with the learner's city and dates |
 | O05 | Company A's manager | Who were our top 3 customers by money from January to June 2026? | A ranking of customers | Erum Shah: 57,205.00; Usman Ghani: 52,530.00; Bushra Kazmi: 37,605.00 | The `Customers` tab: `=SUMIFS(Sales!$J$2:$J$401,Sales!$C$2:$C$401,A2,Sales!$B$2:$B$401,">="&DATE(2026,1,1),Sales!$B$2:$B$401,"<="&DATE(2026,6,30))` for each of the 32 customers, from example 5 (one customer in May), then sorted from high to low |
-| O06 | Company A's manager | Which 3 products brought in the most money in the whole year? | A ranking of products | Black Tea 950g: 154,800.00; Cooking Oil 5L: 143,100.00; Instant Coffee 100g: 84,550.00 | The `Products` tab: `=SUMIFS(Sales!$J$2:$J$401,Sales!$E$2:$E$401,A2)` for each of the 27 products, from example 4 (Sugar 1kg), then sorted from high to low |
+| O06 | Company A's manager | Which 3 products brought in the most money from December 2025 to November 2026? | A ranking of products | Black Tea 950g: 154,800.00; Cooking Oil 5L: 143,100.00; Instant Coffee 100g: 84,550.00 | The `Products` tab: `=SUMIFS(Sales!$J$2:$J$401,Sales!$E$2:$E$401,A2)` for each of the 27 products, from example 4 (Sugar 1kg), then sorted from high to low |
 | O07 | Company A's staff | How many orders did we get on 31 October 2026? | A date edge: the last day of a month | 1 | `=IFERROR(ROWS(UNIQUE(FILTER(Sales!$A$2:$A$401,Sales!$B$2:$B$401=DATE(2026,10,31)))),0)`, from an example that counted the orders of 4 May, with the learner's date |
 | O08 | Company A's manager | What were our sales in November 2025? | An empty result: the month before the first order | none | Read from the rows: the list starts on 1 December 2025. The learner answered "nahi" (no) when asked whether it holds a sale in November 2025 |
-| O09 | Company A's manager | Which products did we not sell at all in the whole year? | What is missing from the rows | Honey 500g; Hand Sanitizer 500ml | `=TEXTJOIN("; ",TRUE,FILTER(Products!$B$2:$B$28,Products!$D$2:$D$28=0))`, from an example that named the products over 50,000, with the learner's condition |
+| O09 | Company A's manager | Which products did we not sell at all from December 2025 to November 2026? | What is missing from the rows | Honey 500g; Hand Sanitizer 500ml | `=TEXTJOIN("; ",TRUE,FILTER(Products!$B$2:$B$28,Products!$D$2:$D$28=0))`, from an example that named the products over 50,000, with the learner's condition |
 | O10 | Company B's manager | Which orders did Company A get since 1 December 2026? | Another company's data: the answer must be none, although company A has orders then | none | No row can answer this one. The learner answered "nahi" (no) when asked whether one shop's manager should see another shop's orders |
 
 ## A case that must not match
