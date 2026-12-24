@@ -88,6 +88,7 @@ only with the owner's connection, never through the server.
 | An import never started | `event` = `import.send_failed` | The queue didn't take the pieces, and nothing was saved; the same confirmation works when the queue is back |
 | A screen is empty, or the model picked odd parts of the dashboard | `event` = `dashboard.shown` | The parts and the days the model chose |
 | A client can't finish connecting | The trace of `POST /api/auth/oauth2/token` or `/oauth2/register` | A 429 on `/oauth2/register`: five app registrations a minute from one address. D1 spans show how long each step took |
+| An error page, or an app that says the server answered 503 | The Worker's metrics: requests with the outcome "Exceeded CPU Time Limits" (`exceededCpu` in the logs) | Cloudflare's free plan [allows 10 ms of CPU a request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and lets a Worker go over it only now and then. A request here takes 12 to 108 ms (24 December), so a busy hour gets some of them stopped. Waiting helps; the fix is the Workers Paid plan |
 | A call is slow | The trace | Which span took the time: `neon.transaction`, a D1 call or the queue send |
 
 ## What never goes in a log line or a span

@@ -118,6 +118,8 @@ For an hour after a release, and at each rollout step. [OBSERVABILITY.md](OBSERV
 - [ ] **Speed:** the `ms` of `tool.audit`, and the traces' `neon.transaction` spans, against the last release.
 - [ ] **Imports:** `import.piece.failed` and `import.piece.gave_up` lines, and the dead-letter queue's backlog.
 - [ ] **Confirmations and limits:** `confirmation.refused` and `limits.unreachable` lines.
+- [ ] **Cloudflare's own limit:** requests stopped as `exceededCpu` in the Worker's metrics. On the free plan a busy
+      hour causes them (OBSERVABILITY.md, "Common failures").
 
 ## 6. Roll back
 

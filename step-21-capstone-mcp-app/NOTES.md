@@ -259,6 +259,7 @@ The shop pays for its own Claude or ChatGPT plan.
 - Orders go to suppliers only when a person sends the message. Nothing is emailed or ordered automatically.
 - No barcode scanner, no accounting and no payments to suppliers. Stock is valued at the supplier's current price.
 - An import takes up to 1,000 rows. The shop can send more than one.
+- On Cloudflare's free plan a very busy hour can end in error pages for a while ("Price", below).
 - In an app without forms, the two-call fallback trusts the model to ask the person first
   ([SECURITY.md](./SECURITY.md), section 5).
 - A short question that doesn't name the shop depends on the model. Since 0.10.1 Haiku 5.5 has answered them from
@@ -294,7 +295,9 @@ will say what the shopkeeper thought of it.
 - So all shops together cost at most about $25 a month, until they need a bigger compute. One shop pays for that;
   the next ones are nearly all margin.
 - Today it runs on the free plans, which is enough for testing. With a paying shop it moves to the paid ones, since
-  the free plans stop a project that passes their limits.
+  the free plans stop a project that passes their limits. That has happened once: on 24 December Cloudflare stopped
+  sign-ins on step 18's staging, after some 370 requests in an hour
+  ([VERIFICATION.md](../step-18-deploy-and-test/VERIFICATION.md)).
 
 Sources: step 20's [BILLING.md](../step-20-billing-and-distribution/BILLING.md) for the Cloudflare price and the
 working, and [Neon's plans](https://neon.com/docs/introduction/plans).
