@@ -72,4 +72,4 @@
 - [x] T022 Run the comparison; list every mismatch and stop until the learner has read them. (No mismatch.)
 - [x] T023 The browser check in claude.ai as both made-up managers and the staff member; the learner signs in
   (L). (One mismatch, O06: the learner agreed to name the months in the question.)
-- [ ] T024 VERIFICATION.md, NOTES.md, the scans, CI; push to the fork without moving the tag.
+- [x] T024 VERIFICATION.md, NOTES.md, the scans, CI; push to the fork without moving the tag.

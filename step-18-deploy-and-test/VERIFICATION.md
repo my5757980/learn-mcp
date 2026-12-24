@@ -34,7 +34,7 @@ holds the same seed rows, so the answers are the same.
   staging in an hour, all of them from these checks, four runs of the comparison in a row stopped while signing in, each
   with a 503 (`exceededCpu` in the logs). After 15 quiet minutes the fifth one passed. No answer was wrong, but a person
   would have seen an error page. Nothing changed yet: the fix is Cloudflare's paid plan, $5 a month, before the first
-  paying customer (finding 7 of the review).
+  paying customer. The learner accepted the limit until 17 January 2027 (finding 7 of the review).
 - **A test failed unseen on the day of the release.** It still expected version 1.0.0, and the fork's CI was off until
   17 December. It is fixed, and the review has it as finding 1.
 - **One eval prompt fails in claude.ai and two in ChatGPT:** M08 in both, and M14 in ChatGPT. M14's tool can't finish

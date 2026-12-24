@@ -3,11 +3,11 @@
 Claude Code reviewed release 1.0.1 on 21 December 2026 against [REVIEW.md](../REVIEW.md), as the learner
 approved it that day. Claude Code reviews and reports. Only the learner approves production.
 
-**Result on 24 December 2026: no blocking finding is open.** On 21 December three required checks hadn't run on
-this release (rules 5.1, 5.2 and 5.4), and each counted as a blocking finding. They ran on 24 December, and
-findings 3 to 5 are closed. Those checks also found one important thing, the free plan's limit (finding 7), which
-the learner has to accept with a date for the fix. The learner decides whether 1.0.1 counts as verified ("The
-learner's decision", below).
+**Result on 24 December 2026: no blocking finding is open, and the learner counts 1.0.1 as verified.** On
+21 December three required checks hadn't run on this release (rules 5.1, 5.2 and 5.4), and each counted as a
+blocking finding. They ran on 24 December, and findings 3 to 5 are closed. Those checks also found one important
+thing, the free plan's limit (finding 7), which the learner accepted until 17 January 2027 ("The learner's
+decision", below).
 
 ## What is released
 
@@ -90,12 +90,12 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
    spreadsheet took that for different months. What would happen: a person who asks that way gets the calendar
    year, which the answer says. The learner agreed that the question was at fault. O06 and O09 now name the
    months (VERIFICATION.md, "What failed and what I changed").
-7. **Important, open.** No rule names it: Cloudflare's free plan allows 10 ms of CPU a request, and this server uses
-   20 to 50. Cloudflare lets that pass now and then, and stops requests with 503 when it happens all the time, as it
-   did on staging after some 350 requests in an hour on 24 December (VERIFICATION.md). Production is on the same
-   plan. What would happen: on a busy day, a company's people get an error page at sign-in, or a tool that doesn't
-   answer. No data is lost, and no answer is wrong. The fix: the Workers Paid plan ($5 a month), before the first
-   paying customer.
+7. **Important, accepted by the learner until 17 January 2027.** No rule names it: Cloudflare's free plan allows
+   10 ms of CPU a request, and this server uses 20 to 50. Cloudflare lets that pass now and then, and stops
+   requests with 503 when it happens all the time, as it did on staging after some 350 requests in an hour on
+   24 December (VERIFICATION.md). Production is on the same plan. What would happen: on a busy day, a company's
+   people get an error page at sign-in, or a tool that doesn't answer. No data is lost, and no answer is wrong.
+   The fix: the Workers Paid plan ($5 a month), before the first paying customer.
 
 ## Outside the rules
 
@@ -111,4 +111,12 @@ The workflow file didn't change between the two releases. After 1.0.1 it gained 
 
 ## The learner's decision
 
-Not made yet.
+Made on 24 December 2026, in the chat. Claude Code had told the learner, in Roman Urdu, that all the app's answers
+match theirs, that the app runs on the free plan and can stop for a while when very many people use it, that nothing
+has to be paid now, and that they would look at it again on 17 January. Then it asked whether the report may say
+"app theek hai, abhi free hi chalegi" (the app is fine, and it stays on the free plan for now). The learner
+answered "haaaaa" (yes). So:
+
+- **Release 1.0.1 counts as verified.**
+- **Finding 7 is accepted until 17 January 2027.** On that day the learner decides again. Claude Code's advice
+  stays the same: the paid plan before the first paying customer.

@@ -203,7 +203,9 @@ staging's 1.0.1 afterwards:
 - [VERIFICATION.md](./VERIFICATION.md): on staging, 10 of 10 business answers match, and all eight screens
   that claude.ai showed have the right figures. It also says what failed and what this doesn't prove.
 - [REVIEW.md](./REVIEW.md) and [verification/review-1.0.1.md](./verification/review-1.0.1.md): the rules, which I
-  approved, and Claude Code's review of 1.0.1 against them.
+  approved, and Claude Code's review of 1.0.1 against them. On 24 December I decided that 1.0.1 counts as
+  verified, and accepted one thing that the checks found until 17 January 2027: on Cloudflare's free plan a very
+  busy hour can get requests stopped.
 - [RELEASE.md](./RELEASE.md), section 2: from the next release on, all of this comes before production.
 
 ## Screenshots

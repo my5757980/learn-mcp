@@ -57,4 +57,4 @@
   mismatch.)
 - [x] T021 The browser check in claude.ai on staging as both made-up managers and the staff member; the learner
   signs in (L).
-- [ ] T022 The review of release 1.0.1 against REVIEW.md; VERIFICATION.md; NOTES.md; scans; CI; push.
+- [x] T022 The review of release 1.0.1 against REVIEW.md; VERIFICATION.md; NOTES.md; scans; CI; push.
