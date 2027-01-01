@@ -89,6 +89,9 @@ npm test               # 502 tests in 32 files, in the Workers runtime, on a thr
   that port is taken. It logs in by trust on that address only, and keeps its cluster in the temp
   folder between runs. Every run makes a fresh `stockroom_test` database and applies the
   migrations with the same runner as `db:migrate`. No Neon branch and no password are involved.
+- **On Ubuntu**, run the tests from `main`. At this step's tag the test server can't start there: it keeps
+  Ubuntu's own socket folder, where a usual user can't write. Found and fixed on 1 January 2027, when
+  Claude Code ran every step's tests from a fresh clone on GitHub's Linux machines.
 - **The roles mirror Neon's.** `stockroom_owner` stands in for `neondb_owner` and bypasses the
   rules, so no test treats it as the Worker. `matrix_writer` makes the data matrix's writes under
   the rules, and the migrations make `stockroom_app` as they do on Neon.

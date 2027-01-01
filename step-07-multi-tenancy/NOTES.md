@@ -712,6 +712,9 @@ From `step-07-multi-tenancy/`:
 - `npm run dev` serves the Worker on http://localhost:8787, for the MCP Inspector at `/mcp`.
 - `npm run typecheck`, and `npm test`, or `npx vitest run <file>` one file at a time on a small
   computer. Never two test runs at once: they share the local test database.
+- **On Ubuntu**, run the tests from `main`. At this step's tag the test server can't start there: it keeps
+  Ubuntu's own socket folder, where a usual user can't write. Found and fixed on 1 January 2027, when
+  Claude Code ran every step's tests from a fresh clone on GitHub's Linux machines.
 - `npm run deploy` publishes `learn-mcp-step-07`, only with the learner's yes.
 
 ## Known limits

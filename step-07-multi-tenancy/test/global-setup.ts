@@ -121,8 +121,11 @@ export default async function setup(): Promise<() => Promise<void>> {
   }
   // A server left running by an interrupted run would hold the port, so stop it first.
   await runProgram(pgCtl, ["stop", "-D", CLUSTER, "-m", "fast"]).catch(() => {});
+  // Ubuntu's PostgreSQL puts its socket in /var/run/postgresql, where a usual user can't write, so
+  // elsewhere than Windows the socket goes in the cluster folder. The tests connect over TCP either way.
+  const socket = process.platform === "win32" ? "" : ` -k ${CLUSTER}`;
   try {
-    await runProgram(pgCtl, ["start", "-w", "-D", CLUSTER, "-l", log, "-o", `-p ${PORT} -h 127.0.0.1`]);
+    await runProgram(pgCtl, ["start", "-w", "-D", CLUSTER, "-l", log, "-o", `-p ${PORT} -h 127.0.0.1${socket}`]);
   } catch (error) {
     throw new Error(
       `The test Postgres didn't start on 127.0.0.1:${PORT}. If that port is taken, set TEST_PG_PORT ` +

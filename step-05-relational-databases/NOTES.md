@@ -89,6 +89,9 @@ npm test               # 243 tests in 23 files, in the Workers runtime, on a thr
   `initdb` (about 25 s) runs once. Every run makes a fresh `stockroom_test` database, applies the
   migrations with the same runner as `db:migrate`, and stops the server at the end. No Neon branch
   and no password are involved.
+- **On Ubuntu**, run the tests from `main`. At this step's tag the test server can't start there: it keeps
+  Ubuntu's own socket folder, where a usual user can't write. Found and fixed on 1 January 2027, when
+  Claude Code ran every step's tests from a fresh clone on GitHub's Linux machines.
 - **The sign-in tests** get a fresh D1 database for each test file, migrated from `migrations/`,
   and sign people in through the real OAuth flow, as in step 04.
 
